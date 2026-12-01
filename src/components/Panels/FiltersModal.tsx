@@ -124,6 +124,8 @@ function FiltersModalComponent({
             const newLut: CustomLutConfig = {
               id: `lut_${Date.now()}`,
               name: parsed.title,
+              size: parsed.size,
+              data: parsed.data,
               cssFilter: parsed.cssFilter,
             };
             setImportedLuts((prev) => [newLut, ...prev]);
@@ -160,6 +162,7 @@ function FiltersModalComponent({
           title="Filters"
           iconName="color-filter-outline"
           onClose={onClose}
+          onDone={onApply || onClose}
           onReset={handleResetToNormal}
           resetText="Original"
         />
@@ -177,7 +180,7 @@ function FiltersModalComponent({
               style={[
                 styles.categoryPill,
                 {
-                  borderColor: '#FFFFFF',
+                  borderColor: '#00E5FF',
                   backgroundColor: '#18181A',
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -550,7 +553,7 @@ const styles: any = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   resetText: {
     color: '#FFFFFF',
@@ -590,7 +593,7 @@ const styles: any = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: '#18181A',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   categoryPillText: {
     color: '#8E8E93',
@@ -644,7 +647,7 @@ const styles: any = StyleSheet.create({
     alignItems: 'center',
   },
   cardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181A',
   },
   faceFrame: {

@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   cardActive: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     borderWidth: 1.5,
     backgroundColor: "#18181A",
   },
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#00E5FF",
     alignItems: "center",
     justifyContent: "center",
   },

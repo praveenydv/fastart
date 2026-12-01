@@ -113,16 +113,9 @@ const VIDEO_CLIP_TOOLS = [
   { id: "blend", title: "Blend", icon: "layers-outline" as const },
   { id: "adjust", title: "Adjust", icon: "options-outline" as const },
   { id: "filters", title: "Filters", icon: "color-filter-outline" as const },
-  { id: "hsl", title: "HSL", icon: "color-palette-outline" as const },
   { id: "effects", title: "Effects", icon: "sparkles-outline" as const },
   { id: "transitions", title: "Transitions", icon: "swap-horizontal-outline" as const },
   { id: "keyframe", title: "Keyframe", icon: "diamond-outline" as const },
-  {
-    id: "audio_effects",
-    title: "Voice FX",
-    icon: "mic-outline" as const,
-    requiresAudio: true,
-  },
   { id: "tracking", title: "Tracking", icon: "locate-outline" as const },
   {
     id: "extract_audio",
@@ -147,7 +140,6 @@ const PHOTO_CLIP_TOOLS = [
   { id: "blend", title: "Blend", icon: "layers-outline" as const },
   { id: "adjust", title: "Adjust", icon: "options-outline" as const },
   { id: "filters", title: "Filters", icon: "color-filter-outline" as const },
-  { id: "hsl", title: "HSL", icon: "color-palette-outline" as const },
   { id: "effects", title: "Effects", icon: "sparkles-outline" as const },
   { id: "transitions", title: "Transitions", icon: "swap-horizontal-outline" as const },
   { id: "keyframe", title: "Keyframe", icon: "diamond-outline" as const },
@@ -193,7 +185,6 @@ const STICKER_CLIP_TOOLS = [
 const AUDIO_CLIP_TOOLS = [
   { id: "split", title: "Split", icon: "cut-outline" as const },
   { id: "volume", title: "Volume", icon: "volume-high-outline" as const },
-  { id: "beats", title: "Beats", icon: "pulse-outline" as const },
   { id: "speed", title: "Speed", icon: "speedometer-outline" as const },
   {
     id: "audio_effects",
@@ -212,9 +203,7 @@ const EFFECT_CLIP_TOOLS = [
 
 const ADJUSTMENT_CLIP_TOOLS = [
   { id: "adjust", title: "Adjust", icon: "options-outline" as const },
-  { id: "hsl", title: "HSL", icon: "color-palette-outline" as const },
   { id: "filters", title: "Filters", icon: "color-filter-outline" as const },
-  { id: "opacity", title: "Opacity", icon: "contrast-outline" as const },
   { id: "split", title: "Split", icon: "cut-outline" as const },
   { id: "copy", title: "Copy", icon: "copy-outline" as const },
   { id: "delete", title: "Delete", icon: "trash-outline" as const },
@@ -582,14 +571,14 @@ function ToolbarComponent({
                   name={item.icon}
                   size={17}
                   color={
-                    isDelete ? "#EF4444" : isActive ? "#FFFFFF" : "#8E8E93"
+                    isDelete ? "#EF4444" : isActive ? "#00E5FF" : "#8E8E93"
                   }
                 />
                 <Text
                   style={[
                     styles.verticalToolLabel,
                     isDelete && { color: "#EF4444" },
-                    isActive && { color: "#FFFFFF", fontWeight: "600" },
+                    isActive && { color: "#00E5FF", fontWeight: "600" },
                   ]}
                   numberOfLines={1}
                 >
@@ -651,13 +640,13 @@ function ToolbarComponent({
               <Ionicons
                 name={tool.icon}
                 size={22}
-                color={isDelete ? "#EF4444" : isActive ? "#FFFFFF" : "#8E8E93"}
+                color={isDelete ? "#EF4444" : isActive ? "#00E5FF" : "#8E8E93"}
               />
               <Text
                 style={[
                   styles.horizontalToolLabel,
                   isDelete && { color: "#EF4444" },
-                  isActive && { color: "#FFFFFF", fontWeight: "600" },
+                  isActive && { color: "#00E5FF", fontWeight: "600" },
                 ]}
                 numberOfLines={1}
               >

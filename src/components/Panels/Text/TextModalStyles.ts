@@ -203,7 +203,7 @@ export const styles = StyleSheet.create({
   colorModeBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   colorModeBtnText: {
     fontSize: 9.5,
@@ -242,7 +242,7 @@ export const styles = StyleSheet.create({
   },
   formatBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   formatBtnText: {
     fontSize: 10,
@@ -267,7 +267,7 @@ export const styles = StyleSheet.create({
   },
   fontChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   fontChipText: {
     fontSize: 11,
@@ -291,7 +291,7 @@ export const styles = StyleSheet.create({
     borderColor: "transparent",
   },
   colorCircleSelected: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     borderWidth: 2,
         shadowOpacity: 0.4,
     shadowRadius: 3,
@@ -311,7 +311,7 @@ export const styles = StyleSheet.create({
     marginRight: 8,
   },
   noneCircleSelected: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     borderWidth: 2,
   },
 
@@ -331,7 +331,7 @@ export const styles = StyleSheet.create({
   },
   effectChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   effectChipText: {
     color: "#8E8E93",
@@ -366,7 +366,7 @@ export const styles = StyleSheet.create({
   },
   animPillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   animPillText: {
     color: "#8E8E93",
@@ -404,7 +404,7 @@ export const styles = StyleSheet.create({
   },
   effectPillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   effectPillTitle: {
     color: "#8E8E93",
@@ -433,7 +433,7 @@ export const styles = StyleSheet.create({
   },
   fontCardActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   fontCardPreview: {
     fontSize: 13,
@@ -512,7 +512,7 @@ export const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   tabBtnText: {
     color: "#8E9AA8",
@@ -543,7 +543,7 @@ export const styles = StyleSheet.create({
   subTabBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   subTabBtnText: {
     color: "#8E9AA8",
@@ -571,7 +571,7 @@ export const styles = StyleSheet.create({
   },
   categoryChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   categoryChipText: {
     color: "#8E9AA8",
@@ -596,7 +596,7 @@ export const styles = StyleSheet.create({
   },
   fontPillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   fontPillText: {
     color: "#8E8E93",
@@ -621,7 +621,7 @@ export const styles = StyleSheet.create({
   },
   bgOptionPillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   bgPreviewDot: {
     width: 7,
@@ -652,7 +652,7 @@ export const styles = StyleSheet.create({
   },
   presetChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   presetChipText: {
     color: "#8E9AA8",

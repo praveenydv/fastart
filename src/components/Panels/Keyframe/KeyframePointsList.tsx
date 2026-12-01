@@ -173,7 +173,7 @@ export default function KeyframePointsList({
                 key={`mask-${idx}`}
                 style={[
                   styles.keyframeItem,
-                  isCurrent && [styles.keyframeItemActive, { borderColor: "#FFFFFF" }],
+                  isCurrent && [styles.keyframeItemActive, { borderColor: "#00E5FF" }],
                 ]}
               >
                 <TouchableOpacity
@@ -185,7 +185,7 @@ export default function KeyframePointsList({
                     style={[
                       styles.kfDiamondBadge,
                       { backgroundColor: isCurrent ? "#FFFFFF" : "rgba(255, 255, 255, 0.10)" },
-                      isCurrent && { borderColor: "#FFFFFF" },
+                      isCurrent && { borderColor: "#00E5FF" },
                     ]}
                   >
                     <Ionicons

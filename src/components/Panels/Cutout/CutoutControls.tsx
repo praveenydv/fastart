@@ -978,7 +978,7 @@ const sc = StyleSheet.create({
   modeSegmentItemActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   modeSegmentText: {
     fontSize: 10,
@@ -1042,7 +1042,7 @@ const sc = StyleSheet.create({
     justifyContent: "center",
   },
   compactPresetSwatchSelected: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     transform: [{ scale: 1.1 }],
   },
   compactPickerTrigger: {
@@ -1151,7 +1151,7 @@ const sc = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: "#141416",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   retryBadgeText: {
     fontSize: 9.5,
@@ -1185,7 +1185,7 @@ const sc = StyleSheet.create({
   },
   qualityTabBtnSelected: {
     backgroundColor: "#141416",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   qualityTabLabel: {
     fontSize: 10.5,
@@ -1234,7 +1234,7 @@ const sc = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   reprocessChipText: {
     fontSize: 9,
@@ -1312,7 +1312,7 @@ const sc = StyleSheet.create({
   stylingTabBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   stylingTabText: {
     fontSize: 10,
@@ -1338,7 +1338,7 @@ const sc = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   resetStylingText: {
     fontSize: 9.5,
@@ -1364,7 +1364,7 @@ const sc = StyleSheet.create({
     justifyContent: "center",
   },
   paletteSwatchSelected: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     borderWidth: 2,
     transform: [{ scale: 1.08 }],
   },
@@ -1396,7 +1396,7 @@ const sc = StyleSheet.create({
   },
   thicknessPillActive: {
     backgroundColor: "#141416",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   thicknessPillText: {
     fontSize: 9.5,
@@ -1420,7 +1420,7 @@ const sc = StyleSheet.create({
     borderColor: "#27272A",
   },
   outlineStyleBtnActive: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     backgroundColor: "rgba(255, 255, 255, 0.12)",
   },
   outlineStyleLabel: {
@@ -1442,7 +1442,7 @@ const sc = StyleSheet.create({
   },
   togglePillActive: {
     backgroundColor: "#FFFFFF",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   togglePillText: {
     fontSize: 9,

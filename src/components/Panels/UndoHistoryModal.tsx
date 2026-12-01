@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
   },
   activeRow: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   activeDot: {
     width: 10,

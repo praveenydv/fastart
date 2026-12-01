@@ -492,7 +492,7 @@ const s = StyleSheet.create({
   },
   presetChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   presetChipText: {
     color: "#8E8E93",
@@ -544,7 +544,7 @@ const s = StyleSheet.create({
   layerNumberBadgeActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   layerNumberText: {
     color: "#8E8E93",

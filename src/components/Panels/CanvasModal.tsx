@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   ratioCardActive: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     backgroundColor: "#18181A",
   },
   ratioIconBox: {
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   },
   ratioIconBoxActive: {
     backgroundColor: "#141416",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   ratioLabel: {
     fontSize: 8.5,

@@ -775,7 +775,7 @@ const s = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   resetText: {
     color: "#FFFFFF",

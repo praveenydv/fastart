@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   resetBtnText: {
     color: "#FFFFFF",
@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
   },
   presetCardActive: {
     backgroundColor: "#141416",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   presetCardText: {
     color: "#8A8A8E",
@@ -739,7 +739,7 @@ const styles = StyleSheet.create({
   },
   denoiseCardActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   denoiseLeft: {
     flexDirection: "row",
@@ -760,7 +760,7 @@ const styles = StyleSheet.create({
   },
   denoiseIconBoxActive: {
     backgroundColor: "#141416",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   denoiseTitle: {
     color: "#E4E4E7",
@@ -786,7 +786,7 @@ const styles = StyleSheet.create({
   },
   denoiseBadgeActive: {
     backgroundColor: "#141416",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   denoiseBadgeText: {
     color: "#8E8E93",
@@ -871,7 +871,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   voiceChipActive: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     backgroundColor: "rgba(255, 255, 255, 0.12)",
   },
   voiceChipText: {

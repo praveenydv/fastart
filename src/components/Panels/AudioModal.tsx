@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: 'rgba(56, 189, 248, 0.15)',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   categoryPillText: {
     color: '#A1A1AA',

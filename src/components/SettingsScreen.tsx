@@ -663,7 +663,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#00E5FF",
   },
   accelText: {
     color: "#FFFFFF",
@@ -748,7 +748,7 @@ const styles = StyleSheet.create({
   segmentBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   segmentText: {
     color: theme.colors.textSecondary,

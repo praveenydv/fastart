@@ -250,6 +250,7 @@ function BackgroundModalContent({
           title="Background"
           iconName="color-palette-outline"
           onClose={onClose}
+          onDone={onApply || onClose}
           onReset={handleReset}
           resetText="Default"
         />
@@ -706,7 +707,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -748,7 +749,7 @@ const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   tabText: {
     fontSize: 9.5,
@@ -883,7 +884,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   liveFrameCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181A',
   },
   liveFrameThumb: {
@@ -951,7 +952,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   wallpaperCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   wallpaperCardImage: {
     width: '100%',
@@ -1015,7 +1016,7 @@ const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   blurPresetCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181A',
   },
   blurThumbnailContainer: {

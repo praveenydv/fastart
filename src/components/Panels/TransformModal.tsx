@@ -1486,7 +1486,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1595,7 +1595,7 @@ const styles = StyleSheet.create({
   },
   tabBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   tabBtnText: {
     color: "#8E95A5",
@@ -1645,7 +1645,7 @@ const styles = StyleSheet.create({
   },
   ratioChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   ratioChipText: {
     color: "#8E95A5",
@@ -1724,7 +1724,7 @@ const styles = StyleSheet.create({
   },
   lockBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   lockBtnText: {
     color: "#EDEDED",
@@ -1774,7 +1774,7 @@ const styles = StyleSheet.create({
   },
   flipCardActive: {
     backgroundColor: "#141416",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   flipCardTitle: {
     color: "#FFFFFF",
@@ -1825,7 +1825,7 @@ const styles = StyleSheet.create({
   },
   rotatePresetBtnActive: {
     backgroundColor: "#141416",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   rotatePresetBtnText: {
     color: "#8E8E93",

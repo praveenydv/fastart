@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 14,
     borderRadius: 6,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#00E5FF",
   },
   actionText: {
     color: "#000000",

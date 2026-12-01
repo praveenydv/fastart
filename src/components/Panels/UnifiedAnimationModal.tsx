@@ -401,7 +401,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   selectedPreset: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     backgroundColor: "#18181A",
   },
   presetLabel: {

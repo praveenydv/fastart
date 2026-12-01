@@ -901,7 +901,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -944,7 +944,7 @@ const styles = StyleSheet.create({
   tabItemActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   tabText: {
     color: '#8E8E93',
@@ -998,7 +998,7 @@ const styles = StyleSheet.create({
   quickDurPillActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   quickDurText: {
     color: '#8E8E93',
@@ -1029,7 +1029,7 @@ const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   presetCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181A',
   },
   animStage: {

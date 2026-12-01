@@ -165,7 +165,7 @@ export const BeatAndDuckingCard: React.FC<BeatAndDuckingCardProps> = ({
           <Ionicons
             name="volume-low-outline"
             size={15}
-            color={isDucking ? '#FFFFFF' : '#8E8E93'}
+            color={isDucking ? '#00E5FF' : '#8E8E93'}
           />
           <Text style={styles.compactTitle}>Auto Ducking</Text>
           {isDucking && (
@@ -183,7 +183,7 @@ export const BeatAndDuckingCard: React.FC<BeatAndDuckingCardProps> = ({
           }}
           style={[
             styles.togglePill,
-            { backgroundColor: isDucking ? '#FFFFFF' : '#27272A' },
+            { backgroundColor: isDucking ? '#00E5FF' : '#27272A' },
           ]}
           activeOpacity={0.8}
         >

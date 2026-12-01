@@ -593,7 +593,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -641,7 +641,7 @@ const styles = StyleSheet.create({
   },
   durationPillActive: {
     backgroundColor: '#141416',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   durationText: {
     color: '#8E8E93',
@@ -674,7 +674,7 @@ const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   transitionCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181A',
   },
   transPreviewStage: {
@@ -767,7 +767,7 @@ const styles = StyleSheet.create({
     zIndex: 5,
   },
   transPillCenterActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#141416',
   },
   transitionDescText: {

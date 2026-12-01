@@ -2155,7 +2155,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#18181A",
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   rechunkActionText: {
     color: THEME_COLORS.accent,
@@ -2256,7 +2256,7 @@ const styles = StyleSheet.create({
     borderColor: THEME_COLORS.borderSubtle,
   },
   cueCardSelected: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     backgroundColor: THEME_COLORS.surfaceElevated,
   },
   cueMetaRow: {
@@ -2380,7 +2380,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   resetPresetText: {
     color: "#FFFFFF",
@@ -2404,7 +2404,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   presetGridCardActive: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     backgroundColor: "rgba(255, 255, 255, 0.08)",
   },
   presetBadge: {
@@ -2489,7 +2489,7 @@ const styles = StyleSheet.create({
   },
   highlightChipActive: {
     backgroundColor: "rgba(255, 255, 255, 0.08)",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   swatchesRow: {
     flexDirection: "row",
@@ -2532,7 +2532,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.12)",
   },
   swatchCircleSelected: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     transform: [{ scale: 1.1 }],
   },
   stepperContainer: {
@@ -2580,7 +2580,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   fontChipActive: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     backgroundColor: "rgba(255, 255, 255, 0.08)",
   },
   fontChipText: {
@@ -2610,7 +2610,7 @@ const styles = StyleSheet.create({
   },
   microBtnActive: {
     backgroundColor: "rgba(255, 255, 255, 0.06)",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   microBtnText: {
     color: "#8E8E93",
@@ -2659,7 +2659,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   boxChipActive: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     backgroundColor: "rgba(255, 255, 255, 0.06)",
   },
   boxChipText: {
@@ -2696,7 +2696,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   posChipActive: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     backgroundColor: "rgba(255, 255, 255, 0.06)",
   },
   posChipText: {
@@ -2754,7 +2754,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   dockedSecondaryBtnText: {
     color: "#FFFFFF",

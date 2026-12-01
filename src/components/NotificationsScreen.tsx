@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
   filterPillActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   filterPillText: {
     color: "#71717A",
@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 3,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#00E5FF",
   },
   iconCircle: {
     width: 34,

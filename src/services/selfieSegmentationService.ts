@@ -1885,9 +1885,12 @@ export function requestHumanSegmentation(
             clipCropMap.set(clipId, cropParams);
           }
 
-          const handleWorkerResult = (result: { rle?: Uint8Array | null } | null) => {
+          const handleWorkerResult = (result: { rle?: Uint8Array | null; maskBitmap?: ImageBitmap | null } | null) => {
             liveInFlightCount = Math.max(0, liveInFlightCount - 1);
             if (sessionGen !== liveSessionGeneration) {
+              if (result?.maskBitmap) {
+                try { result.maskBitmap.close(); } catch {}
+              }
               return; // Playback stopped or playhead scrubbed: drop late frame
             }
             if (result?.rle && clipId) {
@@ -1899,7 +1902,21 @@ export function requestHumanSegmentation(
               );
               clipMaskRLECache.set(`${clipId}_src_${sourceFrameIdx}`, result.rle);
               registerClipFrameIndex(`${clipId}_src`, sourceFrameIdx);
-              const canvas = decompressRLEToCanvas(result.rle, cropParams);
+              let canvas: HTMLCanvasElement | null = null;
+              if (result.maskBitmap) {
+                canvas = getPooledCanvas(result.maskBitmap.width, result.maskBitmap.height);
+                const mCtx = canvas.getContext("2d");
+                if (mCtx) {
+                  mCtx.clearRect(0, 0, canvas.width, canvas.height);
+                  mCtx.drawImage(result.maskBitmap, 0, 0);
+                } else {
+                  canvas = null;
+                }
+                try { result.maskBitmap.close(); } catch {}
+              }
+              if (!canvas) {
+                canvas = decompressRLEToCanvas(result.rle, cropParams);
+              }
               if (canvas) {
                 putInLRUCache(`${clipId}_${frameIdx}`, canvas);
                 putInLRUCache(`${clipId}_src_${sourceFrameIdx}`, canvas);
@@ -1910,6 +1927,8 @@ export function requestHumanSegmentation(
                   notifyMaskUpdated();
                 }
               }
+            } else if (result?.maskBitmap) {
+              try { result.maskBitmap.close(); } catch {}
             }
           };
 
@@ -3300,9 +3319,19 @@ let _lastDecodedFrame: {
   height: number;
 } | null = null;
 
+let _sharpenSrcScratch: Uint8Array | null = null;
+let _modnetMatteScratch: Uint8ClampedArray | null = null;
+let _modnetAlphaScratch: Uint8Array | null = null;
+let _nativeMaskOutScratch: Uint8Array | null = null;
+
+function ensureU8Array(current: Uint8Array | null, len: number): Uint8Array {
+  if (!current || current.length < len) return new Uint8Array(len);
+  return current.length === len ? current : current.subarray(0, len);
+}
+
 /**
- * Encode alpha mask + original RGBA -> PNG URI (data: on web, file:// on native).
- * Pure JS, no canvas, no DOM.
+ * Populate LRU canvas cache directly on web (zero PNG/Blob overhead),
+ * or encode PNG file URI for ExpoImage on native surfaces.
  */
 async function _cacheMaskAsUri(
   clipId: string,
@@ -3315,81 +3344,71 @@ async function _cacheMaskAsUri(
   try {
     const total = w * h;
     const isNativeSurface = typeof document === "undefined";
-    const out = new Uint8Array(total * 4);
-    if (isNativeSurface) {
+
+    if (!isNativeSurface) {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext("2d");
+      if (!ctx) return false;
+      const imgData = ctx.createImageData(w, h);
+      const data = imgData.data;
       for (let i = 0; i < total; i++) {
         const i4 = i * 4;
-        const a = alpha[i];
-        if (a < 4) {
-          out[i4] = 0;
-          out[i4 + 1] = 0;
-          out[i4 + 2] = 0;
-          out[i4 + 3] = 0;
-        } else {
-          out[i4] = origRgba[i4];
-          out[i4 + 1] = origRgba[i4 + 1];
-          out[i4 + 2] = origRgba[i4 + 2];
-          out[i4 + 3] = a;
-        }
+        data[i4] = 255;
+        data[i4 + 1] = 255;
+        data[i4 + 2] = 255;
+        data[i4 + 3] = alpha[i];
       }
-    } else {
-      for (let i = 0; i < total; i++) {
-        const i4 = i * 4;
-        out[i4] = 255;
-        out[i4 + 1] = 255;
-        out[i4 + 2] = 255;
-        out[i4 + 3] = alpha[i];
+      ctx.putImageData(imgData, 0, 0);
+      putInLRUCache(`${clipId}_${frameIdx}`, c);
+      if (frameIdx === 0 || !lruCanvasCache.has(`${clipId}_0`)) {
+        putInLRUCache(`${clipId}_0`, c);
+      }
+      return true;
+    }
+
+    if (!_nativeMaskOutScratch || _nativeMaskOutScratch.length < total * 4) {
+      _nativeMaskOutScratch = new Uint8Array(total * 4);
+    }
+    const out = _nativeMaskOutScratch.subarray(0, total * 4);
+    for (let i = 0; i < total; i++) {
+      const i4 = i * 4;
+      const a = alpha[i];
+      if (a < 4) {
+        out[i4] = 0;
+        out[i4 + 1] = 0;
+        out[i4 + 2] = 0;
+        out[i4 + 3] = 0;
+      } else {
+        out[i4] = origRgba[i4];
+        out[i4 + 1] = origRgba[i4 + 1];
+        out[i4 + 2] = origRgba[i4 + 2];
+        out[i4 + 3] = a;
       }
     }
 
     const pngBytes = await rustCoreBridge.encodeRGBAPngForPlatform(out, w, h);
 
-    let uri: string;
-
-    if (!isNativeSurface) {
-      const blob = new Blob([pngBytes as any], { type: "image/png" });
-      uri = URL.createObjectURL(blob);
-      try {
-        const c = document.createElement("canvas");
-        c.width = w;
-        c.height = h;
-        const ctx = c.getContext("2d");
-        if (ctx) {
-          const imgData = ctx.createImageData(w, h);
-          imgData.data.set(out);
-          ctx.putImageData(imgData, 0, 0);
-          putInLRUCache(`${clipId}_${frameIdx}`, c);
-          if (frameIdx === 0 || !lruCanvasCache.has(`${clipId}_0`)) {
-            putInLRUCache(`${clipId}_0`, c);
-          }
-        }
-      } catch {}
-    } else {
-      if (!_cachedFS) {
-        _cachedFS = await import("expo-file-system/legacy").catch(
-          () => import("expo-file-system"),
-        );
-      }
-      const FS = _cachedFS;
-      const dir = (FS.cacheDirectory ?? "") + "cutout/";
-      try {
-        await FS.makeDirectoryAsync(dir, { intermediates: true });
-      } catch {}
-      const fname = `${clipId.replace(/[^a-zA-Z0-9]/g, "_")}_${frameIdx}_v2.png`;
-      const path = dir + fname;
-
-      // Ultra-fast Buffer base64 encoding (< 0.5ms instead of seconds)
-      const b64 = Buffer.from(pngBytes).toString("base64");
-      await FS.writeAsStringAsync(path, b64, {
-        encoding: FS.EncodingType.Base64,
-      });
-      // Deterministic file URI allows ExpoImage memory cache to hit reliably without disk latency
-      uri = path;
+    if (!_cachedFS) {
+      _cachedFS = await import("expo-file-system/legacy").catch(
+        () => import("expo-file-system"),
+      );
     }
+    const FS = _cachedFS;
+    const dir = (FS.cacheDirectory ?? "") + "cutout/";
+    try {
+      await FS.makeDirectoryAsync(dir, { intermediates: true });
+    } catch {}
+    const fname = `${clipId.replace(/[^a-zA-Z0-9]/g, "_")}_${frameIdx}_v2.png`;
+    const path = dir + fname;
 
-    // Register sampled native frames as well as storing their URI. The player
-    // asks for 30fps frame indices; this sorted index lets it use the nearest
-    // processed matte instead of silently falling back to the first frame.
+    const b64 = Buffer.from(pngBytes).toString("base64");
+    await FS.writeAsStringAsync(path, b64, {
+      encoding: FS.EncodingType.Base64,
+    });
+    const uri = path;
+
     setNativeMaskUri(clipId, frameIdx, uri);
     return true;
   } catch (e) {
@@ -3411,7 +3430,11 @@ function sharpenAlphaWithColorGuidance(
 ): void {
   const total = width * height;
   if (alpha.length < total || rgba.length < total * 4 || width < 4 || height < 4) return;
-  const src = new Uint8Array(alpha);
+  if (!_sharpenSrcScratch || _sharpenSrcScratch.length < total) {
+    _sharpenSrcScratch = new Uint8Array(total);
+  }
+  const src = _sharpenSrcScratch.subarray(0, total);
+  src.set(alpha.subarray(0, total));
   const invTwoSigmaColorSq = 1.0 / 3200.0; // sharper color selectivity
 
   for (let y = 1; y < height - 1; y++) {
@@ -3576,7 +3599,10 @@ export async function processFramePixelsUnified(
       lastModnetCropDw = pfCrop.dw;
       lastModnetCropDh = pfCrop.dh;
       if (clipId) clipCropMap.set(clipId, pfCrop);
-      const rgbaMatte = new Uint8ClampedArray(512 * 512 * 4);
+      if (!_modnetMatteScratch) {
+        _modnetMatteScratch = new Uint8ClampedArray(512 * 512 * 4);
+      }
+      const rgbaMatte = _modnetMatteScratch;
       rustCoreBridge.processModnetOutput(
         rawAlpha,
         rgbaMatte,
@@ -3585,7 +3611,8 @@ export async function processFramePixelsUnified(
         pfCrop,
       );
       // Sample alpha ONLY from the letterboxed content region [pfCrop.dx..dx+dw] x [pfCrop.dy..dy+dh]
-      alpha = new Uint8Array(procW * procH);
+      _modnetAlphaScratch = ensureU8Array(_modnetAlphaScratch, procW * procH);
+      alpha = _modnetAlphaScratch;
       const pfScaleY = (pfCrop.dh - 1) / Math.max(1, procH - 1);
       const pfScaleX = (pfCrop.dw - 1) / Math.max(1, procW - 1);
       for (let y = 0; y < procH; y++) {

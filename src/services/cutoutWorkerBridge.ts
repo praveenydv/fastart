@@ -2,7 +2,7 @@ import { resolveAssetUrl } from "../utils/router";
 
 /** Runs MODNet off the browser UI thread with hardware and optimized WASM backends. */
 type CutoutWorkerSlot = { worker: Worker; active: number };
-type CutoutWorkerResult = { rawAlpha?: Float32Array | null; rle?: Uint8Array | null };
+type CutoutWorkerResult = { rawAlpha?: Float32Array | null; rle?: Uint8Array | null; maskBitmap?: ImageBitmap | null };
 
 class CutoutWorkerBridge {
   private workers: CutoutWorkerSlot[] = [];
@@ -217,6 +217,73 @@ class CutoutWorkerBridge {
       let currentTask = Promise.resolve();
       let offscreenBmpCanvas = null;
       let offscreenBmpCtx = null;
+      let maskOffCanvas = null;
+      let maskOffCtx = null;
+      let maskOffImgData = null;
+      let maskCropCanvas = null;
+      let maskCropCtx = null;
+      function buildWorkerMaskBitmap(rle, crop) {
+        if (typeof OffscreenCanvas === 'undefined' || !rle || rle.length < 2) return null;
+        try {
+          let decodedPixels = 0;
+          for (let i = 0; i < rle.length; i += 2) decodedPixels += rle[i];
+          let w = 512, h = 512, needsCrop = false;
+          if (decodedPixels > 0 && decodedPixels < OUTPUT) {
+            w = (crop && crop.dw > 0) ? crop.dw : 512;
+            h = (crop && crop.dh > 0 && crop.dw * crop.dh === decodedPixels)
+              ? crop.dh
+              : (decodedPixels % 512 === 0 ? (decodedPixels / 512) | 0 : Math.round(Math.sqrt(decodedPixels)));
+            if (w * h !== decodedPixels && decodedPixels % 512 === 0) {
+              w = 512;
+              h = (decodedPixels / 512) | 0;
+            }
+          } else {
+            needsCrop = Boolean(crop && (crop.dw !== 512 || crop.dh !== 512 || crop.dx !== 0 || crop.dy !== 0));
+          }
+          if (!maskOffCanvas) {
+            maskOffCanvas = new OffscreenCanvas(w, h);
+            maskOffCtx = maskOffCanvas.getContext('2d', { willReadFrequently: true });
+          } else if (maskOffCanvas.width !== w || maskOffCanvas.height !== h) {
+            maskOffCanvas.width = w;
+            maskOffCanvas.height = h;
+          }
+          if (!maskOffCtx) return null;
+          if (!maskOffImgData || maskOffImgData.width !== w || maskOffImgData.height !== h) {
+            maskOffImgData = maskOffCtx.createImageData(w, h);
+          }
+          const data = maskOffImgData.data;
+          const total = w * h;
+          let outIdx = 0;
+          for (let i = 0; i + 1 < rle.length && outIdx < total; i += 2) {
+            const count = rle[i];
+            const val = rle[i + 1];
+            const end = Math.min(total, outIdx + count);
+            for (let p = outIdx; p < end; p++) {
+              const px = p * 4;
+              data[px] = val; data[px + 1] = val; data[px + 2] = val; data[px + 3] = val;
+            }
+            outIdx = end;
+          }
+          maskOffCtx.putImageData(maskOffImgData, 0, 0);
+          if (needsCrop && crop && crop.dw > 0 && crop.dh > 0) {
+            if (!maskCropCanvas) {
+              maskCropCanvas = new OffscreenCanvas(crop.dw, crop.dh);
+              maskCropCtx = maskCropCanvas.getContext('2d');
+            } else if (maskCropCanvas.width !== crop.dw || maskCropCanvas.height !== crop.dh) {
+              maskCropCanvas.width = crop.dw;
+              maskCropCanvas.height = crop.dh;
+            }
+            if (maskCropCtx) {
+              maskCropCtx.clearRect(0, 0, crop.dw, crop.dh);
+              maskCropCtx.drawImage(maskOffCanvas, crop.dx, crop.dy, crop.dw, crop.dh, 0, 0, crop.dw, crop.dh);
+              return typeof maskCropCanvas.transferToImageBitmap === 'function' ? maskCropCanvas.transferToImageBitmap() : null;
+            }
+          }
+          return typeof maskOffCanvas.transferToImageBitmap === 'function' ? maskOffCanvas.transferToImageBitmap() : null;
+        } catch {
+          return null;
+        }
+      }
       self.onmessage = ({data}) => {
         currentTask = currentTask.then(async () => {
           const {id, type, floatData, rgbaData, bitmap, threshold, feather, includeRawAlpha, crop} = data;
@@ -688,8 +755,11 @@ class CutoutWorkerBridge {
                 rawAlphaOutput = includeRawAlpha ? new Float32Array(sRawAlpha) : null;
               }
 
-              const resultMsg = {id, success: true, rle, rawAlpha: rawAlphaOutput};
-              const transfers = (includeRawAlpha && rawAlphaOutput) ? [rle.buffer, rawAlphaOutput.buffer] : [rle.buffer];
+              const maskBitmap = (!includeRawAlpha && rle) ? buildWorkerMaskBitmap(rle, crop) : null;
+              const resultMsg = {id, success: true, rle, rawAlpha: rawAlphaOutput, maskBitmap};
+              const transfers = [rle.buffer];
+              if (includeRawAlpha && rawAlphaOutput) transfers.push(rawAlphaOutput.buffer);
+              if (maskBitmap) transfers.push(maskBitmap);
               self.postMessage(resultMsg, transfers);
               return;
             }
@@ -735,7 +805,7 @@ class CutoutWorkerBridge {
       this.pending.delete(data.id);
       pending.slot.active = Math.max(0, pending.slot.active - 1);
       if (!data.success) console.warn("[CutoutWorkerBridge] Rust inference request failed:", data.error || "unknown worker error");
-      pending.resolve(data.success ? { rawAlpha: data.rawAlpha ?? null, rle: data.rle ?? null } : null);
+      pending.resolve(data.success ? { rawAlpha: data.rawAlpha ?? null, rle: data.rle ?? null, maskBitmap: data.maskBitmap ?? null } : null);
     };
     worker.onerror = (err) => {
       console.warn("[CutoutWorkerBridge] Worker error:", (err as ErrorEvent)?.message || err);

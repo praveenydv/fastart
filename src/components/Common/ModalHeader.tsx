@@ -237,8 +237,8 @@ const styles = StyleSheet.create({
   applyPillButton: {
     height: 22,
     paddingHorizontal: 8,
-    borderRadius: 3,
-    backgroundColor: "#FFFFFF",
+    borderRadius: 4,
+    backgroundColor: "#00E5FF",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

@@ -601,7 +601,7 @@ export const SpeedCustomCurveTab: React.FC<SpeedCustomCurveTabProps> = ({
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.graphActionBtn, { borderColor: '#FFFFFF', backgroundColor: '#18181A' }]}
+            style={[styles.graphActionBtn, { borderColor: '#00E5FF', backgroundColor: '#18181A' }]}
             onPress={handleResetCurve}
             activeOpacity={0.7}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}

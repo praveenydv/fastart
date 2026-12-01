@@ -601,7 +601,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                   style={[
                     styles.actionBtn,
                     {
-                      borderColor: "#FFFFFF",
+                      borderColor: "#00E5FF",
                       backgroundColor: "#18181A",
                     },
                   ]}
@@ -729,7 +729,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                     <View
                       style={{
                         backgroundColor: "#18181A",
-                        borderColor: "#FFFFFF",
+                        borderColor: "#00E5FF",
                         borderWidth: 1,
                         borderRadius: 4,
                         paddingHorizontal: 6,
@@ -1302,7 +1302,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
             {/* Action Buttons */}
             <View style={{ marginTop: 14, gap: 8 }}>
               <TouchableOpacity
-                style={[styles.primaryActionBtn, { backgroundColor: "#18181A", borderColor: "#FFFFFF", borderWidth: 1 }]}
+                style={[styles.primaryActionBtn, { backgroundColor: "#18181A", borderColor: "#00E5FF", borderWidth: 1 }]}
                 onPress={() => onOpenModal?.("adjust")}
                 activeOpacity={0.8}
               >
@@ -1571,7 +1571,7 @@ const styles = StyleSheet.create({
   },
   chipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   chipText: {
     color: "#8E8E93",
@@ -1597,7 +1597,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   colorSwatchActive: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     borderWidth: 2,
     transform: [{ scale: 1.1 }],
   },
@@ -1630,7 +1630,7 @@ const styles = StyleSheet.create({
   },
   actionBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   actionBtnText: {
     color: "#8E8E93",
@@ -1665,7 +1665,7 @@ const styles = StyleSheet.create({
   },
   miniToggleActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   miniToggleText: {
     color: "#71717A",
@@ -1694,7 +1694,7 @@ const styles = StyleSheet.create({
   },
   maskCardActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   maskCardLabel: {
     color: "#71717A",

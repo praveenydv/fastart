@@ -64,18 +64,35 @@ const PlaybackSessionSaver = React.memo(function PlaybackSessionSaver({
 }) {
   const currentTime = usePlaybackTime(!isPlaying && routeScreen === "editor" && !!projectId);
   useEffect(() => {
-    if (!projectId || routeScreen !== "editor" || isPlaying) return;
-    const timer = setTimeout(() => {
-      const session: LastEditSession = {
+    if (!projectId || routeScreen !== "editor") return;
+
+    const persistSessionNow = () => {
+      saveLastSession({
         projectId,
-        currentTime,
+        currentTime: getPlaybackTime(),
         zoom,
         selectedClipId,
         updatedAt: Date.now(),
-      };
-      saveLastSession(session);
-    }, 200);
-    return () => clearTimeout(timer);
+      });
+    };
+
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("beforeunload", persistSessionNow);
+      window.addEventListener("pagehide", persistSessionNow);
+    }
+
+    let timer: any = null;
+    if (!isPlaying) {
+      timer = setTimeout(persistSessionNow, 200);
+    }
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        window.removeEventListener("beforeunload", persistSessionNow);
+        window.removeEventListener("pagehide", persistSessionNow);
+      }
+    };
   }, [projectId, routeScreen, currentTime, zoom, selectedClipId, isPlaying]);
   return null;
 });

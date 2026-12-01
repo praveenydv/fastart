@@ -136,8 +136,8 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   checkboxActive: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#FFFFFF",
+    backgroundColor: "#00E5FF",
+    borderColor: "#00E5FF",
   },
   applyToAllText: {
     color: "#8E8E93",
@@ -174,8 +174,8 @@ const styles = StyleSheet.create({
   applyBtn: {
     paddingVertical: 4,
     paddingHorizontal: 10,
-    borderRadius: 3,
-    backgroundColor: "#FFFFFF",
+    borderRadius: 4,
+    backgroundColor: "#00E5FF",
   },
   applyBtnDisabled: {
     opacity: 0.35,

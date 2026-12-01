@@ -925,7 +925,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     flexDirection: "row",
     alignItems: "center",
   },
@@ -961,7 +961,7 @@ const styles = StyleSheet.create({
     borderColor: "#27272A",
   },
   maskCardActive: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     backgroundColor: "#18181A",
   },
   maskCardTitle: {
@@ -1058,7 +1058,7 @@ const styles = StyleSheet.create({
   },
   lockBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   lockBtnText: {
     color: "#8E8E93",
@@ -1085,7 +1085,7 @@ const styles = StyleSheet.create({
   },
   ratioPillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   ratioPillText: {
     color: "#8E8E93",
@@ -1212,7 +1212,7 @@ const styles = StyleSheet.create({
   },
   kfDiamondBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   kfDiamondBtnAdd: {
     backgroundColor: "rgba(255, 255, 255, 0.06)",
@@ -1253,7 +1253,7 @@ const styles = StyleSheet.create({
   kfCountBadgeActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   kfCountTextActive: {
     color: "#FFFFFF",

@@ -159,7 +159,7 @@ export default function AutoReframeModal({
                       {
                         width: preset.boxW,
                         height: preset.boxH,
-                        borderColor: isSelected ? '#000000' : '#8E8E93',
+                        borderColor: isSelected ? '#00E5FF' : '#8E8E93',
                       },
                     ]}
                   />
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   switchPillActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#00E5FF',
   },
   switchPillText: {
     color: '#8E8E93',
@@ -297,19 +297,21 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   ratioChipActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#141416',
+    borderWidth: 1.5,
+    borderColor: '#00E5FF',
   },
   ratioFrameIcon: {
     borderWidth: 1.5,
     borderRadius: 2,
   },
   ratioLabel: {
-    color: '#E4E4E7',
+    color: '#8E8E93',
     fontSize: 11,
     fontWeight: '600',
   },
   ratioLabelActive: {
-    color: '#000000',
+    color: '#00E5FF',
     fontWeight: '700',
   },
   speedSegmented: {

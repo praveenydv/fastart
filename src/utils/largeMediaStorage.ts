@@ -1519,22 +1519,53 @@ export async function estimateMediaStorageUsage(): Promise<{ totalBytes: number;
   }
 }
 
-// Rehydrate all dead blob URLs across video, photo, and audio clips upon page refresh
+export function isLiveBlobUrl(url?: string | null): boolean {
+  if (!url || typeof url !== 'string') return true;
+  if (!url.startsWith('blob:')) return true;
+  return objectUrlCache.has(url);
+}
+
+// Rehydrate all dead blob URLs across video, photo, audio, background, and assets upon page refresh
 export async function rehydrateProjectMedia(project: any): Promise<any> {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return project;
   if (!project || !project.tracks) return project;
 
-  // Pre-load all stored media records and cache handles into memoryHandleCache
+  // Pre-load all stored media records and cache handles / thumbnails in one pass
+  const mediaThumbById = new Map<string, string>();
   try {
     const all = await getAllStoredMedia();
     for (const r of all) {
       if (r.handle) {
         cacheMediaHandle(r.id, r.handle, r.name);
       }
+      if (r.thumbnail && !r.thumbnail.startsWith('blob:')) {
+        mediaThumbById.set(r.id, r.thumbnail);
+        if (r.name) mediaThumbById.set(r.name, r.thumbnail);
+      }
     }
   } catch {}
 
   let hasChanges = false;
+  const rehydratedUrlByMediaId = new Map<string, string>();
+
+  const resolveThumb = (
+    rawThumb: any,
+    lookupId: string,
+    titleOrName: string | undefined,
+    type: string | undefined,
+    liveUrl: string | undefined,
+  ): string | undefined => {
+    if (rawThumb && (!rawThumb.startsWith('blob:') || objectUrlCache.has(rawThumb))) {
+      return rawThumb;
+    }
+    const storedThumb =
+      mediaThumbById.get(lookupId) ||
+      (titleOrName ? mediaThumbById.get(titleOrName) : undefined);
+    if (storedThumb) return storedThumb;
+    if (type === 'photo' && liveUrl) return liveUrl;
+    return rawThumb && rawThumb.startsWith('blob:') ? undefined : rawThumb;
+  };
+
   const updatedVideo = await Promise.all(
     (project.tracks.video || []).map(async (clip: any) => {
       const lookupId = clip.sourceMediaId || clip.id;
@@ -1546,25 +1577,36 @@ export async function rehydrateProjectMedia(project: any): Promise<any> {
         const freshUrl = await getLiveMediaUrl(lookupId, clip.title || clip.name);
         if (freshUrl && freshUrl !== clip.url) {
           hasChanges = true;
+          rehydratedUrlByMediaId.set(lookupId, freshUrl);
+          if (clip.id) rehydratedUrlByMediaId.set(clip.id, freshUrl);
           clipResult = {
             ...clip,
             sourceMediaId: clip.sourceMediaId || lookupId,
             url: freshUrl,
             isMissing: false,
             needsPermission: false,
-            thumbnail:
-              clip.thumbnail && !clip.thumbnail.startsWith('blob:')
-                ? clip.thumbnail
-                : clip.type === 'photo'
-                  ? freshUrl
-                  : clip.thumbnail,
+            thumbnail: resolveThumb(
+              clip.thumbnail,
+              lookupId,
+              clip.title || clip.name,
+              clip.type,
+              freshUrl,
+            ),
           };
         } else if (!freshUrl && isBlob) {
           hasChanges = true;
           const status = await getStoredMediaStatus(lookupId, clip.title || clip.name);
+          const safeThumb = resolveThumb(
+            clip.thumbnail,
+            lookupId,
+            clip.title || clip.name,
+            clip.type,
+            undefined,
+          );
           if (clip.isLinked || status.hasHandle || status.exists) {
             return {
               ...clip,
+              thumbnail: safeThumb,
               isLinked: true,
               needsPermission: true,
               isMissing: false, // Guaranteed: linked files on user's disk are NEVER falsely marked missing!
@@ -1573,11 +1615,28 @@ export async function rehydrateProjectMedia(project: any): Promise<any> {
           }
           return {
             ...clip,
+            thumbnail: safeThumb,
             isLinked: true,
             needsPermission: true,
             isMissing: false,
             missingTitle: clip.title || clip.name,
           };
+        }
+      } else {
+        if (clip.url) {
+          rehydratedUrlByMediaId.set(lookupId, clip.url);
+          if (clip.id) rehydratedUrlByMediaId.set(clip.id, clip.url);
+        }
+        const repairedThumb = resolveThumb(
+          clip.thumbnail,
+          lookupId,
+          clip.title || clip.name,
+          clip.type,
+          clip.url,
+        );
+        if (repairedThumb !== clip.thumbnail) {
+          hasChanges = true;
+          clipResult = { ...clipResult, thumbnail: repairedThumb };
         }
       }
 
@@ -1614,6 +1673,8 @@ export async function rehydrateProjectMedia(project: any): Promise<any> {
         const freshUrl = await getLiveMediaUrl(lookupId, clip.title || clip.name);
         if (freshUrl && freshUrl !== clip.url) {
           hasChanges = true;
+          rehydratedUrlByMediaId.set(lookupId, freshUrl);
+          if (clip.id) rehydratedUrlByMediaId.set(clip.id, freshUrl);
           return {
             ...clip,
             sourceMediaId: clip.sourceMediaId || lookupId,
@@ -1641,10 +1702,42 @@ export async function rehydrateProjectMedia(project: any): Promise<any> {
             missingTitle: clip.title || clip.name,
           };
         }
+      } else if (clip.url) {
+        rehydratedUrlByMediaId.set(lookupId, clip.url);
+        if (clip.id) rehydratedUrlByMediaId.set(clip.id, clip.url);
       }
       return clip;
     })
   );
+
+  const updatedAssets = Array.isArray(project.assets)
+    ? await Promise.all(
+        project.assets.map(async (asset: any) => {
+          const lookupId = asset.sourceMediaId || asset.id;
+          const urlIsDeadBlob =
+            asset.url && asset.url.startsWith('blob:') && !objectUrlCache.has(asset.url);
+          let nextUrl = asset.url;
+          if (urlIsDeadBlob) {
+            nextUrl =
+              rehydratedUrlByMediaId.get(lookupId) ||
+              (await getLiveMediaUrl(lookupId, asset.title || asset.name)) ||
+              asset.url;
+          }
+          const nextThumb = resolveThumb(
+            asset.thumbnail,
+            lookupId,
+            asset.title || asset.name,
+            asset.type,
+            nextUrl,
+          );
+          if (nextUrl !== asset.url || nextThumb !== asset.thumbnail) {
+            hasChanges = true;
+            return { ...asset, url: nextUrl, thumbnail: nextThumb };
+          }
+          return asset;
+        }),
+      )
+    : project.assets;
 
   let nextCanvasBackground = project.canvasBackground;
   const bgMediaId = project.canvasBackgroundMediaId;
@@ -1665,10 +1758,28 @@ export async function rehydrateProjectMedia(project: any): Promise<any> {
     }
   }
 
+  let nextThumbnailUrl = project.thumbnailUrl;
+  if (
+    nextThumbnailUrl &&
+    typeof nextThumbnailUrl === 'string' &&
+    nextThumbnailUrl.startsWith('blob:') &&
+    !objectUrlCache.has(nextThumbnailUrl)
+  ) {
+    const firstClip = updatedVideo[0];
+    nextThumbnailUrl =
+      firstClip?.thumbnail ||
+      (firstClip?.type === 'photo' ? firstClip.url : undefined);
+    if (nextThumbnailUrl !== project.thumbnailUrl) {
+      hasChanges = true;
+    }
+  }
+
   if (hasChanges) {
     return {
       ...project,
+      thumbnailUrl: nextThumbnailUrl,
       canvasBackground: nextCanvasBackground,
+      assets: updatedAssets,
       tracks: {
         ...project.tracks,
         video: updatedVideo,

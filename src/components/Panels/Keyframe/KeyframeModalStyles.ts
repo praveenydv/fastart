@@ -266,7 +266,7 @@ export const styles = StyleSheet.create({
   },
   presetChipActive: {
     backgroundColor: "#141416",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   presetChipText: {
     color: "#8E8E93",
@@ -316,7 +316,7 @@ export const styles = StyleSheet.create({
   },
   easingCardActive: {
     backgroundColor: "#141416",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     borderWidth: 1,
   },
   easingCardText: {
@@ -389,7 +389,7 @@ export const styles = StyleSheet.create({
     borderColor: "#27272A",
   },
   keyframeItemActive: {
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     backgroundColor: "#141416",
   },
   keyframeItemLeft: {

@@ -426,6 +426,7 @@ export default function EffectsModal({
           title="Effects"
           iconName="sparkles"
           onClose={onClose}
+          onDone={onApply || onClose}
           onReset={handleClear}
           resetText="None"
         />
@@ -444,7 +445,7 @@ export default function EffectsModal({
                   style={[
                     styles.categoryPill,
                     {
-                      borderColor: '#FFFFFF',
+                      borderColor: '#00E5FF',
                       backgroundColor: '#18181A',
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -683,7 +684,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -722,7 +723,7 @@ const styles = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: '#18181A',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   categoryPillText: {
     color: '#8E8E93',
@@ -775,7 +776,7 @@ const styles = StyleSheet.create({
   },
   quickPresetPillActive: {
     backgroundColor: '#141416',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   quickPresetText: {
     color: '#8E95A5',
@@ -808,7 +809,7 @@ const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   effectCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181A',
   },
   previewBox: {
@@ -914,7 +915,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
     borderBottomWidth: 2,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   crtScanlines: {
     ...StyleSheet.absoluteFill,
@@ -950,7 +951,7 @@ const styles = StyleSheet.create({
   neonBorder: {
     ...StyleSheet.absoluteFill,
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     borderRadius: 5,
   },
   vignetteShadow: {

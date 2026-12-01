@@ -21,18 +21,18 @@ export const THEME_COLORS = {
   borderSubtle: "rgba(255, 255, 255, 0.08)", // Inner card lines & timeline clip separation
   borderGlow: "rgba(255, 255, 255, 0.25)",   // Crisp white focus ring for selected tools
 
-  // --- Monotonic High-Contrast Primary & Accent Palette ---
-  primary: "#FFFFFF",          // Export button, New Project CTA, primary actions
-  primaryDark: "#E4E4E7",      // Subtle pressed state for white primary buttons
-  primaryText: "#000000",      // Crisp black ink on white primary buttons
-  primaryHover: "#F4F4F5",
+  // --- CapCut Single Primary Accent (Minimal Footprint: CTAs & Active Selection Only) ---
+  primary: "#00E5FF",          // Export button, New Project CTA, primary confirm
+  primaryDark: "#00C4DB",      // Pressed state for primary buttons
+  primaryText: "#000000",      // Crisp black ink on primary buttons
+  primaryHover: "#33ECFF",
 
-  accent: "#FFFFFF",           // Active tab, active tool, playhead scrub handle, keyframe diamond
-  accentHover: "#E4E4E7",
-  accentGlow: "rgba(255, 255, 255, 0.09)",   // Active chip background tint
-  cyan: "#FFFFFF",             // Monotonic alias (legacy callers stay clean white)
-  cyanBg: "rgba(255, 255, 255, 0.08)",
-  cyanBorder: "rgba(255, 255, 255, 0.22)",
+  accent: "#00E5FF",           // Active tool, active selection border, active toggle
+  accentHover: "#33ECFF",
+  accentGlow: "rgba(255, 255, 255, 0.08)",   // Keep chip backgrounds neutral monotonic
+  cyan: "#00E5FF",
+  cyanBg: "rgba(255, 255, 255, 0.06)",
+  cyanBorder: "rgba(0, 229, 255, 0.45)",
 
   // --- Typography Colors (Neutral Grayscale) ---
   textPrimary: "#FFFFFF",      // 100% white for titles, active buttons, active icons
@@ -203,11 +203,11 @@ export const DESIGN_CONSTANTS = {
       display: 24,  // Empty state hero icons, media picker icons
     },
     colors: {
-      active: "#FFFFFF",
+      active: "#00E5FF",
       inactive: "#8E8E93",
       muted: "#636366",
       primaryOnWhite: "#000000",
-      cyan: "#FFFFFF",
+      cyan: "#00E5FF",
       danger: "#EF4444",
       success: "#22C55E",
     },

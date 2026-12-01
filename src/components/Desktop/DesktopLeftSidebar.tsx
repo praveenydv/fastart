@@ -37,8 +37,7 @@ export const DesktopLeftSidebar: React.FC<DesktopLeftSidebarProps> = ({
     { id: 'speed', label: 'Speed', icon: 'speedometer-outline', type: 'ion' },
     { id: 'volume', label: 'Volume', icon: 'volume-high-outline', type: 'ion' },
     { id: 'cutout', label: 'Cutout', icon: 'person-outline', type: 'ion' },
-    { id: 'layer', label: 'Layer', icon: 'layers-outline', type: 'ion' },
-    { id: 'canvas', label: 'Canvas', icon: 'aspect-ratio-outline', type: 'ion' },
+    { id: 'canvas', label: 'Ratio', icon: 'aspect-ratio-outline', type: 'ion' },
     { id: 'background', label: 'Background', icon: 'image-outline', type: 'ion' },
     { id: 'captions', label: 'Captions', icon: 'chatbox-ellipses-outline', type: 'ion' },
   ];
@@ -64,7 +63,7 @@ export const DesktopLeftSidebar: React.FC<DesktopLeftSidebarProps> = ({
               <Ionicons
                 name={item.icon as any}
                 size={18}
-                color={isActive ? "#FFFFFF" : "#8E8E93"}
+                color={isActive ? "#00E5FF" : "#8E8E93"}
               />
               <Text
                 style={[styles.btnLabel, isActive && styles.btnLabelActive]}
@@ -177,7 +176,7 @@ const styles = StyleSheet.create({
     bottom: 6,
     width: 2,
     borderRadius: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#00E5FF",
   },
   btnLabel: {
     color: "#8E8E93",
@@ -187,7 +186,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0,
   },
   btnLabelActive: {
-    color: "#FFFFFF",
+    color: "#00E5FF",
     fontWeight: '600',
   },
   clipSection: {

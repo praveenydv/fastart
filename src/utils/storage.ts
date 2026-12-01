@@ -148,6 +148,19 @@ export const getStorageItem = (key: string): string | null => {
   return null;
 };
 
+const stripHeavyClipFieldsForQuota = (c: any) => {
+  if (!c || typeof c !== 'object') return c;
+  const next: any = {
+    ...c,
+    thumbnail: c.thumbnail && c.thumbnail.length < 500 ? c.thumbnail : undefined,
+  };
+  if (next.customLut && next.customLut.data) {
+    const { data: _ignoredData, ...lutMeta } = next.customLut;
+    next.customLut = lutMeta;
+  }
+  return next;
+};
+
 // Low-level synchronous set
 export const setStorageItem = (key: string, value: string): void => {
   memoryStore[key] = value;
@@ -166,17 +179,14 @@ export const setStorageItem = (key: string, value: string): void => {
           const lean = parsed.map((p) => ({
             ...p,
             thumbnailUrl: (p.thumbnailUrl && p.thumbnailUrl.length < 500) ? p.thumbnailUrl : undefined,
+            customLut: p.customLut?.data ? { ...p.customLut, data: undefined } : p.customLut,
             tracks: {
               ...p.tracks,
-              video: (p.tracks?.video || []).map((v: any) => ({
-                ...v,
-                thumbnail: (v.thumbnail && v.thumbnail.length < 500) ? v.thumbnail : undefined,
-              })),
+              video: (p.tracks?.video || []).map(stripHeavyClipFieldsForQuota),
+              effects: (p.tracks?.effects || []).map(stripHeavyClipFieldsForQuota),
+              filters: (p.tracks?.filters || []).map(stripHeavyClipFieldsForQuota),
             },
-            assets: (p.assets || []).map((a: any) => ({
-              ...a,
-              thumbnail: (a.thumbnail && a.thumbnail.length < 500) ? a.thumbnail : undefined,
-            })),
+            assets: (p.assets || []).map(stripHeavyClipFieldsForQuota),
           }));
           window.localStorage.setItem(key, JSON.stringify(lean));
         }
@@ -243,6 +253,13 @@ export function safeJsonStringify(obj: any, indent?: number): string {
       obj,
       function (this: any, key: string, value: any) {
         if (typeof value === 'function') return undefined;
+        if (value instanceof Float32Array) {
+          const arr = new Array<number>(value.length);
+          for (let i = 0; i < value.length; i++) {
+            arr[i] = Math.round(value[i] * 100000) / 100000;
+          }
+          return arr;
+        }
         if (typeof value === 'object' && value !== null) {
           try {
             if (
@@ -279,6 +296,25 @@ export function safeJsonStringify(obj: any, indent?: number): string {
   }
 }
 
+const normalizeCustomLut = (lut: any): any => {
+  if (!lut || typeof lut !== 'object' || !lut.data) return lut;
+  if (lut.data instanceof Float32Array) return lut;
+  if (Array.isArray(lut.data)) {
+    return { ...lut, data: new Float32Array(lut.data) };
+  }
+  if (typeof lut.data === 'object') {
+    const keys = Object.keys(lut.data);
+    if (keys.length > 0) {
+      const f32 = new Float32Array(keys.length);
+      for (let i = 0; i < keys.length; i++) {
+        f32[i] = Number(lut.data[i] ?? lut.data[String(i)] ?? 0);
+      }
+      return { ...lut, data: f32 };
+    }
+  }
+  return lut;
+};
+
 const sanitizeClip = (clip: any): any => {
   if (!clip || typeof clip !== 'object') return clip;
   const clean: any = {};
@@ -301,6 +337,10 @@ const sanitizeClip = (clip: any): any => {
       continue;
     }
     clean[k] = v;
+  }
+
+  if (clean.customLut) {
+    clean.customLut = normalizeCustomLut(clean.customLut);
   }
 
   // Ensure mask keyframes are properly preserved, sorted, and mirrored across properties
@@ -360,6 +400,7 @@ const sanitizeProject = (proj: any): FastArtProject => {
     title: cleanProj.title || 'Untitled Project',
     aspectRatio: cleanProj.aspectRatio || '9:16',
     canvasBackground: cleanProj.canvasBackground || '#000000',
+    customLut: cleanProj.customLut ? normalizeCustomLut(cleanProj.customLut) : undefined,
     resolution: cleanProj.resolution || '1080p',
     fps: cleanProj.fps || 30,
     currentTime: typeof cleanProj.currentTime === 'number' ? cleanProj.currentTime : 0,
@@ -504,16 +545,20 @@ export const saveProject = (project: FastArtProject): FastArtProject => {
 
   saveAllProjects(nextProjects, true);
 
-  // Auto-record as last active session while preserving selectedClipId for the active project
+  // Auto-record as last active session while preserving live playhead/zoom/selection for the active project
   const existingSession = loadLastSession();
+  const isSameSessionProj = Boolean(existingSession && existingSession.projectId === updated.id);
   saveLastSession({
     projectId: updated.id,
-    currentTime: updated.currentTime || 0,
-    zoom: updated.zoom || 60,
-    selectedClipId:
-      existingSession && existingSession.projectId === updated.id
-        ? existingSession.selectedClipId
-        : undefined,
+    currentTime:
+      isSameSessionProj && typeof existingSession?.currentTime === 'number'
+        ? existingSession.currentTime
+        : (updated.currentTime || 0),
+    zoom:
+      isSameSessionProj && typeof existingSession?.zoom === 'number'
+        ? existingSession.zoom
+        : (updated.zoom || 60),
+    selectedClipId: isSameSessionProj ? existingSession?.selectedClipId : undefined,
     updatedAt: Date.now(),
   });
 

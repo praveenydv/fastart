@@ -4327,6 +4327,26 @@ class RustCoreBridgeService {
     throw new Error("Rust core is unavailable; PNG encoding requires Rust");
   }
 
+  public async sampleNativeVideoFrameRgba(
+    videoUri: string,
+    timeSeconds: number,
+    width: number,
+    height: number,
+  ): Promise<Uint8ClampedArray | null> {
+    if (Platform.OS === "web" || !videoUri) return null;
+    if (!FastArtRust || typeof FastArtRust.sampleVideoFrameRgba !== "function") return null;
+    try {
+      const b64 = await FastArtRust.sampleVideoFrameRgba(videoUri, timeSeconds, width, height);
+      if (typeof b64 !== "string" || b64.length === 0) return null;
+      const bytes = decodeBase64ToUint8(b64);
+      const expected = width * height * 4;
+      if (bytes.length < expected) return null;
+      return new Uint8ClampedArray(bytes.buffer, bytes.byteOffset, expected);
+    } catch {
+      return null;
+    }
+  }
+
 }
 
 export const rustCoreBridge = new RustCoreBridgeService();

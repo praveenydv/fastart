@@ -35,7 +35,7 @@ export const SpeedPresetCurvesTab: React.FC<SpeedPresetCurvesTabProps> = ({
               activeOpacity={0.7}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 6 }}>
-                <View style={[styles.curveGraphBox, isActive && { borderColor: '#FFFFFF', backgroundColor: 'rgba(255, 255, 255, 0.08)' }]}>
+                <View style={[styles.curveGraphBox, isActive && { borderColor: '#00E5FF', backgroundColor: 'rgba(255, 255, 255, 0.08)' }]}>
                   <Ionicons
                     name={(c.icon || 'trending-up') as any}
                     size={16}

@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: '#18181A',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   categoryPillText: {
     color: '#8E8E93',
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#00E5FF',
     borderRadius: 5,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   selectedStickerCard: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181A',
   },
 });

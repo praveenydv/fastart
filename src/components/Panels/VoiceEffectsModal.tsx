@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   resetBtnText: {
     fontSize: 9.5,
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   presetCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181A',
   },
   cardIconBox: {

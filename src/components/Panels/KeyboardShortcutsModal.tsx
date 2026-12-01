@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   modalTitle: {
     fontSize: 16,
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: THEME_COLORS.surface,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   categoryPillText: {
     fontSize: 12,

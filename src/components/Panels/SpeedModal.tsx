@@ -143,7 +143,7 @@ function SpeedModalComponent({
         <View style={{ paddingHorizontal: 12, marginTop: isInline ? 6 : 2, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {isInline && !isDefaultSpeed && (
             <TouchableOpacity
-              style={[styles.tabBtn, { borderColor: '#FFFFFF', backgroundColor: '#18181A', maxWidth: 48 }]}
+              style={[styles.tabBtn, { borderColor: '#00E5FF', backgroundColor: '#18181A', maxWidth: 48 }]}
               onPress={handleResetSpeed}
               activeOpacity={0.7}
             >

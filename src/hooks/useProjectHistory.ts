@@ -278,17 +278,19 @@ export function useProjectHistory({
 
     if (immediate) {
       if (projectRef.current) {
-        saveProject(projectRef.current);
+        const saved = saveProject(projectRef.current);
+        setProjects((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
       }
     } else {
       pendingSaveTimerRef.current = setTimeout(() => {
         pendingSaveTimerRef.current = null;
         if (projectRef.current) {
-          saveProject(projectRef.current);
+          const saved = saveProject(projectRef.current);
+          setProjects((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
         }
       }, 150);
     }
-  }, [projectRef]);
+  }, [projectRef, setProjects]);
 
   // Discard preview changes: restores project to pre-modal snapshot without touching history stack
   const discardPreview = useCallback((snapshot: FastArtProject) => {

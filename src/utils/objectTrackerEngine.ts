@@ -216,6 +216,21 @@ export class ObjectTrackerEngine {
   ): Promise<ImageData | null> {
     if (Platform.OS === 'web' || !uri) return null;
     try {
+      const nativeRgba = await rustCoreBridge.sampleNativeVideoFrameRgba(
+        uri,
+        timeSec,
+        renderW,
+        renderH,
+      );
+      if (nativeRgba && nativeRgba.length === renderW * renderH * 4) {
+        return {
+          data: nativeRgba,
+          width: renderW,
+          height: renderH,
+          colorSpace: 'srgb',
+        } as ImageData;
+      }
+
       if (!this._cachedThumbnails) {
         this._cachedThumbnails = await import('expo-video-thumbnails');
       }

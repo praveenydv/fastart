@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
     flexDirection: "row",
     alignItems: "center",
   },
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   tabText: {
     fontSize: 9.5,

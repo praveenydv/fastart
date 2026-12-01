@@ -11,6 +11,7 @@ import { CompactSliderInput } from '../Common/CompactSliderInput';
 import { ModalHeader } from '../Common/ModalHeader';
 import { ColorWheelControl } from './ColorWheelControl';
 import { ToneCurveGraph } from './ToneCurveGraph';
+import HSLAdjustModal from './HSLAdjustModal';
 import { isToneCurveActive } from '../../utils/toneCurve';
 import {
   ColorGradingValues,
@@ -34,7 +35,7 @@ export interface AdjustModalProps {
   selectedClip?: any;
 }
 
-type GradingTab = 'looks' | 'adjust' | 'curves' | 'wheels';
+type GradingTab = 'looks' | 'adjust' | 'hsl' | 'curves' | 'wheels';
 
 const DEFAULT_WHEEL: ColorWheelValue = { x: 0, y: 0, luma: 0 };
 
@@ -189,6 +190,7 @@ const GRADING_PRESETS: GradingPreset[] = [
 const TABS: { id: GradingTab; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'looks', label: 'Looks', icon: 'sparkles-outline' },
   { id: 'adjust', label: 'Adjust', icon: 'options-outline' },
+  { id: 'hsl', label: 'HSL', icon: 'color-palette-outline' },
   { id: 'curves', label: 'Curves', icon: 'analytics-outline' },
   { id: 'wheels', label: 'Wheels', icon: 'aperture-outline' },
 ];
@@ -338,10 +340,17 @@ export default function AdjustModal({
       isWheelModified(values.colorWheels?.highlights);
 
     const curvesMod = isToneCurveActive(values.toneCurves);
+    const hslMod = Boolean(
+      values.hslAdjustments &&
+        Object.values(values.hslAdjustments).some(
+          (ch: any) => ch && ((ch.hue || 0) !== 0 || (ch.saturation || 0) !== 0 || (ch.luminance || 0) !== 0),
+        ),
+    );
 
     return {
       looks: Boolean(activePresetId && activePresetId !== 'natural'),
       adjust: adjustMod,
+      hsl: hslMod,
       curves: curvesMod,
       wheels: wheelsMod,
     };
@@ -349,6 +358,7 @@ export default function AdjustModal({
 
   const hasChanges =
     tabModifiedMap.adjust ||
+    tabModifiedMap.hsl ||
     tabModifiedMap.curves ||
     tabModifiedMap.wheels;
 
@@ -577,6 +587,23 @@ export default function AdjustModal({
                 />
               </View>
             </View>
+          )}
+
+          {activeTab === 'hsl' && (
+            <HSLAdjustModal
+              visible={true}
+              isInline={true}
+              onClose={onClose}
+              initialAdjustments={values.hslAdjustments}
+              onApply={(hsl) => {
+                setActivePresetId(null);
+                emitUpdate({
+                  ...values,
+                  gradingBypass: false,
+                  hslAdjustments: hsl,
+                });
+              }}
+            />
           )}
 
           {activeTab === 'curves' && (

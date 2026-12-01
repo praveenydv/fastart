@@ -3,6 +3,7 @@ import * as ExpoSplashScreen from "expo-splash-screen";
 import {
   deleteMedia,
   cleanupOrphanedProjectStorage,
+  isLiveBlobUrl,
   rehydrateProjectMedia,
   rehydrateProjectsMedia,
   setupAutoReconnectListener,
@@ -67,6 +68,23 @@ interface UseAppBootstrapParams {
   setZoom?: (zoom: number) => void;
 }
 
+const projectHasUncachedBlobUrl = (proj: any): boolean => {
+  if (!proj) return false;
+  if (!isLiveBlobUrl(proj.thumbnailUrl)) return true;
+  if (typeof proj.canvasBackground === "string" && proj.canvasBackground.startsWith("image:")) {
+    if (!isLiveBlobUrl(proj.canvasBackground.slice("image:".length))) return true;
+  }
+  const vTracks = proj.tracks?.video || [];
+  for (const c of vTracks) {
+    if (!isLiveBlobUrl(c?.url) || !isLiveBlobUrl(c?.thumbnail)) return true;
+  }
+  const aTracks = proj.tracks?.audio || [];
+  for (const c of aTracks) {
+    if (!isLiveBlobUrl(c?.url)) return true;
+  }
+  return false;
+};
+
 export function useAppBootstrap({
   route,
   navigate,
@@ -102,14 +120,13 @@ export function useAppBootstrap({
 
     setSplashStatus("Connecting local workspace...");
     initNativeStorageAsync()
-      .then(() => {
+      .then(async () => {
         if (!isMounted) return;
         setSplashStatus("Loading projects & settings...");
-        const projs = loadAllProjects();
+        let projs = loadAllProjects();
         const currentSettings = loadSettings();
         const currentNotifs = loadNotifications();
         const session = loadLastSession();
-        setProjects(projs);
         setSettings(currentSettings);
         setNotifications(currentNotifs);
         setLastSession(session);
@@ -135,41 +152,48 @@ export function useAppBootstrap({
             if (!matched.title || /^proj[_-]\d+/i.test(matched.title) || matched.title === matched.id) {
               matched.title = "Project 1";
             }
-            setProject(matched);
-            refreshProjectAudioPresence(matched);
-            restoreProjectCutoutMasks(matched).catch(() => {});
-            rehydrateProjectMedia(matched).then((hydrated: any) => {
-              if (isMounted && hydrated) {
-                setProject(hydrated);
-                refreshProjectAudioPresence(hydrated);
+            let readyProject = matched;
+            try {
+              const hydrated = await rehydrateProjectMedia(matched);
+              if (!isMounted) return;
+              if (hydrated) {
+                readyProject = hydrated;
                 if (hydrated !== matched) {
                   saveProject(hydrated);
+                  projs = projs.map((p) => (p.id === hydrated.id ? hydrated : p));
                 }
-                restoreProjectCutoutMasks(hydrated).catch(() => {});
               }
-            });
+            } catch {}
+            setProjects(projs);
+            setProject(readyProject);
+            refreshProjectAudioPresence(readyProject);
+            restoreProjectCutoutMasks(readyProject).catch(() => {});
             const resumeTime =
               session &&
-              session.projectId === matched.id &&
+              session.projectId === readyProject.id &&
               typeof session.currentTime === "number"
                 ? session.currentTime
-                : matched.currentTime || 0;
+                : readyProject.currentTime || 0;
             setCurrentTime(resumeTime);
             setSelectedClipId(
-              session && session.projectId === matched.id
+              session && session.projectId === readyProject.id
                 ? session.selectedClipId || null
                 : null
             );
             if (setZoom) {
               const resumeZoom =
                 session &&
-                session.projectId === matched.id &&
+                session.projectId === readyProject.id &&
                 typeof session.zoom === "number"
                   ? session.zoom
-                  : matched.zoom || 60;
+                  : readyProject.zoom || 60;
               setZoom(resumeZoom);
             }
+          } else {
+            setProjects(projs);
           }
+        } else {
+          setProjects(projs);
         }
 
         // Lazy media rehydration: only rehydrate media library when on home screen to avoid startup I/O bottlenecks
@@ -238,23 +262,34 @@ export function useAppBootstrap({
     };
   }, []);
 
+  // Shared project activation + lazy blob rehydration helper (avoids mounting dead blob URLs)
+  const activateProjectForEditor = useCallback(
+    (target: FastArtProject) => {
+      const needsHydration = projectHasUncachedBlobUrl(target);
+      if (!needsHydration) {
+        setProject(target);
+        refreshProjectAudioPresence(target);
+        restoreProjectCutoutMasks(target).catch(() => {});
+      }
+      rehydrateProjectMedia(target).then((hydrated: any) => {
+        if (!hydrated) return;
+        setProject(hydrated);
+        refreshProjectAudioPresence(hydrated);
+        if (hydrated !== target) {
+          saveProject(hydrated);
+          setProjects((prev) => prev.map((p) => (p.id === hydrated.id ? hydrated : p)));
+        }
+        restoreProjectCutoutMasks(hydrated).catch(() => {});
+      });
+    },
+    [],
+  );
+
   // Project management handlers
   const handleOpenProject = useCallback((id: string) => {
     const target = projects.find((p) => p.id === id);
     if (target) {
-      setProject(target);
-      refreshProjectAudioPresence(target);
-      restoreProjectCutoutMasks(target).catch(() => {});
-      rehydrateProjectMedia(target).then((hydrated: any) => {
-        if (hydrated) {
-          setProject(hydrated);
-          refreshProjectAudioPresence(hydrated);
-          if (hydrated !== target) {
-            saveProject(hydrated);
-          }
-          restoreProjectCutoutMasks(hydrated).catch(() => {});
-        }
-      });
+      activateProjectForEditor(target);
       const session = loadLastSession();
       const resumeTime =
         session &&
@@ -279,7 +314,7 @@ export function useAppBootstrap({
       }
     }
     navigate(`/project/${id}`);
-  }, [projects, navigate, setCurrentTime, setSelectedClipId, setZoom]);
+  }, [projects, navigate, setCurrentTime, setSelectedClipId, setZoom, activateProjectForEditor]);
 
   const handleCreateNewProject = useCallback(() => {
     const newProj = createDefaultProject(`Project ${projects.length + 1}`);
@@ -484,19 +519,7 @@ export function useAppBootstrap({
 
       if (matched) {
         if (!project || project.id !== matched.id) {
-          setProject(matched);
-          refreshProjectAudioPresence(matched);
-          restoreProjectCutoutMasks(matched).catch(() => {});
-          rehydrateProjectMedia(matched).then((hydrated: any) => {
-            if (hydrated) {
-              setProject(hydrated);
-              refreshProjectAudioPresence(hydrated);
-              if (hydrated !== matched) {
-                saveProject(hydrated);
-              }
-              restoreProjectCutoutMasks(hydrated).catch(() => {});
-            }
-          });
+          activateProjectForEditor(matched);
           const session = loadLastSession();
           const resumeTime =
             session &&
@@ -523,7 +546,7 @@ export function useAppBootstrap({
       setIsPlaying(false);
       setIsFullscreen(false);
     }
-  }, [route.screen, route.projectKey, route.tool, projects]);
+  }, [route.screen, route.projectKey, route.tool, projects, activateProjectForEditor]);
 
   return {
     projects,

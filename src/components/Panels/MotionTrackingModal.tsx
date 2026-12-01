@@ -1554,7 +1554,7 @@ const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   tabText: {
     color: "#8E8E93",
@@ -1695,7 +1695,7 @@ const styles = StyleSheet.create({
   },
   segmentBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   segmentText: {
     color: "#8E8E93",
@@ -1761,7 +1761,7 @@ const styles = StyleSheet.create({
   },
   pinClipRowActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   pinClipIconWrap: {
     width: 26,
@@ -1805,7 +1805,7 @@ const styles = StyleSheet.create({
   },
   pinRadioIndicatorActive: {
     backgroundColor: "#FFFFFF",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   toggleRow: {
     flexDirection: "row",
@@ -1825,7 +1825,7 @@ const styles = StyleSheet.create({
   },
   togglePillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#FFFFFF",
+    borderColor: "#00E5FF",
   },
   togglePillText: {
     color: "#8E8E93",

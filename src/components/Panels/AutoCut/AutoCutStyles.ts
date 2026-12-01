@@ -126,7 +126,7 @@ export const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   templateCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#141416',
   },
   templateHeader: {
@@ -181,7 +181,7 @@ export const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   clipCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   clipThumb: {
     width: '100%',
@@ -226,7 +226,7 @@ export const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   paceCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#141416',
   },
   paceLabel: {
@@ -259,7 +259,7 @@ export const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   audioCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#141416',
   },
   audioIconCircle: {

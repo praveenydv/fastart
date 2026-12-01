@@ -725,7 +725,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   inputWrapperFocused: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181B',
   },
   textInput: {
@@ -760,7 +760,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   resetBadgeBtn: {
     flexDirection: 'row',
@@ -771,7 +771,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   resetBadgeText: {
     color: '#FFFFFF',

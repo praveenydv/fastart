@@ -79,7 +79,7 @@ export const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   tabText: {
     color: '#8E8E93',
@@ -96,7 +96,7 @@ export const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -151,7 +151,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   speedPillActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181A',
   },
   speedText: {
@@ -229,7 +229,7 @@ export const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   curveCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181A',
   },
   curveGraphBox: {
@@ -337,7 +337,7 @@ export const styles = StyleSheet.create({
     height: 16,
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     borderWidth: 2,
   },
   pointTooltip: {
@@ -439,7 +439,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   slowMoCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#141416',
   },
   slowMoCardTitle: {
@@ -518,7 +518,7 @@ export const styles = StyleSheet.create({
   },
   audioPresetCardActive: {
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   audioPresetLabel: {
     color: '#8E8E93',
@@ -584,7 +584,7 @@ export const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   pitchCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   pitchCardLeft: {
@@ -604,7 +604,7 @@ export const styles = StyleSheet.create({
   },
   pitchIconBoxActive: {
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   pitchCardTitle: {
     color: '#EDEDED',

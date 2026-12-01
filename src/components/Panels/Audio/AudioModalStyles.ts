@@ -56,7 +56,7 @@ export const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   tabText: {
     color: '#8E8E93',
@@ -116,7 +116,7 @@ export const styles = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: '#18181A',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   categoryPillText: {
     color: '#8E8E93',
@@ -229,7 +229,7 @@ export const styles = StyleSheet.create({
   },
   playIconBtnActive: {
     backgroundColor: '#141416',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   audioTitle: {
     color: '#EDEDED',

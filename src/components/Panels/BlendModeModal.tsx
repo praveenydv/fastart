@@ -8,7 +8,6 @@ import {
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlendMode } from '../../types/project';
-import { CompactSliderInput } from '../Common/CompactSliderInput';
 import { ModalHeader } from '../Common';
 
 export interface BlendModeModalProps {
@@ -118,7 +117,6 @@ function BlendModeModalComponent({
 }: BlendModeModalProps) {
   const [selectedMode, setSelectedMode] = useState<BlendMode>(currentMode);
   const [opacity, setOpacity] = useState<number>(currentOpacity);
-  const [isSliderDragging, setIsSliderDragging] = useState<boolean>(false);
 
   useEffect(() => {
     setSelectedMode(currentMode);
@@ -156,59 +154,7 @@ function BlendModeModalComponent({
           style={styles.scrollBody}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
-          scrollEnabled={!isSliderDragging}
         >
-          {/* Layer Opacity Slider & Quick Presets */}
-          <View style={styles.opacityCard}>
-            <CompactSliderInput
-              label="Opacity"
-              value={Math.round(opacity * 100)}
-              min={0}
-              max={100}
-              step={1}
-              unit="%"
-              defaultValue={100}
-              showReset={true}
-              showSteppers={true}
-              accentColor="#FFFFFF"
-              onDragStart={() => setIsSliderDragging(true)}
-              onDragEnd={() => setIsSliderDragging(false)}
-              onChange={(val) => {
-                const nextOp = Math.max(0, Math.min(100, val)) / 100;
-                setOpacity(nextOp);
-                onApply(selectedMode, nextOp);
-              }}
-              onReset={() => {
-                setOpacity(1.0);
-                onApply(selectedMode, 1.0);
-              }}
-            />
-            <View style={[styles.opacityPillsRow, { marginTop: 6 }]}>
-              {[0, 0.25, 0.5, 0.75, 1.0].map((val) => (
-                <TouchableOpacity
-                  key={val}
-                  style={[
-                    styles.opacityPill,
-                    Math.abs(opacity - val) < 0.03 && styles.opacityPillActive,
-                  ]}
-                  onPress={() => {
-                    setOpacity(val);
-                    onApply(selectedMode, val);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.opacityPillText,
-                      Math.abs(opacity - val) < 0.03 && styles.opacityPillTextActive,
-                    ]}
-                  >
-                    {Math.round(val * 100)}%
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-
           {/* Blend Mode Grid */}
           <Text style={styles.sectionTitle}>Modes</Text>
           <View style={styles.presetGrid}>
@@ -330,7 +276,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   resetBtnText: {
     fontSize: 9.5,
@@ -394,7 +340,7 @@ const styles = StyleSheet.create({
   },
   opacityPillActive: {
     backgroundColor: '#141416',
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
   },
   opacityPillText: {
     fontSize: 9,
@@ -423,7 +369,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   presetCardActive: {
-    borderColor: '#FFFFFF',
+    borderColor: '#00E5FF',
     backgroundColor: '#18181A',
   },
   cardIconBox: {

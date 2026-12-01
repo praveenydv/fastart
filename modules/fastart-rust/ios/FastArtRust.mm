@@ -425,6 +425,37 @@ RCT_EXPORT_METHOD(detectBackdropColor:(NSString *)videoUri timeSeconds:(double)t
   });
 }
 
+// Direct CoreGraphics scaled RGBA sampler for motion tracking without JPEG encode/disk I/O
+RCT_EXPORT_METHOD(sampleVideoFrameRgba:(NSString *)videoUri timeSeconds:(double)timeSeconds width:(NSInteger)width height:(NSInteger)height resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+    @autoreleasepool {
+      NSInteger safeW = MAX(16, MIN(1280, width));
+      NSInteger safeH = MAX(16, MIN(1280, height));
+      NSError *error = nil;
+      CGImageRef image = FastArtCopyVideoFrameAtTime(videoUri, timeSeconds, CGSizeMake(safeW, safeH), NO, &error);
+      if (!image) {
+        resolve([NSNull null]);
+        return;
+      }
+      NSMutableData *rgba = [NSMutableData dataWithLength:(size_t)safeW * (size_t)safeH * 4u];
+      CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+      CGContextRef context = CGBitmapContextCreate(rgba.mutableBytes, safeW, safeH, 8, (size_t)safeW * 4u, colorSpace,
+                                                   kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+      CGColorSpaceRelease(colorSpace);
+      if (!context) {
+        CGImageRelease(image);
+        resolve([NSNull null]);
+        return;
+      }
+      CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
+      CGContextDrawImage(context, CGRectMake(0, 0, safeW, safeH), image);
+      CGContextRelease(context);
+      CGImageRelease(image);
+      resolve([rgba base64EncodedStringWithOptions:0]);
+    }
+  });
+}
+
 RCT_EXPORT_METHOD(releaseVideoCutoutDecoder:(NSString *)videoUri resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   [gVideoDecodeLock lock];
   if ([gVideoDecodeUri isEqualToString:videoUri]) {

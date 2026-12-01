@@ -133,13 +133,13 @@ const TimelineHeaderBarComponent: React.FC<TimelineHeaderBarProps> = ({
                 <Ionicons
                   name={isMagnetic ? "magnet" : "magnet-outline"}
                   size={11}
-                  color={isMagnetic ? "#FFFFFF" : "#8E8E93"}
+                  color={isMagnetic ? "#00E5FF" : "#8E8E93"}
                 />
                 {!isMobile && (
                   <Text
                     style={[
                       styles.actionBtnText,
-                      { color: isMagnetic ? "#FFFFFF" : "#8E8E93", fontSize: 10, marginLeft: 3 },
+                      { color: isMagnetic ? "#00E5FF" : "#8E8E93", fontSize: 10, marginLeft: 3 },
                     ]}
                   >
                     {isMagnetic ? "Magnetic" : "Free"}
@@ -148,33 +148,6 @@ const TimelineHeaderBarComponent: React.FC<TimelineHeaderBarProps> = ({
               </TouchableOpacity>
             )}
           </View>
-
-          {/* Undo / Redo Quick Actions (Desktop only - mobile has top header undo/redo) */}
-          {!isMobile && (onUndo || onRedo) && (
-            <View style={styles.actionBtnGroup}>
-              {onUndo && (
-                <TouchableOpacity
-                  style={[styles.actionBtn, !canUndo && styles.actionBtnDisabled]}
-                  onPress={canUndo ? onUndo : undefined}
-                  disabled={!canUndo}
-                  accessibilityLabel="Undo"
-                >
-                  <Ionicons name="arrow-undo-outline" size={12} color={canUndo ? "#E2E8F0" : "#64748B"} />
-                </TouchableOpacity>
-              )}
-              {onRedo && (
-                <TouchableOpacity
-                  style={[styles.actionBtn, !canRedo && styles.actionBtnDisabled]}
-                  onPress={canRedo ? onRedo : undefined}
-                  disabled={!canRedo}
-                  accessibilityLabel="Redo"
-                >
-                  <Ionicons name="arrow-redo-outline" size={12} color={canRedo ? "#E2E8F0" : "#64748B"} />
-                </TouchableOpacity>
-              )}
-              <View style={styles.actionDivider} />
-            </View>
-          )}
 
           {/* Quick Editing Actions: Split, Freeze, Reverse, Delete */}
           {!isMobile && (
@@ -186,7 +159,7 @@ const TimelineHeaderBarComponent: React.FC<TimelineHeaderBarProps> = ({
                   disabled={!hasSelectedClip}
                   accessibilityLabel="Split clip at playhead"
                 >
-                  <Ionicons name="cut-outline" size={11} color={hasSelectedClip ? "#FFFFFF" : "#64748B"} />
+                  <Ionicons name="cut-outline" size={11} color={hasSelectedClip ? "#FFFFFF" : "#636366"} />
                   <Text style={styles.actionBtnText}>Split</Text>
                 </TouchableOpacity>
               )}
@@ -197,7 +170,7 @@ const TimelineHeaderBarComponent: React.FC<TimelineHeaderBarProps> = ({
                   disabled={!hasSelectedClip}
                   accessibilityLabel="Freeze frame at playhead"
                 >
-                  <Ionicons name="snow-outline" size={11} color={hasSelectedClip ? "#FFFFFF" : "#64748B"} />
+                  <Ionicons name="snow-outline" size={11} color={hasSelectedClip ? "#FFFFFF" : "#636366"} />
                   <Text style={styles.actionBtnText}>Freeze</Text>
                 </TouchableOpacity>
               )}
@@ -208,7 +181,7 @@ const TimelineHeaderBarComponent: React.FC<TimelineHeaderBarProps> = ({
                   disabled={!hasSelectedClip}
                   accessibilityLabel="Reverse clip"
                 >
-                  <Ionicons name="swap-horizontal-outline" size={11} color={hasSelectedClip ? "#FFFFFF" : "#64748B"} />
+                  <Ionicons name="swap-horizontal-outline" size={11} color={hasSelectedClip ? "#FFFFFF" : "#636366"} />
                   <Text style={styles.actionBtnText}>Reverse</Text>
                 </TouchableOpacity>
               )}

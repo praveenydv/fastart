@@ -162,13 +162,17 @@ export const controlStyles = {
     justifyContent: "center",
   },
   smallBtnActive: {
-    backgroundColor: "rgba(255, 255, 255, 0.14)",
+    backgroundColor: "rgba(255, 255, 255, 0.10)",
+    borderWidth: 1,
+    borderColor: "#00E5FF",
   },
   keyframeBtn: {
     position: "relative" as any,
   },
   keyframeActive: {
-    backgroundColor: "rgba(255, 255, 255, 0.14)",
+    backgroundColor: "rgba(255, 255, 255, 0.10)",
+    borderWidth: 1,
+    borderColor: "#00E5FF",
     borderRadius: 6,
   },
   kfBadgeIcon: {
