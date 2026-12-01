@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, Modal, ScrollView, Platform, useWindowDimensions, StyleSheet } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ModalHeader } from "../Common/ModalHeader";
 import { ExportModalProps } from "./Export/exportTypes";
 import { styles } from "./Export/ExportModalStyles";
@@ -118,7 +118,7 @@ function ExportModalComponent({
             rightNode={
               isDesktop ? (
                 <View style={styles.headerFormatBadge}>
-                  <Ionicons name={selectedFormatConfig.icon} size={12} color="#CBD5E1" />
+                  <Ionicons name={selectedFormatConfig.icon} size={12} color="#E4E4E7" />
                   <Text style={styles.headerFormatBadgeText}>
                     {selectedFormatConfig.shortLabel}
                     {mediaType !== "wav" && mediaType !== "png" ? ` • ${resolution}` : ""}
@@ -131,6 +131,7 @@ function ExportModalComponent({
           <ScrollView
             style={[styles.sheetBody, isDesktop && styles.sheetBodyDesktop]}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
             {status === "idle" ? (
               <ExportIdleSettings

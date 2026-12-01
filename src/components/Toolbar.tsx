@@ -7,7 +7,7 @@ import {
   Platform,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "./Common/TactileTouchable";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { theme } from "../constants/theme";
 import { mediaHasAudioTrack } from "../utils/mediaAudioDetector";
 import FastArtLogo from "./FastArtLogo";
@@ -84,150 +84,140 @@ export interface ToolbarProps {
 // Global tools for whole video (when no clip is selected) - Matches CapCut
 const ROOT_TOOLS = [
   { id: "media", title: "Media", icon: "folder-open-outline" as const },
-  { id: "audio", title: "Audio", icon: "music-note-outline" as const },
-  { id: "text", title: "Text", icon: "format-text" as const },
-  { id: "captions", title: "Captions", icon: "subtitles-outline" as const },
-  { id: "adjust", title: "Adjust", icon: "tune-variant" as const },
-  { id: "effects", title: "Effects", icon: "auto-fix" as const },
-  { id: "filters", title: "Filters", icon: "palette-outline" as const },
-  { id: "stickers", title: "Stickers", icon: "emoticon-happy-outline" as const },
-  { id: "canvas", title: "Canvas", icon: "aspect-ratio" as const },
+  { id: "audio", title: "Audio", icon: "musical-notes-outline" as const },
+  { id: "text", title: "Text", icon: "text-outline" as const },
+  { id: "captions", title: "Captions", icon: "chatbox-ellipses-outline" as const },
+  { id: "adjust", title: "Adjust", icon: "options-outline" as const },
+  { id: "effects", title: "Effects", icon: "sparkles-outline" as const },
+  { id: "filters", title: "Filters", icon: "color-filter-outline" as const },
+  { id: "stickers", title: "Stickers", icon: "happy-outline" as const },
+  { id: "canvas", title: "Ratio", icon: "resize-outline" as const },
   { id: "background", title: "Background", icon: "image-outline" as const },
 ];
 
-// Clip-specific tools (when video clip is selected) - CapCut hierarchy
+// Clip-specific tools (when video clip is selected) - Clean CapCut hierarchy
 const VIDEO_CLIP_TOOLS = [
-  { id: "split", title: "Split", icon: "content-cut" as const },
-  { id: "replace", title: "Replace", icon: "sync" as const },
-
-  { id: "speed", title: "Speed", icon: "speedometer-slow" as const },
+  { id: "split", title: "Split", icon: "cut-outline" as const },
+  { id: "speed", title: "Speed", icon: "speedometer-outline" as const },
   {
     id: "volume",
     title: "Volume",
-    icon: "volume-medium" as const,
-    requiresAudio: true,
-  },
-  {
-    id: "beats",
-    title: "Beats",
-    icon: "pulse" as const,
+    icon: "volume-medium-outline" as const,
     requiresAudio: true,
   },
   { id: "animation", title: "Animation", icon: "play-circle-outline" as const },
-  { id: "transform", title: "Transform", icon: "crop" as const },
-  { id: "reframe", title: "Reframe", icon: "crop-free" as const },
-  { id: "cutout", title: "Cutout", icon: "account-outline" as const },
-  { id: "mask", title: "Mask", icon: "shape-outline" as const },
+  { id: "transform", title: "Transform", icon: "crop-outline" as const },
+  { id: "reframe", title: "Reframe", icon: "scan-outline" as const },
+  { id: "cutout", title: "Cutout", icon: "person-outline" as const },
+  { id: "mask", title: "Mask", icon: "shapes-outline" as const },
   { id: "blend", title: "Blend", icon: "layers-outline" as const },
-  { id: "adjust", title: "Adjust", icon: "tune-variant" as const },
-  { id: "filters", title: "Filters", icon: "palette-outline" as const },
-  { id: "hsl", title: "HSL", icon: "palette-swatch-outline" as const },
-  { id: "effects", title: "Effects", icon: "auto-fix" as const },
-  { id: "transitions", title: "Transitions", icon: "swap-horizontal" as const },
-  { id: "keyframe", title: "Keyframe", icon: "motion-play-outline" as const },
-  { id: "opacity", title: "Opacity", icon: "opacity" as const },
+  { id: "adjust", title: "Adjust", icon: "options-outline" as const },
+  { id: "filters", title: "Filters", icon: "color-filter-outline" as const },
+  { id: "hsl", title: "HSL", icon: "color-palette-outline" as const },
+  { id: "effects", title: "Effects", icon: "sparkles-outline" as const },
+  { id: "transitions", title: "Transitions", icon: "swap-horizontal-outline" as const },
+  { id: "keyframe", title: "Keyframe", icon: "diamond-outline" as const },
   {
     id: "audio_effects",
     title: "Voice FX",
-    icon: "microphone-outline" as const,
+    icon: "mic-outline" as const,
     requiresAudio: true,
   },
-  { id: "tracking", title: "Tracking", icon: "crosshairs-gps" as const },
+  { id: "tracking", title: "Tracking", icon: "locate-outline" as const },
   {
     id: "extract_audio",
     title: "Extract",
-    icon: "music-box-outline" as const,
+    icon: "musical-note-outline" as const,
     requiresAudio: true,
   },
-  { id: "reverse", title: "Reverse", icon: "rewind-outline" as const },
-  { id: "freeze", title: "Freeze", icon: "snowflake" as const },
-  { id: "compound", title: "Compound", icon: "folder-zip-outline" as const },
-  { id: "copy", title: "Copy", icon: "content-copy" as const },
-  { id: "delete", title: "Delete", icon: "trash-can-outline" as const },
+  { id: "replace", title: "Replace", icon: "sync-outline" as const },
+  { id: "reverse", title: "Reverse", icon: "play-back-outline" as const },
+  { id: "freeze", title: "Freeze", icon: "snow-outline" as const },
+  { id: "compound", title: "Compound", icon: "albums-outline" as const },
+  { id: "copy", title: "Copy", icon: "copy-outline" as const },
+  { id: "delete", title: "Delete", icon: "trash-outline" as const },
 ];
 
 // Photo/Image-specific tools (tailored for still graphics, removing audio/speed)
 const PHOTO_CLIP_TOOLS = [
-  { id: "replace", title: "Replace", icon: "sync" as const },
   { id: "animation", title: "Animation", icon: "play-circle-outline" as const },
-  { id: "transform", title: "Transform", icon: "crop" as const },
-  { id: "cutout", title: "Cutout", icon: "account-outline" as const },
-  { id: "mask", title: "Mask", icon: "shape-outline" as const },
+  { id: "transform", title: "Transform", icon: "crop-outline" as const },
+  { id: "cutout", title: "Cutout", icon: "person-outline" as const },
+  { id: "mask", title: "Mask", icon: "shapes-outline" as const },
   { id: "blend", title: "Blend", icon: "layers-outline" as const },
-  { id: "adjust", title: "Adjust", icon: "tune-variant" as const },
-  { id: "filters", title: "Filters", icon: "palette-outline" as const },
-  { id: "hsl", title: "HSL", icon: "palette-swatch-outline" as const },
-  { id: "effects", title: "Effects", icon: "auto-fix" as const },
-  { id: "transitions", title: "Transitions", icon: "swap-horizontal" as const },
-  { id: "keyframe", title: "Keyframe", icon: "motion-play-outline" as const },
-  { id: "opacity", title: "Opacity", icon: "opacity" as const },
-  { id: "copy", title: "Copy", icon: "content-copy" as const },
-  { id: "delete", title: "Delete", icon: "trash-can-outline" as const },
+  { id: "adjust", title: "Adjust", icon: "options-outline" as const },
+  { id: "filters", title: "Filters", icon: "color-filter-outline" as const },
+  { id: "hsl", title: "HSL", icon: "color-palette-outline" as const },
+  { id: "effects", title: "Effects", icon: "sparkles-outline" as const },
+  { id: "transitions", title: "Transitions", icon: "swap-horizontal-outline" as const },
+  { id: "keyframe", title: "Keyframe", icon: "diamond-outline" as const },
+  { id: "replace", title: "Replace", icon: "sync-outline" as const },
+  { id: "copy", title: "Copy", icon: "copy-outline" as const },
+  { id: "delete", title: "Delete", icon: "trash-outline" as const },
 ];
 
 const TEXT_CLIP_TOOLS = [
-  { id: "text", title: "Edit", icon: "format-text" as const },
+  { id: "text", title: "Edit", icon: "text-outline" as const },
   { id: "animation", title: "Animation", icon: "play-circle-outline" as const },
-  { id: "tracking", title: "Track", icon: "crosshairs-gps" as const },
-  { id: "keyframe", title: "Keyframe", icon: "motion-play-outline" as const },
-  { id: "opacity", title: "Opacity", icon: "opacity" as const },
-  { id: "copy", title: "Copy", icon: "content-copy" as const },
-  { id: "delete", title: "Delete", icon: "trash-can-outline" as const },
+  { id: "tracking", title: "Track", icon: "locate-outline" as const },
+  { id: "keyframe", title: "Keyframe", icon: "diamond-outline" as const },
+  { id: "opacity", title: "Opacity", icon: "contrast-outline" as const },
+  { id: "copy", title: "Copy", icon: "copy-outline" as const },
+  { id: "delete", title: "Delete", icon: "trash-outline" as const },
 ];
 
 const CAPTION_CLIP_TOOLS = [
-  { id: "captions", title: "Captions", icon: "subtitles-outline" as const },
-  { id: "text", title: "Style", icon: "format-text" as const },
+  { id: "captions", title: "Captions", icon: "chatbox-ellipses-outline" as const },
+  { id: "text", title: "Style", icon: "text-outline" as const },
   { id: "animation", title: "Animation", icon: "play-circle-outline" as const },
-  { id: "keyframe", title: "Keyframe", icon: "motion-play-outline" as const },
-  { id: "opacity", title: "Opacity", icon: "opacity" as const },
-  { id: "copy", title: "Copy", icon: "content-copy" as const },
-  { id: "delete", title: "Delete", icon: "trash-can-outline" as const },
+  { id: "keyframe", title: "Keyframe", icon: "diamond-outline" as const },
+  { id: "opacity", title: "Opacity", icon: "contrast-outline" as const },
+  { id: "copy", title: "Copy", icon: "copy-outline" as const },
+  { id: "delete", title: "Delete", icon: "trash-outline" as const },
 ];
 
 const STICKER_CLIP_TOOLS = [
   {
     id: "stickers",
     title: "Stickers",
-    icon: "emoticon-happy-outline" as const,
+    icon: "happy-outline" as const,
   },
   { id: "animation", title: "Animation", icon: "play-circle-outline" as const },
-  { id: "tracking", title: "Track", icon: "crosshairs-gps" as const },
-  { id: "keyframe", title: "Keyframe", icon: "motion-play-outline" as const },
-  { id: "opacity", title: "Opacity", icon: "opacity" as const },
-  { id: "copy", title: "Copy", icon: "content-copy" as const },
-  { id: "delete", title: "Delete", icon: "trash-can-outline" as const },
+  { id: "tracking", title: "Track", icon: "locate-outline" as const },
+  { id: "keyframe", title: "Keyframe", icon: "diamond-outline" as const },
+  { id: "opacity", title: "Opacity", icon: "contrast-outline" as const },
+  { id: "copy", title: "Copy", icon: "copy-outline" as const },
+  { id: "delete", title: "Delete", icon: "trash-outline" as const },
 ];
 
 const AUDIO_CLIP_TOOLS = [
-  { id: "split", title: "Split", icon: "content-cut" as const },
-  { id: "volume", title: "Volume", icon: "volume-high" as const },
-  { id: "beats", title: "Beats", icon: "pulse" as const },
-  { id: "ducking", title: "Ducking", icon: "volume-low" as const },
-  { id: "speed", title: "Speed", icon: "speedometer" as const },
+  { id: "split", title: "Split", icon: "cut-outline" as const },
+  { id: "volume", title: "Volume", icon: "volume-high-outline" as const },
+  { id: "beats", title: "Beats", icon: "pulse-outline" as const },
+  { id: "speed", title: "Speed", icon: "speedometer-outline" as const },
   {
     id: "audio_effects",
     title: "Voice FX",
-    icon: "microphone-outline" as const,
+    icon: "mic-outline" as const,
   },
-  { id: "copy", title: "Copy", icon: "content-copy" as const },
-  { id: "delete", title: "Delete", icon: "trash-can-outline" as const },
+  { id: "copy", title: "Copy", icon: "copy-outline" as const },
+  { id: "delete", title: "Delete", icon: "trash-outline" as const },
 ];
 
 const EFFECT_CLIP_TOOLS = [
-  { id: "effects", title: "Effects", icon: "auto-fix" as const },
-  { id: "copy", title: "Copy", icon: "content-copy" as const },
-  { id: "delete", title: "Delete", icon: "trash-can-outline" as const },
+  { id: "effects", title: "Effects", icon: "sparkles-outline" as const },
+  { id: "copy", title: "Copy", icon: "copy-outline" as const },
+  { id: "delete", title: "Delete", icon: "trash-outline" as const },
 ];
 
 const ADJUSTMENT_CLIP_TOOLS = [
-  { id: "adjust", title: "Adjust", icon: "tune-variant" as const },
-  { id: "hsl", title: "HSL", icon: "palette-swatch-outline" as const },
-  { id: "filters", title: "Filters", icon: "palette-outline" as const },
-  { id: "opacity", title: "Opacity", icon: "opacity" as const },
-  { id: "split", title: "Split", icon: "content-cut" as const },
-  { id: "copy", title: "Copy", icon: "content-copy" as const },
-  { id: "delete", title: "Delete", icon: "trash-can-outline" as const },
+  { id: "adjust", title: "Adjust", icon: "options-outline" as const },
+  { id: "hsl", title: "HSL", icon: "color-palette-outline" as const },
+  { id: "filters", title: "Filters", icon: "color-filter-outline" as const },
+  { id: "opacity", title: "Opacity", icon: "contrast-outline" as const },
+  { id: "split", title: "Split", icon: "cut-outline" as const },
+  { id: "copy", title: "Copy", icon: "copy-outline" as const },
+  { id: "delete", title: "Delete", icon: "trash-outline" as const },
 ];
 
 function ToolbarComponent({
@@ -588,18 +578,18 @@ function ToolbarComponent({
                 activeOpacity={0.7}
                 accessibilityLabel={item.title}
               >
-                <MaterialCommunityIcons
+                <Ionicons
                   name={item.icon}
                   size={17}
                   color={
-                    isDelete ? "#EF4444" : isActive ? "#00F2FE" : "#8E8E93"
+                    isDelete ? "#EF4444" : isActive ? "#FFFFFF" : "#8E8E93"
                   }
                 />
                 <Text
                   style={[
                     styles.verticalToolLabel,
                     isDelete && { color: "#EF4444" },
-                    isActive && { color: "#00F2FE", fontWeight: "600" },
+                    isActive && { color: "#FFFFFF", fontWeight: "600" },
                   ]}
                   numberOfLines={1}
                 >
@@ -658,16 +648,16 @@ function ToolbarComponent({
               activeOpacity={0.7}
               hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
             >
-              <MaterialCommunityIcons
+              <Ionicons
                 name={tool.icon}
                 size={22}
-                color={isDelete ? "#EF4444" : isActive ? "#00F2FE" : "#94A3B8"}
+                color={isDelete ? "#EF4444" : isActive ? "#FFFFFF" : "#8E8E93"}
               />
               <Text
                 style={[
                   styles.horizontalToolLabel,
                   isDelete && { color: "#EF4444" },
-                  isActive && { color: "#00F2FE", fontWeight: "600" },
+                  isActive && { color: "#FFFFFF", fontWeight: "600" },
                 ]}
                 numberOfLines={1}
               >
@@ -685,9 +675,9 @@ const styles = StyleSheet.create({
   // Desktop Vertical Toolbar
   verticalContainer: {
     width: 48,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderRightWidth: 1,
-    borderRightColor: "#1F1F23",
+    borderRightColor: "#1C1C1E",
     height: "100%",
     justifyContent: "space-between",
   },
@@ -751,7 +741,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   verticalClipBadgeText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 8,
     fontWeight: "500",
     textTransform: "uppercase",
@@ -818,36 +808,34 @@ const styles = StyleSheet.create({
   horizontalContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#121214",
+    backgroundColor: "#000000",
     borderTopWidth: 1,
-    borderTopColor: "#1F1F23",
-    height: 70,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderTopColor: "#1C1C1E",
+    height: 66,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
   horizontalToolBtnActive: {
-    backgroundColor: "rgba(0, 242, 254, 0.08)",
+    backgroundColor: "rgba(255, 255, 255, 0.09)",
     borderRadius: 10,
   },
   horizontalToolBtnDelete: {
     backgroundColor: "rgba(239, 68, 68, 0.08)",
   },
   mobileBackBtn: {
-    width: 42,
-    height: 50,
-    borderRadius: 10,
+    width: 34,
+    height: 48,
+    borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
-    borderWidth: 1,
-    borderColor: "#1F1F23",
-    marginRight: 8,
+    backgroundColor: "transparent",
+    marginRight: 4,
   },
   mobileBackDivider: {
     width: 1,
-    height: 28,
-    backgroundColor: "#1F1F23",
-    marginRight: 8,
+    height: 24,
+    backgroundColor: "#222226",
+    marginRight: 6,
   },
   mobileBackText: {
     color: "#FFFFFF",
@@ -869,7 +857,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   horizontalToolLabel: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 11,
     fontWeight: "500",
     marginTop: 4,

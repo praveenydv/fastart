@@ -62,12 +62,12 @@ export default function SplashScreen({
     );
     glowLoop.start();
 
-    // Progress animation initial advance
+    // Progress animation initial advance (GPU-accelerated translateX so native driver runs off JS thread)
     Animated.timing(progressAnim, {
       toValue: 0.85,
       duration: minDurationMs * 0.8,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
+      useNativeDriver: useNative,
     }).start();
 
     // Minimum display timer
@@ -90,13 +90,13 @@ export default function SplashScreen({
   // When both minimum display duration has passed and the app is ready, complete progress and fade out
   useEffect(() => {
     if (minTimeElapsed && isReady) {
+      const useNative = Platform.OS !== "web";
       Animated.timing(progressAnim, {
         toValue: 1,
         duration: 250,
         easing: Easing.ease,
-        useNativeDriver: false,
+        useNativeDriver: useNative,
       }).start(() => {
-        const useNative = Platform.OS !== "web";
         // Cinematic exit fade-out
         Animated.parallel([
           Animated.timing(fadeAnim, {
@@ -120,9 +120,9 @@ export default function SplashScreen({
     }
   }, [minTimeElapsed, isReady]);
 
-  const progressWidth = progressAnim.interpolate({
+  const progressTranslateX = progressAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ["0%", "100%"],
+    outputRange: [-200, 0],
   });
 
   return (
@@ -177,7 +177,8 @@ export default function SplashScreen({
             style={[
               styles.progressFill,
               {
-                width: progressWidth,
+                width: "100%",
+                transform: [{ translateX: progressTranslateX }],
               },
             ]}
           />
@@ -202,7 +203,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     zIndex: 999999,
     justifyContent: "center",
     alignItems: "center",

@@ -8,10 +8,7 @@ import {
   Platform,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "./Common/TactileTouchable";
-import {
-  Ionicons,
-  Feather,
-} from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import FastArtLogo from "./FastArtLogo";
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
 import { styles } from "./HomeDashboard/HomeDashboardStyles";
@@ -158,17 +155,17 @@ function HomeDashboard({
           {/* Desktop Integrated Search Bar */}
           {isDesktop && (
             <View style={styles.desktopSearchContainer}>
-              <Ionicons name="search" size={15} color="#94A3B8" />
+              <Ionicons name="search" size={15} color="#8E8E93" />
               <TextInput
                 style={styles.desktopSearchInput}
                 placeholder="Search projects by name, aspect ratio..."
-                placeholderTextColor="#64748B"
+                placeholderTextColor="#636366"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
               />
               {searchQuery ? (
                 <TouchableOpacity onPress={() => setSearchQuery("")}>
-                  <Ionicons name="close-circle" size={15} color="#94A3B8" />
+                  <Ionicons name="close-circle" size={15} color="#8E8E93" />
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -185,7 +182,7 @@ function HomeDashboard({
                 }}
                 activeOpacity={0.85}
               >
-                <Ionicons name="add" size={18} color="#08090E" />
+                <Ionicons name="add" size={18} color="#000000" />
                 <Text style={styles.desktopNewProjectBtnText}>New Project</Text>
               </TouchableOpacity>
             )}
@@ -230,6 +227,7 @@ function HomeDashboard({
         style={styles.scrollArea}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <View
           style={
@@ -256,26 +254,28 @@ function HomeDashboard({
                       Start creating with video, photos & audio
                     </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+                  <Ionicons name="chevron-forward" size={18} color="#8E8E93" />
                 </TouchableOpacity>
               </View>
 
-              {/* Mobile Search Bar */}
-              <View style={styles.mobileSearchBar}>
-                <Ionicons name="search" size={16} color="#64748B" />
-                <TextInput
-                  style={styles.mobileSearchInput}
-                  placeholder="Search projects..."
-                  placeholderTextColor="#64748B"
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                />
-                {searchQuery ? (
-                  <TouchableOpacity onPress={() => setSearchQuery("")}>
-                    <Ionicons name="close-circle" size={16} color="#94A3B8" />
-                  </TouchableOpacity>
-                ) : null}
-              </View>
+              {/* Mobile Search Bar (shown only when user has 3+ projects) */}
+              {projects.length > 2 && (
+                <View style={styles.mobileSearchBar}>
+                  <Ionicons name="search" size={16} color="#636366" />
+                  <TextInput
+                    style={styles.mobileSearchInput}
+                    placeholder="Search projects..."
+                    placeholderTextColor="#636366"
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                  />
+                  {searchQuery ? (
+                    <TouchableOpacity onPress={() => setSearchQuery("")}>
+                      <Ionicons name="close-circle" size={16} color="#8E8E93" />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              )}
             </>
           )}
 
@@ -298,7 +298,7 @@ function HomeDashboard({
                   onPress={cycleSortOrder}
                   activeOpacity={0.7}
                 >
-                  <Feather name="arrow-down" size={13} color="#94A3B8" />
+                  <Ionicons name="arrow-down" size={13} color="#8E8E93" />
                   <Text style={styles.sortBtnText}>{sortLabel}</Text>
                 </TouchableOpacity>
               )}
@@ -308,7 +308,7 @@ function HomeDashboard({
             {filteredAndSortedProjects.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <View style={styles.emptyIconBox}>
-                  <Ionicons name="film-outline" size={32} color="#94A3B8" />
+                  <Ionicons name="film-outline" size={32} color="#8E8E93" />
                 </View>
                 <Text style={styles.emptyTitle}>
                   {searchQuery ? "No matching projects" : "No projects yet"}
@@ -326,7 +326,7 @@ function HomeDashboard({
                     }}
                     activeOpacity={0.85}
                   >
-                    <Ionicons name="add" size={18} color="#08090E" />
+                    <Ionicons name="add" size={18} color="#000000" />
                     <Text style={styles.emptyCreateBtnText}>Create Project</Text>
                   </TouchableOpacity>
                 )}

@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { TRANSITION_PRESETS, PRESET_PREVIEW_IMAGE } from '../../constants/sampleMedia';
 import { CompactSliderInput } from '../Common/CompactSliderInput';
 import { ModalHeader } from '../Common';
@@ -277,7 +277,7 @@ const TransitionLivePreview = React.memo(({ id, isActive }: { id: string; isActi
         <Ionicons
           name={getTransitionIcon(id)}
           size={12}
-          color={isActive ? '#00F2FE' : '#8E8E93'}
+          color={isActive ? '#FFFFFF' : '#8E8E93'}
         />
       </View>
     </View>
@@ -490,7 +490,7 @@ export default function TransitionsModal({
                     <View style={styles.transPreviewStage}>
                       {isItemNone ? (
                         <View style={styles.noneStage}>
-                          <Ionicons name="close-circle-outline" size={22} color="#64748B" />
+                          <Ionicons name="close-circle-outline" size={22} color="#636366" />
                           <Text style={styles.noneStageText}>None</Text>
                         </View>
                       ) : (
@@ -499,7 +499,7 @@ export default function TransitionsModal({
                       {/* Active badge */}
                       {isActive && (
                         <View style={styles.activeCheckBadge}>
-                          <Ionicons name="checkmark" size={10} color="#08090E" />
+                          <Ionicons name="checkmark" size={10} color="#000000" />
                         </View>
                       )}
                     </View>
@@ -532,7 +532,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   inlineSheetContainer: {
     flex: 1,
@@ -550,13 +550,13 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     maxHeight: Platform.OS === 'web' ? '72%' : '80%',
     paddingBottom: Platform.OS === 'ios' ? 16 : 6,
     borderTopWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: '#1C1C1E',
   },
   sheetHandle: {
     width: 28,
@@ -572,9 +572,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -593,12 +593,12 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
   },
   resetText: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontSize: 9.5,
     fontWeight: '600',
   },
@@ -617,7 +617,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     backgroundColor: '#18181A',
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
     marginBottom: 4,
   },
   durationRow: {
@@ -641,7 +641,7 @@ const styles = StyleSheet.create({
   },
   durationPillActive: {
     backgroundColor: '#141416',
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   durationText: {
     color: '#8E8E93',
@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   durationTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   sheetBody: {
@@ -674,14 +674,14 @@ const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   transitionCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#18181A',
   },
   transPreviewStage: {
     width: '100%',
     height: 36,
     borderRadius: 4,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -767,7 +767,7 @@ const styles = StyleSheet.create({
     zIndex: 5,
   },
   transPillCenterActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#141416',
   },
   transitionDescText: {
@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
     width: 11,
     height: 11,
     borderRadius: 5.5,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -804,14 +804,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   transitionLabelActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   inlineApplyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 5,
@@ -820,7 +820,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#10B981',
   },
   inlineApplyText: {
-    color: '#08090E',
+    color: '#000000',
     fontSize: 9.5,
     fontWeight: '600',
   },

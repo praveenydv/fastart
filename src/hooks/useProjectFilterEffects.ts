@@ -1,5 +1,5 @@
 import { useCallback, useState, useRef } from "react";
-import { Alert } from "react-native";
+import { showAlert } from "../utils/platformAlert";
 import {
   FastArtProject,
   AudioClip,
@@ -587,7 +587,7 @@ export function useProjectFilterEffects({
     const vIdx = videoClips.findIndex((c) => c.id === targetId);
     if (vIdx >= 0) {
       if (!mediaHasAudioTrack(videoClips[vIdx])) {
-        Alert.alert(
+        showAlert(
           "No Audio Track",
           "Cannot apply AI Noise Reduction to a video without an audio track."
         );
@@ -617,7 +617,7 @@ export function useProjectFilterEffects({
     if (!targetVideo) return;
 
     if (!mediaHasAudioTrack(targetVideo)) {
-      Alert.alert(
+      showAlert(
         "No Audio Track",
         "Cannot extract audio from a silent video or photo."
       );
@@ -978,6 +978,13 @@ export function useProjectFilterEffects({
         saturation: 0,
         exposure: 0,
         temperature: 0,
+        tint: 0,
+        highlights: 0,
+        shadows: 0,
+        whites: 0,
+        blacks: 0,
+        vibrance: 0,
+        fade: 0,
         vignette: 0,
         sharpness: 0,
       };
@@ -1015,8 +1022,19 @@ export function useProjectFilterEffects({
             saturation: adjustments.saturation ?? effectClips[effIdx].saturation,
             exposure: adjustments.exposure ?? effectClips[effIdx].exposure,
             temperature: adjustments.temperature ?? effectClips[effIdx].temperature,
+            tint: adjustments.tint ?? effectClips[effIdx].tint,
+            highlights: adjustments.highlights ?? effectClips[effIdx].highlights,
+            shadows: adjustments.shadows ?? effectClips[effIdx].shadows,
+            whites: adjustments.whites ?? effectClips[effIdx].whites,
+            blacks: adjustments.blacks ?? effectClips[effIdx].blacks,
+            vibrance: adjustments.vibrance ?? effectClips[effIdx].vibrance,
+            fade: adjustments.fade ?? effectClips[effIdx].fade,
             vignette: adjustments.vignette ?? effectClips[effIdx].vignette,
             sharpness: adjustments.sharpness ?? effectClips[effIdx].sharpness,
+            colorWheels: adjustments.colorWheels !== undefined ? adjustments.colorWheels : effectClips[effIdx].colorWheels,
+            toneCurves: adjustments.toneCurves !== undefined ? adjustments.toneCurves : effectClips[effIdx].toneCurves,
+            hslAdjustments: adjustments.hslAdjustments !== undefined ? adjustments.hslAdjustments : effectClips[effIdx].hslAdjustments,
+            gradingBypass: adjustments.gradingBypass !== undefined ? adjustments.gradingBypass : effectClips[effIdx].gradingBypass,
             opacity: opacityNorm,
           };
           updateProjectWithHistory({
@@ -1039,8 +1057,19 @@ export function useProjectFilterEffects({
               saturation: adjustments.saturation,
               exposure: adjustments.exposure,
               temperature: adjustments.temperature,
+              tint: adjustments.tint,
+              highlights: adjustments.highlights,
+              shadows: adjustments.shadows,
+              whites: adjustments.whites,
+              blacks: adjustments.blacks,
+              vibrance: adjustments.vibrance,
+              fade: adjustments.fade,
               vignette: adjustments.vignette,
               sharpness: adjustments.sharpness,
+              colorWheels: adjustments.colorWheels,
+              toneCurves: adjustments.toneCurves,
+              hslAdjustments: adjustments.hslAdjustments,
+              gradingBypass: adjustments.gradingBypass,
             };
           }
           return c;

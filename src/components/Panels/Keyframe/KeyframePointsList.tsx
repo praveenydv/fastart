@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View, Text } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { KeyframePoint, MaskKeyframePoint } from "../../../types/project";
 import { styles } from "./KeyframeModalStyles";
 
@@ -72,7 +72,7 @@ export default function KeyframePointsList({
                     <Ionicons
                       name="diamond"
                       size={12}
-                      color={isCurrent ? "#08090E" : "#EDEDED"}
+                      color={isCurrent ? "#000000" : "#EDEDED"}
                     />
                   </View>
                   <View>
@@ -141,7 +141,7 @@ export default function KeyframePointsList({
                   style={styles.clearAllBtn}
                   onPress={() => setConfirmClear(true)}
                 >
-                  <Ionicons name="trash-bin-outline" size={13} color="#94A3B8" />
+                  <Ionicons name="trash-bin-outline" size={13} color="#8E8E93" />
                   <Text style={styles.clearAllBtnText}>
                     Clear Motion Keyframes
                   </Text>
@@ -173,7 +173,7 @@ export default function KeyframePointsList({
                 key={`mask-${idx}`}
                 style={[
                   styles.keyframeItem,
-                  isCurrent && [styles.keyframeItemActive, { borderColor: "#A855F7" }],
+                  isCurrent && [styles.keyframeItemActive, { borderColor: "#FFFFFF" }],
                 ]}
               >
                 <TouchableOpacity
@@ -184,14 +184,14 @@ export default function KeyframePointsList({
                   <View
                     style={[
                       styles.kfDiamondBadge,
-                      { backgroundColor: isCurrent ? "#A855F7" : "rgba(168, 85, 247, 0.15)" },
-                      isCurrent && { borderColor: "#C084FC" },
+                      { backgroundColor: isCurrent ? "#FFFFFF" : "rgba(255, 255, 255, 0.10)" },
+                      isCurrent && { borderColor: "#FFFFFF" },
                     ]}
                   >
                     <Ionicons
                       name="diamond"
                       size={12}
-                      color={isCurrent ? "#FFFFFF" : "#A855F7"}
+                      color={isCurrent ? "#000000" : "#8E8E93"}
                     />
                   </View>
                   <View>

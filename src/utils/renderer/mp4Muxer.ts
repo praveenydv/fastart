@@ -141,16 +141,18 @@ function createDefaultAsc(sampleRate: number, channels: number): Uint8Array {
 
 function createEsdsPayload(asc: Uint8Array): Uint8Array {
   // ISO/IEC 14496-14 ES_Descriptor containing DecoderConfigDescriptor and AudioSpecificConfig
-  const esds = new Uint8Array(23 + asc.length);
+  const decConfigLen = 15 + asc.length;
+  const esDescLen = 3 + (2 + decConfigLen) + 3; // 23 + asc.length
+  const esds = new Uint8Array(6 + esDescLen); // 29 + asc.length
   const v = new DataView(esds.buffer);
   // version (1 byte = 0) + flags (3 bytes = 0)
   esds[4] = 0x03; // ES_Descriptor tag
-  esds[5] = 17 + asc.length; // ES_Descriptor length
+  esds[5] = esDescLen; // ES_Descriptor length
   v.setUint16(6, 1); // ES_ID = 1
   esds[8] = 0x00; // streamPriority = 0
   // DecoderConfigDescriptor
   esds[9] = 0x04; // tag = 0x04
-  esds[10] = 12 + asc.length; // length
+  esds[10] = decConfigLen; // length
   esds[11] = 0x40; // objectTypeIndication = Audio ISO/IEC 14496-3 (AAC)
   esds[12] = 0x15; // streamType = Audio (5 << 2 | 1)
   // bufferSizeDB (3 bytes = 0x00, 0x03, 0x00)
@@ -169,6 +171,58 @@ function createEsdsPayload(asc: Uint8Array): Uint8Array {
   esds[slOffset + 1] = 0x01;
   esds[slOffset + 2] = 0x02; // predefined = 2
   return esds;
+}
+
+function isValidAvccSample(data: Uint8Array): boolean {
+  let offset = 0;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  let nalCount = 0;
+  while (offset + 4 <= data.length) {
+    const nalLen = view.getUint32(offset);
+    if (nalLen === 0 || offset + 4 + nalLen > data.length) {
+      return false;
+    }
+    offset += 4 + nalLen;
+    nalCount++;
+  }
+  return nalCount > 0 && offset === data.length;
+}
+
+function convertAnnexBToAvcc(data: Uint8Array): Uint8Array {
+  const nals: Uint8Array[] = [];
+  let i = 0;
+  while (i < data.length) {
+    if (i + 3 < data.length && data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 0 && data[i + 3] === 1) {
+      i += 4;
+    } else if (i + 2 < data.length && data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 1) {
+      i += 3;
+    } else {
+      i++;
+      continue;
+    }
+    const start = i;
+    while (
+      i < data.length &&
+      !(i + 2 < data.length && data[i] === 0 && data[i + 1] === 0 && (data[i + 2] === 1 || (i + 3 < data.length && data[i + 2] === 0 && data[i + 3] === 1)))
+    ) {
+      i++;
+    }
+    if (i > start) {
+      nals.push(data.subarray(start, i));
+    }
+  }
+  if (nals.length === 0) return data;
+  let totalLen = 0;
+  for (const nal of nals) totalLen += 4 + nal.length;
+  const out = new Uint8Array(totalLen);
+  const dv = new DataView(out.buffer);
+  let off = 0;
+  for (const nal of nals) {
+    dv.setUint32(off, nal.length);
+    out.set(nal, off + 4);
+    off += 4 + nal.length;
+  }
+  return out;
 }
 
 export function buildMp4Writer(options: Mp4MuxOptions): Mp4Writer {
@@ -212,31 +266,10 @@ export function buildMp4Writer(options: Mp4MuxOptions): Mp4Writer {
     const s = videoSamples[i];
     let data = s.data;
 
-    // Check if chunk is prefixed with Annex B (00 00 00 01) and convert to 4-byte length prefix
-    if (
-      data.length >= 4 &&
-      data[0] === 0 &&
-      data[1] === 0 &&
-      data[2] === 0 &&
-      data[3] === 1
-    ) {
-      const copy = new Uint8Array(data);
-      const nalLen = data.length - 4;
-      const dv = new DataView(copy.buffer);
-      dv.setUint32(0, nalLen);
-      data = copy;
-    } else if (
-      data.length >= 3 &&
-      data[0] === 0 &&
-      data[1] === 0 &&
-      data[2] === 1
-    ) {
-      const copy = new Uint8Array(data.length + 1);
-      const nalLen = data.length - 3;
-      const dv = new DataView(copy.buffer);
-      dv.setUint32(0, nalLen);
-      copy.set(data.subarray(3), 4);
-      data = copy;
+    // Only convert Annex B start codes if the sample is not already valid length-prefixed AVCC
+    // (a valid 256-511 byte AVCC NAL begins with 00 00 01 XX length bytes and must not be altered).
+    if (!isValidAvccSample(data)) {
+      data = convertAnnexBToAvcc(data);
     }
 
     formattedVideoSamples.push(data);

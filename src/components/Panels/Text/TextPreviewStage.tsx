@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, Platform, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 
 interface TextPreviewStageProps {
   inputText: string;
@@ -152,7 +152,7 @@ export default function TextPreviewStage({
   let webStroke: string | undefined = undefined;
 
   if (selectedTextEffect === "neon") {
-    const glowColor = selectedColor || "#00F2FE";
+    const glowColor = selectedColor || "#FFFFFF";
     effectShadowColor = glowColor;
     effectShadowRadius = 18;
     webTextShadow = `0 0 8px ${glowColor}, 0 0 18px ${glowColor}, 0 0 32px ${glowColor}`;
@@ -177,25 +177,25 @@ export default function TextPreviewStage({
     effectShadowColor = "#FF0050";
     effectShadowRadius = 8;
     effectShadowOffset = { width: 3, height: 2 };
-    webTextShadow = "2px 2px 0 #FF0050, -2px -2px 0 #00F2FE";
+    webTextShadow = "2px 2px 0 #FF0050, -2px -2px 0 #FFFFFF";
   } else if (selectedTextEffect === "gold") {
     effectShadowColor = "#FFE600";
     effectShadowRadius = 16;
     webTextShadow =
       "0 0 10px #FFE600, 0 0 20px #F59E0B, 2px 2px 4px rgba(0,0,0,0.6)";
   } else if (selectedTextEffect === "glitch") {
-    effectShadowColor = "#00F2FE";
+    effectShadowColor = "#FFFFFF";
     effectShadowRadius = 6;
     effectShadowOffset = { width: -3, height: 0 };
-    webTextShadow = "3px 0 #FF0050, -3px 0 #00F2FE";
+    webTextShadow = "3px 0 #FF0050, -3px 0 #FFFFFF";
   } else if (selectedTextEffect === "fire") {
     effectShadowColor = "#FF3300";
     effectShadowRadius = 20;
     webTextShadow = "0 -2px 10px #FF3300, 0 -6px 18px #FF8800";
   } else if (selectedTextEffect === "frost") {
-    effectShadowColor = "#00F2FE";
+    effectShadowColor = "#FFFFFF";
     effectShadowRadius = 18;
-    webTextShadow = "0 0 10px #00F2FE, 0 0 20px #0284C7";
+    webTextShadow = "0 0 10px #FFFFFF, 0 0 20px #0284C7";
   } else if (selectedTextEffect === "retro_box") {
     webTextShadow = "none";
   } else if (selectedTextEffect === "hologram") {

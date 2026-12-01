@@ -7,7 +7,7 @@ import {
   ViewStyle,
   Platform,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { TactileTouchable } from "./TactileTouchable";
 import Slider from "@react-native-community/slider";
 
@@ -245,7 +245,7 @@ export function SliderControlRow({
             <Ionicons
               name={icon}
               size={12}
-              color="#94A3B8"
+              color="#8E8E93"
               style={styles.labelIcon}
             />
           )}
@@ -270,7 +270,7 @@ export function SliderControlRow({
               accessibilityLabel={`Reset ${label}`}
               accessibilityRole="button"
             >
-              <Ionicons name="refresh-outline" size={11} color="#00F2FE" />
+              <Ionicons name="refresh-outline" size={11} color="#FFFFFF" />
             </TactileTouchable>
           )}
         </View>
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   labelText: {
-    color: "#CBD5E1",
+    color: "#E4E4E7",
     fontSize: 10.5,
     fontWeight: "400",
   },
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },

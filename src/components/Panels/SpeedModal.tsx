@@ -5,7 +5,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SpeedCurvePoint } from '../../types/project';
 import { ModalHeader } from '../Common/ModalHeader';
 import { SegmentedPillTabs, TabItem } from '../Common/SegmentedPillTabs';
@@ -143,11 +143,11 @@ function SpeedModalComponent({
         <View style={{ paddingHorizontal: 12, marginTop: isInline ? 6 : 2, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {isInline && !isDefaultSpeed && (
             <TouchableOpacity
-              style={[styles.tabBtn, { borderColor: '#00F2FE', backgroundColor: '#18181A', maxWidth: 48 }]}
+              style={[styles.tabBtn, { borderColor: '#FFFFFF', backgroundColor: '#18181A', maxWidth: 48 }]}
               onPress={handleResetSpeed}
               activeOpacity={0.7}
             >
-              <Text style={[styles.tabText, { color: '#00F2FE', fontWeight: '500' }]}>1.0x</Text>
+              <Text style={[styles.tabText, { color: '#FFFFFF', fontWeight: '500' }]}>1.0x</Text>
             </TouchableOpacity>
           )}
           <View style={{ flex: 1 }}>

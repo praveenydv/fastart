@@ -122,11 +122,14 @@ export function setCachedMediaPeaks(
   setMediaHasAudio(urlOrKey, peaks.length > 0);
 
   // Persist compact peaks (2 decimal places) to local storage so page refresh retains waveforms instantly
-  try {
-    const storageKey = STORAGE_PEAKS_PREFIX + urlOrKey;
-    const compact = peaks.map((p) => Math.round(p * 100) / 100);
-    setStorageItem(storageKey, JSON.stringify(compact));
-  } catch (_) {}
+  // Skip ephemeral blob:/data: URLs so they do not exhaust mobile Safari/Chrome's 5MB localStorage quota
+  if (!urlOrKey.startsWith("blob:") && !urlOrKey.startsWith("data:")) {
+    try {
+      const storageKey = STORAGE_PEAKS_PREFIX + urlOrKey;
+      const compact = peaks.map((p) => Math.round(p * 100) / 100);
+      setStorageItem(storageKey, JSON.stringify(compact));
+    } catch (_) {}
+  }
 
   notifyAudioChange(urlOrKey);
 }
@@ -256,7 +259,9 @@ export async function extractRealMediaAudioPeaks(
   // 3. Check persistent storage (survives page refresh & app reload)
   try {
     const rawStored =
-      getStorageItem(STORAGE_PEAKS_PREFIX + url) ||
+      (!url.startsWith("blob:") && !url.startsWith("data:")
+        ? getStorageItem(STORAGE_PEAKS_PREFIX + url)
+        : null) ||
       (clipId ? getStorageItem(STORAGE_PEAKS_PREFIX + clipId) : null);
     if (rawStored) {
       const parsed = JSON.parse(rawStored);

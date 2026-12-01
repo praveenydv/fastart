@@ -8,27 +8,27 @@ export { LruCache };
 
 // In-memory thumbnail cache keyed by clipId or mediaUrl (bounded to 120 entries)
 export const globalThumbnailCache = new LruCache<string, string>(120);
-const MAX_CONCURRENT_NATIVE_THUMBNAILS = 2;
-let activeNativeThumbnailJobs = 0;
-const nativeThumbnailWaiters: (() => void)[] = [];
+const MAX_CONCURRENT_THUMBNAILS = 2;
+let activeThumbnailJobs = 0;
+const thumbnailWaiters: (() => void)[] = [];
 
-async function acquireNativeThumbnailSlot(): Promise<() => void> {
+async function acquireThumbnailSlot(): Promise<() => void> {
   const makeRelease = () => {
     let released = false;
     return () => {
       if (released) return;
       released = true;
-      const next = nativeThumbnailWaiters.shift();
+      const next = thumbnailWaiters.shift();
       if (next) next();
-      else activeNativeThumbnailJobs = Math.max(0, activeNativeThumbnailJobs - 1);
+      else activeThumbnailJobs = Math.max(0, activeThumbnailJobs - 1);
     };
   };
-  if (activeNativeThumbnailJobs < MAX_CONCURRENT_NATIVE_THUMBNAILS) {
-    activeNativeThumbnailJobs += 1;
+  if (activeThumbnailJobs < MAX_CONCURRENT_THUMBNAILS) {
+    activeThumbnailJobs += 1;
     return makeRelease();
   }
   return await new Promise<() => void>((resolve) => {
-    nativeThumbnailWaiters.push(() => resolve(makeRelease()));
+    thumbnailWaiters.push(() => resolve(makeRelease()));
   });
 }
 
@@ -308,7 +308,13 @@ export async function requestMediaThumbnail(clip: any, forceRefresh = false): Pr
     // WEB: Extract thumbnail via offscreen video + canvas at clip's exact trimIn point
     if (Platform.OS === "web" && typeof document !== "undefined") {
       const seekTarget = trimIn;
-      const thumb = await extractWebVideoThumbnail(mediaUrl, seekTarget);
+      const releaseThumbnailSlot = await acquireThumbnailSlot();
+      let thumb: string | null = null;
+      try {
+        thumb = await extractWebVideoThumbnail(mediaUrl, seekTarget);
+      } finally {
+        releaseThumbnailSlot();
+      }
       if (thumb) {
         globalThumbnailCache.set(clipId, thumb);
         globalThumbnailCache.set(trimKey, thumb);
@@ -327,7 +333,7 @@ export async function requestMediaThumbnail(clip: any, forceRefresh = false): Pr
 
     // NATIVE (iOS / Android): Extract thumbnail via expo-video-thumbnails
     if (Platform.OS !== "web") {
-      const releaseThumbnailSlot = await acquireNativeThumbnailSlot();
+      const releaseThumbnailSlot = await acquireThumbnailSlot();
       try {
         const { getThumbnailAsync } = await import("expo-video-thumbnails");
         const seekMs = Math.max(100, Math.round((trimIn + 0.1) * 1000));
@@ -380,18 +386,17 @@ function extractWebVideoThumbnail(url: string, seekSec: number): Promise<string 
         Math.abs(activeEl.currentTime - (seekSec || 0)) <= 0.3
       ) {
         try {
-          const canvas = document.createElement("canvas");
-          const aspect = (activeEl.videoWidth || 16) / (activeEl.videoHeight || 9);
-          const tw = 240;
-          const th = Math.round(tw / aspect);
-          canvas.width = tw;
-          canvas.height = th;
-          const ctx = canvas.getContext("2d");
-          if (ctx) {
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = "high";
-            ctx.drawImage(activeEl, 0, 0, tw, th);
-            const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+          const shared = getSharedThumbCanvas();
+          if (shared) {
+            const aspect = (activeEl.videoWidth || 16) / (activeEl.videoHeight || 9);
+            const tw = 240;
+            const th = Math.round(tw / aspect);
+            shared.canvas.width = tw;
+            shared.canvas.height = th;
+            shared.ctx.imageSmoothingEnabled = true;
+            shared.ctx.imageSmoothingQuality = "high";
+            shared.ctx.drawImage(activeEl, 0, 0, tw, th);
+            const dataUrl = shared.canvas.toDataURL("image/jpeg", 0.85);
             if (dataUrl && dataUrl.length > 200) {
               return resolve(dataUrl);
             }
@@ -399,17 +404,18 @@ function extractWebVideoThumbnail(url: string, seekSec: number): Promise<string 
         } catch (e) {}
       }
 
-      // 2. Offscreen video element attached to DOM
+      // 2. Unoccluded micro video element attached to DOM so Chrome/Safari mobile always decodes
       const vid = document.createElement("video");
       vid.muted = true;
       vid.playsInline = true;
-      vid.preload = "auto";
+      vid.preload = "metadata";
       vid.style.position = "fixed";
-      vid.style.top = "-9999px";
-      vid.style.left = "-9999px";
-      vid.style.width = "320px";
-      vid.style.height = "180px";
-      vid.style.opacity = "0.01";
+      vid.style.top = "0px";
+      vid.style.left = "0px";
+      vid.style.width = "4px";
+      vid.style.height = "4px";
+      vid.style.opacity = "0.05";
+      vid.style.zIndex = "2147483645";
       vid.style.pointerEvents = "none";
 
       if (!url.startsWith("blob:") && !url.startsWith("data:")) {
@@ -418,11 +424,22 @@ function extractWebVideoThumbnail(url: string, seekSec: number): Promise<string 
 
       let done = false;
       let seekAttempt = 0;
+      let seekIssued = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
 
       const finish = (result: string | null) => {
         if (done) return;
         done = true;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
         try {
+          vid.onloadedmetadata = null;
+          vid.onloadeddata = null;
+          vid.oncanplay = null;
+          vid.onseeked = null;
+          vid.onerror = null;
           vid.pause();
           vid.removeAttribute("src");
           vid.load();
@@ -433,7 +450,7 @@ function extractWebVideoThumbnail(url: string, seekSec: number): Promise<string 
         resolve(result);
       };
 
-      const timer = setTimeout(() => {
+      timer = setTimeout(() => {
         finish(null);
       }, 6000);
 
@@ -446,26 +463,24 @@ function extractWebVideoThumbnail(url: string, seekSec: number): Promise<string 
           const targetW = 240;
           const targetH = Math.round(targetW / aspect);
 
-          const canvas = document.createElement("canvas");
-          canvas.width = targetW;
-          canvas.height = targetH;
-          const ctx = canvas.getContext("2d");
-          if (ctx) {
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = "high";
-            ctx.drawImage(vid, 0, 0, targetW, targetH);
+          const shared = getSharedThumbCanvas();
+          if (shared) {
+            shared.canvas.width = targetW;
+            shared.canvas.height = targetH;
+            shared.ctx.imageSmoothingEnabled = true;
+            shared.ctx.imageSmoothingQuality = "high";
+            shared.ctx.drawImage(vid, 0, 0, targetW, targetH);
 
             const dur = vid.duration && isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 5;
             // ONLY retry black frames if seekSec <= 0.05 (initial file start)!
             // For splitted clips (seekSec > 0.05), the frame at seekSec IS the user's split point!
-            if (seekSec <= 0.05 && isCanvasBlackOrEmpty(canvas) && seekAttempt < 2 && dur > 0.5) {
+            if (seekSec <= 0.05 && isCanvasBlackOrEmpty(shared.canvas) && seekAttempt < 2 && dur > 0.5) {
               seekAttempt++;
               vid.currentTime = Math.min(dur - 0.05, 0.15 * (seekAttempt + 1));
               return;
             }
 
-            const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-            clearTimeout(timer);
+            const dataUrl = shared.canvas.toDataURL("image/jpeg", 0.85);
             finish(dataUrl);
             return;
           }
@@ -473,6 +488,8 @@ function extractWebVideoThumbnail(url: string, seekSec: number): Promise<string 
       };
 
       const doSeek = () => {
+        if (done || seekIssued) return;
+        seekIssued = true;
         const dur = vid.duration && isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 5;
         const safeSeek = seekSec > 0.05
           ? Math.min(seekSec, Math.max(0, dur - 0.03))
@@ -490,11 +507,13 @@ function extractWebVideoThumbnail(url: string, seekSec: number): Promise<string 
       };
 
       vid.onloadeddata = () => {
-        doSeek();
+        if (!seekIssued) {
+          doSeek();
+        }
       };
 
       vid.oncanplay = () => {
-        if (vid.currentTime <= 0.05) {
+        if (!seekIssued && vid.currentTime <= 0.05) {
           doSeek();
         }
       };
@@ -509,12 +528,12 @@ function extractWebVideoThumbnail(url: string, seekSec: number): Promise<string 
 
       vid.onerror = () => {
         if (vid.crossOrigin) {
+          seekIssued = false;
           vid.removeAttribute("crossorigin");
           vid.src = url;
           vid.load();
           return;
         }
-        clearTimeout(timer);
         finish(null);
       };
 

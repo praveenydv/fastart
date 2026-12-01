@@ -7,7 +7,7 @@ import {
   Platform,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ModalHeader } from "../Common/ModalHeader";
 import { FastArtProject, VideoClip, TextClip, CaptionClip, StickerClip } from "../../types/project";
 import { triggerHaptic } from "../../utils/haptics";
@@ -237,7 +237,7 @@ function LayerModalContent({
             onPress={handleBringToFront}
             activeOpacity={0.7}
           >
-            <MaterialCommunityIcons name="format-vertical-align-top" size={16} color="#EDEDED" />
+            <Ionicons name="arrow-up-outline" size={16} color="#EDEDED" />
             <Text style={s.actionBtnText}>Bring to Front</Text>
             <Text style={s.actionBtnSub}>Topmost</Text>
           </TouchableOpacity>
@@ -270,7 +270,7 @@ function LayerModalContent({
             onPress={handleSendToBack}
             activeOpacity={0.7}
           >
-            <MaterialCommunityIcons name="format-vertical-align-bottom" size={16} color="#EDEDED" />
+            <Ionicons name="arrow-down-outline" size={16} color="#EDEDED" />
             <Text style={s.actionBtnText}>Send to Back</Text>
             <Text style={s.actionBtnSub}>Background</Text>
           </TouchableOpacity>
@@ -329,7 +329,7 @@ function LayerModalContent({
                       <Ionicons name="videocam-outline" size={13} color="#EDEDED" />
                     )}
                     {item.type === "photo" && <Ionicons name="image-outline" size={13} color="#EDEDED" />}
-                    {item.type === "text" && <MaterialCommunityIcons name="format-text" size={13} color="#EDEDED" />}
+                    {item.type === "text" && <Ionicons name="text-outline" size={13} color="#EDEDED" />}
                     {item.type === "caption" && <Ionicons name="chatbox-ellipses-outline" size={13} color="#EDEDED" />}
                     {item.type === "sticker" && <Ionicons name="happy-outline" size={13} color="#EDEDED" />}
                   </View>
@@ -352,7 +352,7 @@ function LayerModalContent({
 
                   {isSelected ? (
                     <View style={s.activeCheck}>
-                      <Ionicons name="checkmark-circle" size={14} color="#00F2FE" />
+                      <Ionicons name="checkmark-circle" size={14} color="#FFFFFF" />
                     </View>
                   ) : (
                     <Ionicons name="chevron-forward" size={13} color="#52525B" />
@@ -370,7 +370,7 @@ function LayerModalContent({
 const s = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   header: {
     flexDirection: "row",
@@ -379,7 +379,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
   },
   headerTitleRow: {
     flexDirection: "row",
@@ -492,7 +492,7 @@ const s = StyleSheet.create({
   },
   presetChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   presetChipText: {
     color: "#8E8E93",
@@ -500,7 +500,7 @@ const s = StyleSheet.create({
     fontWeight: "400",
   },
   presetChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   stackList: {
@@ -527,7 +527,7 @@ const s = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
   },
   stackItemActive: {
     backgroundColor: "rgba(255, 255, 255, 0.04)",
@@ -544,7 +544,7 @@ const s = StyleSheet.create({
   layerNumberBadgeActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   layerNumberText: {
     color: "#8E8E93",
@@ -552,7 +552,7 @@ const s = StyleSheet.create({
     fontWeight: "500",
   },
   layerNumberTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   stackItemIconBox: {
@@ -573,7 +573,7 @@ const s = StyleSheet.create({
     fontWeight: "400",
   },
   stackItemTitleActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   stackItemSub: {

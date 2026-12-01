@@ -9,6 +9,7 @@ import { FastArtProject } from "../../../types/project";
 import { ExportOptions, ExportResult } from "../../../utils/videoRenderer";
 import { generateCanvasBridgeHtml } from "../../../utils/renderer/mobileWebBridge";
 import { getLiveMediaUrl, loadMasksRLE } from "../../../utils/largeMediaStorage";
+import { cloneProjectSnapshot } from "../../../hooks/useProjectHistory";
 
 interface MobileCanvasExportViewProps {
   isExporting: boolean;
@@ -83,7 +84,7 @@ function stripHeavyFieldsForExport(proj: FastArtProject): void {
 }
 
 async function resolveProjectMediaForWebView(proj: FastArtProject): Promise<FastArtProject> {
-  const cloned: FastArtProject = JSON.parse(JSON.stringify(proj));
+  const cloned: FastArtProject = cloneProjectSnapshot(proj);
   stripHeavyFieldsForExport(cloned);
   const dir = FileSystem.cacheDirectory || FileSystem.documentDirectory || "";
   const tasks: Promise<any>[] = [];

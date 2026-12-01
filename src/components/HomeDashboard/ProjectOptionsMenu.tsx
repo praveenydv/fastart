@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Modal, Image } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { styles } from './HomeDashboardStyles';
 import { theme } from '../../constants/theme';
 
@@ -93,7 +93,7 @@ export const ProjectOptionsMenu: React.FC<ProjectOptionsMenuProps> = ({
               }}
             >
               <View style={styles.actionIconBox}>
-                <Feather name="edit-2" size={16} color="#A1A1AA" />
+                <Ionicons name="pencil-outline" size={16} color="#A1A1AA" />
               </View>
               <Text style={styles.sheetActionText}>Rename Project</Text>
             </TouchableOpacity>
@@ -108,7 +108,7 @@ export const ProjectOptionsMenu: React.FC<ProjectOptionsMenuProps> = ({
               }}
             >
               <View style={styles.actionIconBox}>
-                <Feather name="copy" size={16} color="#A1A1AA" />
+                <Ionicons name="copy-outline" size={16} color="#A1A1AA" />
               </View>
               <Text style={styles.sheetActionText}>Duplicate Project</Text>
             </TouchableOpacity>
@@ -123,7 +123,7 @@ export const ProjectOptionsMenu: React.FC<ProjectOptionsMenuProps> = ({
               }}
             >
               <View style={[styles.actionIconBox, { backgroundColor: 'rgba(239, 68, 68, 0.12)' }]}>
-                <Feather name="trash-2" size={16} color={theme.colors.danger} />
+                <Ionicons name="trash-outline" size={16} color={theme.colors.danger} />
               </View>
               <Text style={[styles.sheetActionText, { color: theme.colors.danger }]}>
                 Delete Project

@@ -12,7 +12,7 @@ export const styles = StyleSheet.create({
     padding: 24,
   },
   sheetContainer: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: "88%",
@@ -55,7 +55,7 @@ export const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderBottomWidth: 1,
     borderBottomColor: "rgba(255, 255, 255, 0.06)",
   },
@@ -147,7 +147,7 @@ export const styles = StyleSheet.create({
 
   // Preview & Canvas Showcase Card
   previewCard: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderRadius: 12,
     borderWidth: 1,
     borderColor: "#27272A",
@@ -184,7 +184,7 @@ export const styles = StyleSheet.create({
   canvasPreviewViewport: {
     width: "100%",
     height: 160,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderRadius: 8,
     borderWidth: 1,
     borderColor: "#27272A",
@@ -251,7 +251,7 @@ export const styles = StyleSheet.create({
 
   // Project Specs Card (Below Canvas on Desktop)
   projectSpecsCard: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderRadius: 12,
     borderWidth: 1,
     borderColor: "#27272A",
@@ -291,7 +291,7 @@ export const styles = StyleSheet.create({
     borderColor: "#27272A",
   },
   trackBadgeText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 9.5,
     fontWeight: "600",
   },
@@ -310,7 +310,7 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   sectionHint: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10.5,
     flex: 1,
     textAlign: "right",
@@ -373,7 +373,7 @@ export const styles = StyleSheet.create({
   },
   formatChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     borderWidth: 1.5,
   },
   formatChipHeader: {
@@ -382,12 +382,12 @@ export const styles = StyleSheet.create({
     gap: 5,
   },
   formatChipText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 11.5,
     fontWeight: "700",
   },
   formatChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "800",
   },
   formatChipBadge: {
@@ -400,12 +400,12 @@ export const styles = StyleSheet.create({
     backgroundColor: "#27272A",
   },
   formatChipBadgeText: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 8.5,
     fontWeight: "700",
   },
   formatChipBadgeTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "800",
   },
   recDot: {
@@ -418,8 +418,8 @@ export const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   recDotActive: {
-    backgroundColor: "#00F2FE",
-    shadowColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#FFFFFF",
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.8,
     shadowRadius: 4,
@@ -449,17 +449,17 @@ export const styles = StyleSheet.create({
     gap: 6,
   },
   compactPillActive: {
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     borderWidth: 1.5,
     backgroundColor: "#18181A",
   },
   compactPillText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 11.5,
     fontWeight: "600",
   },
   compactPillTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "800",
   },
   tagBadge: {
@@ -472,12 +472,12 @@ export const styles = StyleSheet.create({
     backgroundColor: "#27272A",
   },
   tagBadgeText: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 8.5,
     fontWeight: "700",
   },
   tagBadgeTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "800",
   },
   noticeCard: {
@@ -493,7 +493,7 @@ export const styles = StyleSheet.create({
     marginBottom: 10,
   },
   noticeCardText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 11,
     flex: 1,
     lineHeight: 15,
@@ -504,7 +504,7 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     paddingVertical: 9,
     paddingHorizontal: 12,
     borderRadius: 10,
@@ -534,19 +534,19 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     paddingVertical: 12,
     borderRadius: 10,
     gap: 8,
     marginBottom: 4,
-    shadowColor: "#00F2FE",
+    shadowColor: "#FFFFFF",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.35,
     shadowRadius: 8,
     elevation: 4,
   },
   exportCtaText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 13.5,
     fontWeight: "800",
     letterSpacing: 0.3,
@@ -564,13 +564,13 @@ export const styles = StyleSheet.create({
     borderRadius: 45,
     backgroundColor: "#18181A",
     borderWidth: 2,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,
   },
   progressPercent: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 32,
     fontWeight: "900",
     letterSpacing: -0.5,
@@ -594,9 +594,9 @@ export const styles = StyleSheet.create({
   },
   progressBarFill: {
     height: "100%",
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     borderRadius: 3,
-    shadowColor: "#00F2FE",
+    shadowColor: "#FFFFFF",
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.8,
     shadowRadius: 6,
@@ -639,7 +639,7 @@ export const styles = StyleSheet.create({
     borderRadius: 32,
     backgroundColor: "#18181A",
     borderWidth: 1.5,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 14,
@@ -651,7 +651,7 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   doneSubtext: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 12,
     marginTop: 6,
     marginBottom: 18,
@@ -665,7 +665,7 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderRadius: 10,
     borderWidth: 1,
     borderColor: "#27272A",
@@ -708,7 +708,7 @@ export const styles = StyleSheet.create({
   downloadLocationCard: {
     width: "100%",
     maxWidth: 460,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderWidth: 1,
     borderColor: "#27272A",
     borderRadius: 10,
@@ -749,21 +749,21 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     width: "100%",
     maxWidth: 460,
     paddingVertical: 12,
     borderRadius: 10,
     gap: 8,
     marginBottom: 10,
-    shadowColor: "#00F2FE",
+    shadowColor: "#FFFFFF",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.35,
     shadowRadius: 8,
     elevation: 4,
   },
   downloadBtnText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 13,
     fontWeight: "800",
     letterSpacing: 0.2,
@@ -774,7 +774,7 @@ export const styles = StyleSheet.create({
     backgroundColor: "#18181A",
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     padding: 12,
     marginBottom: 10,
   },
@@ -790,7 +790,7 @@ export const styles = StyleSheet.create({
     fontWeight: "700",
   },
   downloadingBannerText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 11,
     lineHeight: 15,
     marginBottom: 8,
@@ -804,7 +804,7 @@ export const styles = StyleSheet.create({
   downloadingPulse: {
     height: "100%",
     width: "100%",
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     borderRadius: 2,
   },
   reExportBtn: {
@@ -815,7 +815,7 @@ export const styles = StyleSheet.create({
     marginBottom: 4,
   },
   reExportBtnText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "600",
   },
@@ -840,7 +840,7 @@ export const styles = StyleSheet.create({
   noticeModalCard: {
     width: "100%",
     maxWidth: 360,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderRadius: 16,
     padding: 20,
     alignItems: "center",
@@ -869,7 +869,7 @@ export const styles = StyleSheet.create({
     textAlign: "center",
   },
   noticeMessage: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 11.5,
     lineHeight: 16,
     textAlign: "center",
@@ -888,7 +888,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   noticePrimaryText: {
-    color: "#121214",
+    color: "#0A0A0C",
     fontSize: 12.5,
     fontWeight: "800",
   },
@@ -903,7 +903,7 @@ export const styles = StyleSheet.create({
     borderColor: "#27272A",
   },
   noticeSecondaryText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 11.5,
     fontWeight: "600",
   },

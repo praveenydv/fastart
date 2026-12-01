@@ -12,6 +12,7 @@ import {
   FastArtProject,
   createDefaultProject,
 } from "../types/project";
+import { cloneProjectSnapshot } from "./useProjectHistory";
 import {
   loadAllProjects,
   saveProject,
@@ -308,7 +309,7 @@ export function useAppBootstrap({
     const found = projects.find((p) => p.id === id);
     if (found) {
       const clone = {
-        ...JSON.parse(JSON.stringify(found)),
+        ...cloneProjectSnapshot(found),
         id: "proj-" + Date.now(),
         title: `${found.title} (Copy)`,
         updatedAt: Date.now(),

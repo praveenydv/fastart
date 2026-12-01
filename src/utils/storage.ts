@@ -222,8 +222,13 @@ export const loadLastSession = (): LastEditSession | null => {
   return null;
 };
 
+let lastSavedSessionSignature = '';
+
 export const saveLastSession = (session: LastEditSession): void => {
   try {
+    const signature = `${session.projectId}|${session.currentTime}|${session.zoom ?? ''}|${session.selectedClipId ?? ''}`;
+    if (signature === lastSavedSessionSignature) return;
+    lastSavedSessionSignature = signature;
     setStorageItem(LAST_SESSION_STORAGE_KEY, safeJsonStringify(session));
   } catch (e) {}
 };
@@ -462,10 +467,13 @@ export const loadAllProjects = (): FastArtProject[] => {
   return [];
 };
 
-export const saveAllProjects = (projects: FastArtProject[]): void => {
+export const saveAllProjects = (
+  projects: FastArtProject[],
+  skipSanitize = false,
+): void => {
   try {
-    cachedProjectsList = projects;
-    const sanitized = projects.map(sanitizeProject);
+    const sanitized = skipSanitize ? projects : projects.map(sanitizeProject);
+    cachedProjectsList = sanitized;
     const json = safeJsonStringify(sanitized);
     setStorageItem(PROJECTS_STORAGE_KEY, json);
     if (Platform.OS === 'web') {
@@ -487,19 +495,25 @@ export const saveProject = (project: FastArtProject): FastArtProject => {
     updatedAt: Date.now(),
   };
 
+  const nextProjects = [...projects];
   if (idx >= 0) {
-    projects[idx] = updated;
+    nextProjects[idx] = updated;
   } else {
-    projects.unshift(updated);
+    nextProjects.unshift(updated);
   }
 
-  saveAllProjects(projects);
+  saveAllProjects(nextProjects, true);
 
-  // Auto-record as last active session
+  // Auto-record as last active session while preserving selectedClipId for the active project
+  const existingSession = loadLastSession();
   saveLastSession({
     projectId: updated.id,
     currentTime: updated.currentTime || 0,
     zoom: updated.zoom || 60,
+    selectedClipId:
+      existingSession && existingSession.projectId === updated.id
+        ? existingSession.selectedClipId
+        : undefined,
     updatedAt: Date.now(),
   });
 
@@ -509,7 +523,7 @@ export const saveProject = (project: FastArtProject): FastArtProject => {
 export const deleteProject = (projectId: string): FastArtProject[] => {
   const projects = loadAllProjects();
   const filtered = projects.filter((p) => p.id !== projectId);
-  saveAllProjects(filtered);
+  saveAllProjects(filtered, true);
 
   // Clean up persistent undo/redo history stacks for the deleted project
   removeStorageItem(`@fastart_hist_${projectId}`);

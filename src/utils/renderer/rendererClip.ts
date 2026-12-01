@@ -10,11 +10,13 @@ import {
   applyColorFilter,
   applyEffectOverlay,
   applyMotionTracking,
+  detRand,
   evaluateSpeedCurve,
 } from "./rendererEffects";
+import { webglShaderPipeline, hasActiveColorGrading } from "./webglShaderPipeline";
 
 export interface ClipRenderContext {
-  videoElements: Map<string, HTMLVideoElement | HTMLImageElement>;
+  videoElements: Map<string, any>;
   thumbnailElements: Map<string, HTMLImageElement>;
   previewCropClipId: string | null;
   offscreenCanvas: HTMLCanvasElement | null;
@@ -230,7 +232,8 @@ export function drawClip(
         alpha = 1 - progress;
         scaleModifier = 1 + progress * 0.15;
       } else if (activeTransType === "glitch_transition") {
-        if (Math.random() > 0.3) xOffset = (Math.random() - 0.5) * 60;
+        const gtSeed = Math.floor(progress * 30);
+        if (detRand(gtSeed * 41 + 1) > 0.3) xOffset = (detRand(gtSeed * 41 + 2) - 0.5) * 60;
         alpha = 1 - progress;
       }
     } else {
@@ -266,7 +269,8 @@ export function drawClip(
       } else if (activeTransType === "light_leak") {
         alpha = progress;
       } else if (activeTransType === "glitch_transition") {
-        if (Math.random() > 0.4) xOffset = (Math.random() - 0.5) * 35;
+        const gtInSeed = Math.floor(progress * 30);
+        if (detRand(gtInSeed * 53 + 1) > 0.4) xOffset = (detRand(gtInSeed * 53 + 2) - 0.5) * 35;
         alpha = progress;
       }
     }
@@ -315,7 +319,7 @@ export function drawClip(
         xOffset -= (1 - p) * (w * 0.5);
         alpha *= p;
       } else if (inPreset === 'shake_in') {
-        if (p < 0.8) xOffset += (Math.random() - 0.5) * (1 - p) * 30;
+        if (p < 0.8) xOffset += (detRand(Math.floor(clipLocalTime * 30) * 67 + 1) - 0.5) * (1 - p) * 30;
         alpha *= p;
       } else if (inPreset === 'blur_in') {
         alpha *= p;
@@ -351,7 +355,7 @@ export function drawClip(
         xOffset += (1 - p) * (w * 0.5);
         alpha *= p;
       } else if (outPreset === 'shake_out') {
-        if (p > 0.2) xOffset += (Math.random() - 0.5) * (1 - p) * 30;
+        if (p > 0.2) xOffset += (detRand(Math.floor(clipLocalTime * 30) * 79 + 1) - 0.5) * (1 - p) * 30;
         alpha *= p;
       } else if (outPreset === 'dissolve') {
         alpha *= p;
@@ -376,8 +380,9 @@ export function drawClip(
         xOffset += Math.sin(clipLocalTime * 4) * 10;
         yOffset += Math.cos(clipLocalTime * 4) * 8;
       } else if (comboPreset === 'jitter') {
-        xOffset += (Math.random() - 0.5) * 4;
-        yOffset += (Math.random() - 0.5) * 4;
+        const jitSeed = Math.floor(clipLocalTime * 30);
+        xOffset += (detRand(jitSeed * 97 + 1) - 0.5) * 4;
+        yOffset += (detRand(jitSeed * 97 + 2) - 0.5) * 4;
       }
     }
   }
@@ -497,6 +502,8 @@ export function drawClip(
   }
   const isImage = mediaEl instanceof HTMLImageElement || (mediaEl && (mediaEl as any).tagName === "IMG");
   const isVideo = mediaEl instanceof HTMLVideoElement || (mediaEl && (mediaEl as any).tagName === "VIDEO");
+  const isCanvas = typeof HTMLCanvasElement !== "undefined" && mediaEl instanceof HTMLCanvasElement;
+  const isVideoFrame = typeof VideoFrame !== "undefined" && mediaEl instanceof VideoFrame;
 
   const isVideoReady =
     isVideo &&
@@ -505,10 +512,17 @@ export function drawClip(
     isImage &&
     (mediaEl as HTMLImageElement).complete &&
     (mediaEl as HTMLImageElement).naturalWidth > 0;
+  const isCanvasReady =
+    isCanvas &&
+    (mediaEl as HTMLCanvasElement).width > 0 &&
+    (mediaEl as HTMLCanvasElement).height > 0;
+  const isVideoFrameReady =
+    isVideoFrame &&
+    (((mediaEl as any).displayWidth || (mediaEl as any).codedWidth) > 0);
 
   // Always use the genuine full-resolution video element (1080p/4K) whenever ready.
   // NEVER downgrade or replace the video element with a low-res thumbnail during player preview or export!
-  let activeMedia: any = (isVideoReady || isImageReady) ? mediaEl : null;
+  let activeMedia: any = (isVideoReady || isImageReady || isCanvasReady || isVideoFrameReady) ? mediaEl : null;
 
   if (!activeMedia && isVideo && mediaEl && !(mediaEl as any).error) {
     // Prefer true video element over a low-res thumbnail to keep player preview and export crisp
@@ -533,8 +547,8 @@ export function drawClip(
   }
 
   if (activeMedia) {
-    const mw = (activeMedia as any).videoWidth || (activeMedia as any).naturalWidth || (activeMedia as any).width || clip.width || clip.naturalWidth || 1920;
-    const mh = (activeMedia as any).videoHeight || (activeMedia as any).naturalHeight || (activeMedia as any).height || clip.height || clip.naturalHeight || 1080;
+    const mw = (activeMedia as any).videoWidth || (activeMedia as any).naturalWidth || (activeMedia as any).displayWidth || (activeMedia as any).codedWidth || (activeMedia as any).width || clip.width || clip.naturalWidth || 1920;
+    const mh = (activeMedia as any).videoHeight || (activeMedia as any).naturalHeight || (activeMedia as any).displayHeight || (activeMedia as any).codedHeight || (activeMedia as any).height || clip.height || clip.naturalHeight || 1080;
 
     const isPreviewCropping = renderCtx.previewCropClipId === clip.id;
     const crop = isPreviewCropping
@@ -625,18 +639,78 @@ export function drawClip(
         }
       : rawCutout;
 
-    if (mask && mask.shape && mask.shape !== "none") {
-      drawClipWithMask(
-        ctx,
-        activeMedia as any,
+    const hasClipGrading = hasActiveColorGrading(clip);
+    const hasColorGrade = Boolean(
+      (clip.filter && clip.filter !== "none" && clip.filter !== "normal") ||
+      clip.customLut?.cssFilter ||
+      clip.hslAdjustments ||
+      hasClipGrading,
+    );
+    const canGpuChroma = Boolean(
+      cutout?.enabled &&
+      cutout.mode === "chroma",
+    );
+
+    let drawMedia: any = activeMedia;
+    let drawSx = sx;
+    let drawSy = sy;
+    let drawSw = sw;
+    let drawSh = sh;
+    let chromaHandledByGpu = false;
+
+    if (hasColorGrade || canGpuChroma) {
+      const targetMaxDim = renderCtx.isExporting ? 1920 : (renderCtx.isScrubbing ? 720 : 1080);
+      const cropScale = Math.min(1.0, targetMaxDim / Math.max(1, sw, sh));
+      const gpuW = Math.max(2, Math.round(sw * cropScale));
+      const gpuH = Math.max(2, Math.round(sh * cropScale));
+      const gpuCanvas = webglShaderPipeline.processFrame(activeMedia as TexImageSource, {
+        mw,
+        mh,
         sx,
         sy,
         sw,
         sh,
+        outW: gpuW,
+        outH: gpuH,
+        filterId: clip.filter,
+        customLut: clip.customLut,
+        hslAdjustments: clip.hslAdjustments,
+        filterIntensity: clip.filterIntensity !== undefined ? clip.filterIntensity : 1.0,
+        grading: hasClipGrading ? clip : null,
+        chroma: canGpuChroma
+          ? {
+              keyColor: cutout.keyColor,
+              intensity: cutout.intensity,
+              shadow: cutout.shadow,
+              strokeColor: cutout.strokeColor,
+              strokeWidth: cutout.strokeWidth,
+            }
+          : null,
+      });
+
+      if (gpuCanvas) {
+        ctx.filter = "none";
+        drawMedia = gpuCanvas;
+        drawSx = 0;
+        drawSy = 0;
+        drawSw = gpuCanvas.width;
+        drawSh = gpuCanvas.height;
+        if (canGpuChroma) chromaHandledByGpu = true;
+      }
+    }
+
+    if (mask && mask.shape && mask.shape !== "none") {
+      drawClipWithMask(
+        ctx,
+        drawMedia,
+        drawSx,
+        drawSy,
+        drawSw,
+        drawSh,
         dw,
         dh,
         mask,
-        cutout,
+        chromaHandledByGpu ? undefined : cutout,
         clip,
         renderCtx,
       );
@@ -644,14 +718,22 @@ export function drawClip(
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
 
-      if (cutout && cutout.enabled) {
+      if (chromaHandledByGpu) {
+        if (cutout.bgColor && cutout.bgColor !== "none" && cutout.bgColor !== "transparent") {
+          ctx.save();
+          ctx.fillStyle = cutout.bgColor;
+          ctx.fillRect(-dw / 2, -dh / 2, dw, dh);
+          ctx.restore();
+        }
+        ctx.drawImage(drawMedia, drawSx, drawSy, drawSw, drawSh, -dw / 2, -dh / 2, dw, dh);
+      } else if (cutout && cutout.enabled) {
         drawClipWithCutout(
           ctx,
-          activeMedia as any,
-          sx,
-          sy,
-          sw,
-          sh,
+          drawMedia,
+          drawSx,
+          drawSy,
+          drawSw,
+          drawSh,
           -dw / 2,
           -dh / 2,
           dw,
@@ -661,7 +743,7 @@ export function drawClip(
           renderCtx.offscreenCtx,
         );
       } else {
-        ctx.drawImage(activeMedia, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+        ctx.drawImage(drawMedia, drawSx, drawSy, drawSw, drawSh, -dw / 2, -dh / 2, dw, dh);
       }
 
       if (
@@ -675,12 +757,12 @@ export function drawClip(
           const flowShiftX = Math.sin(time * 24) * 1.5;
           const flowShiftY = Math.cos(time * 24) * 0.75;
           ctx.globalAlpha = 0.38;
-          ctx.drawImage(activeMedia, sx, sy, sw, sh, -dw / 2 + flowShiftX, -dh / 2 + flowShiftY, dw, dh);
+          ctx.drawImage(drawMedia, drawSx, drawSy, drawSw, drawSh, -dw / 2 + flowShiftX, -dh / 2 + flowShiftY, dw, dh);
           ctx.globalAlpha = 0.18;
-          ctx.drawImage(activeMedia, sx, sy, sw, sh, -dw / 2 - flowShiftX * 0.5, -dh / 2 - flowShiftY * 0.5, dw, dh);
+          ctx.drawImage(drawMedia, drawSx, drawSy, drawSw, drawSh, -dw / 2 - flowShiftX * 0.5, -dh / 2 - flowShiftY * 0.5, dw, dh);
         } else {
           ctx.globalAlpha = 0.25;
-          ctx.drawImage(activeMedia, sx, sy, sw, sh, -dw / 2 + 1, -dh / 2, dw, dh);
+          ctx.drawImage(drawMedia, drawSx, drawSy, drawSw, drawSh, -dw / 2 + 1, -dh / 2, dw, dh);
         }
         ctx.restore();
       }

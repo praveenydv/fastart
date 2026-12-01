@@ -5,7 +5,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   inlineSheetContainer: {
     flex: 1,
@@ -23,12 +23,12 @@ export const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     maxHeight: Platform.OS === 'web' ? '72%' : '80%',
     borderTopWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: '#1C1C1E',
   },
   sheetHandle: {
     width: 28,
@@ -45,8 +45,8 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
-    backgroundColor: '#121214',
+    borderBottomColor: '#1C1C1E',
+    backgroundColor: '#0A0A0C',
   },
   titleRow: {
     flexDirection: 'row',
@@ -79,7 +79,7 @@ export const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   tabText: {
     color: '#8E8E93',
@@ -87,7 +87,7 @@ export const styles = StyleSheet.create({
     fontWeight: '400',
   },
   tabTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   resetBtn: {
@@ -96,12 +96,12 @@ export const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   resetText: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontSize: 9.5,
     fontWeight: '500',
   },
@@ -151,7 +151,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   speedPillActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#18181A',
   },
   speedText: {
@@ -160,7 +160,7 @@ export const styles = StyleSheet.create({
     fontWeight: '400',
   },
   speedTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   sliderBox: {
@@ -204,12 +204,12 @@ export const styles = StyleSheet.create({
   trackFallback: {
     flex: 1,
     height: 2,
-    backgroundColor: '#1F1F23',
+    backgroundColor: '#1C1C1E',
     borderRadius: 1,
   },
   fillFallback: {
     height: 2,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     borderRadius: 1,
   },
   curveGrid: {
@@ -229,7 +229,7 @@ export const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   curveCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#18181A',
   },
   curveGraphBox: {
@@ -249,7 +249,7 @@ export const styles = StyleSheet.create({
     fontWeight: '400',
   },
   curveLabelActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   
@@ -328,7 +328,7 @@ export const styles = StyleSheet.create({
     borderRadius: 7,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#121214',
+    borderColor: '#0A0A0C',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -393,14 +393,14 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     paddingVertical: 7,
     borderRadius: 6,
   },
   applyCustomBtnText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#08090E',
+    color: '#000000',
   },
   slowMoSection: {
     backgroundColor: '#18181A',
@@ -439,7 +439,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   slowMoCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#141416',
   },
   slowMoCardTitle: {
@@ -449,7 +449,7 @@ export const styles = StyleSheet.create({
     marginTop: 3,
   },
   slowMoCardTitleActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   slowMoCardDesc: {
@@ -554,7 +554,7 @@ export const styles = StyleSheet.create({
   sliderTrackBg: {
     height: 2,
     borderRadius: 1,
-    backgroundColor: '#1F1F23',
+    backgroundColor: '#1C1C1E',
     overflow: 'hidden',
   },
   sliderTrackFill: {
@@ -570,7 +570,7 @@ export const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#121214',
+    borderColor: '#0A0A0C',
     marginLeft: -5,
   },
   pitchCard: {

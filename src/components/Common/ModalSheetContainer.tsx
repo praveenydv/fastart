@@ -94,11 +94,11 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   sheet: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderTopLeftRadius: 14,
     borderTopRightRadius: 14,
     borderTopWidth: 1,
-    borderTopColor: "#1F1F23",
+    borderTopColor: "#1C1C1E",
     overflow: "hidden",
     maxHeight: Platform.OS === "web" ? "75%" : "80%",
     width: "100%",
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     height: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   dragHandlePill: {
     width: 28,

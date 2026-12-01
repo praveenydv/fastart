@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../../Common/TactileTouchable';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { styles } from './AudioModalStyles';
 
 interface AudioTrackItemProps {
@@ -28,7 +28,7 @@ export const AudioTrackItem: React.FC<AudioTrackItemProps> = ({
         <Ionicons
           name={isPlaying ? 'pause' : 'play'}
           size={16}
-          color={isPlaying ? '#00F2FE' : '#EDEDED'}
+          color={isPlaying ? '#FFFFFF' : '#EDEDED'}
         />
       </TouchableOpacity>
 

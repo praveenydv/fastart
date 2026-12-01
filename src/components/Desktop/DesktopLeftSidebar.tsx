@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { THEME_COLORS, DESIGN_CONSTANTS } from '../../constants/designConstants';
 
 export interface DesktopLeftSidebarProps {
@@ -64,7 +64,7 @@ export const DesktopLeftSidebar: React.FC<DesktopLeftSidebarProps> = ({
               <Ionicons
                 name={item.icon as any}
                 size={18}
-                color={isActive ? "#00F2FE" : "#9CA3AF"}
+                color={isActive ? "#FFFFFF" : "#8E8E93"}
               />
               <Text
                 style={[styles.btnLabel, isActive && styles.btnLabelActive]}
@@ -147,9 +147,9 @@ export const DesktopLeftSidebar: React.FC<DesktopLeftSidebarProps> = ({
 const styles = StyleSheet.create({
   container: {
     width: DESIGN_CONSTANTS.DIMENSIONS.desktopSidebarWidth,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderRightWidth: 1,
-    borderRightColor: "#1F1F23",
+    borderRightColor: "#1C1C1E",
     height: '100%',
     zIndex: 20,
   },
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   sidebarBtnActive: {
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
   },
   activeBar: {
     position: 'absolute',
@@ -177,17 +177,17 @@ const styles = StyleSheet.create({
     bottom: 6,
     width: 2,
     borderRadius: 1,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
   },
   btnLabel: {
-    color: "#9CA3AF",
+    color: "#8E8E93",
     fontSize: 8.5,
     fontWeight: '400',
     marginTop: 1,
     letterSpacing: 0,
   },
   btnLabelActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: '600',
   },
   clipSection: {

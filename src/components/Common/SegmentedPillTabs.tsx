@@ -7,7 +7,7 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { TactileTouchable } from "./TactileTouchable";
 
 export interface TabItem<T extends string = string> {
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     padding: 2,
     borderWidth: 1,
-    borderColor: "#1F1F23",
+    borderColor: "#1C1C1E",
     marginHorizontal: 8,
     marginVertical: 4,
     height: 28,

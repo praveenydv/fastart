@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import { Platform } from "react-native";
 import { FastArtProject } from "../types/project";
 import {
   saveProject,
@@ -7,23 +8,37 @@ import {
   removeStorageItem,
 } from "../utils/storage";
 
+function deepCloneFallback<T>(value: T): T {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => deepCloneFallback(item)) as unknown as T;
+  }
+  const copy: Record<string, any> = {};
+  for (const [k, v] of Object.entries(value as Record<string, any>)) {
+    if (typeof v !== "function") {
+      copy[k] = deepCloneFallback(v);
+    }
+  }
+  return copy as T;
+}
+
+// Reuse immutable customLut Float32Array tables in memory without deep cloning 400KB arrays per undo edit.
+export function deepClone<T>(value: T): T {
+  if (value === null || typeof value !== "object") return value;
+  if (ArrayBuffer.isView(value)) return value;
+  if (typeof globalThis.structuredClone === "function") {
+    try {
+      return globalThis.structuredClone(value);
+    } catch {
+      return deepCloneFallback(value);
+    }
+  }
+  return deepCloneFallback(value);
+}
+
 // High-performance structured clone of project snapshot without JSON.stringify/parse overhead
 export function cloneProjectSnapshot(project: FastArtProject): FastArtProject {
-  return {
-    ...project,
-    captionSettings: project.captionSettings ? { ...project.captionSettings } : undefined,
-    customLut: project.customLut ? { ...project.customLut } : undefined,
-    beatMarkers: project.beatMarkers ? [...project.beatMarkers] : undefined,
-    assets: project.assets ? project.assets.map((a) => ({ ...a })) : [],
-    tracks: {
-      video: project.tracks?.video ? project.tracks.video.map((c) => ({ ...c })) : [],
-      audio: project.tracks?.audio ? project.tracks.audio.map((c) => ({ ...c })) : [],
-      text: project.tracks?.text ? project.tracks.text.map((c) => ({ ...c })) : [],
-      stickers: project.tracks?.stickers ? project.tracks.stickers.map((c) => ({ ...c })) : [],
-      effects: project.tracks?.effects ? project.tracks.effects.map((c) => ({ ...c })) : [],
-      captions: project.tracks?.captions ? project.tracks.captions.map((c) => ({ ...c })) : [],
-    },
-  };
+  return deepClone(project);
 }
 
 function loadStack(key: string): FastArtProject[] {
@@ -40,7 +55,8 @@ function loadStack(key: string): FastArtProject[] {
   return [];
 }
 
-// Persist a compact undo slice (latest 3 states) to prevent storage thrashing while retaining recovery
+// Persist a compact undo slice (latest 3 states) to prevent storage thrashing while retaining recovery.
+// On web, keep large stacks in sessionStorage so scarce 5MB mobile localStorage stays reserved for project saves.
 function saveStack(key: string, stack: FastArtProject[]) {
   try {
     if (stack.length === 0) {
@@ -49,10 +65,23 @@ function saveStack(key: string, stack: FastArtProject[]) {
         window.sessionStorage.removeItem(key);
       }
     } else {
-      const serialized = JSON.stringify(stack.slice(-3));
-      setStorageItem(key, serialized);
-      if (typeof window !== "undefined" && window.sessionStorage) {
+      // Omit large TypedArray LUT tables when serializing undo snapshots so storage stays lean.
+      const serialized = JSON.stringify(stack.slice(-3), (_key, val) =>
+        val instanceof Float32Array ? undefined : val,
+      );
+      const hasWebSessionStorage =
+        Platform.OS === "web" &&
+        typeof window !== "undefined" &&
+        Boolean(window.sessionStorage);
+      if (hasWebSessionStorage) {
         window.sessionStorage.setItem(key, serialized);
+        if (serialized.length <= 80_000) {
+          setStorageItem(key, serialized);
+        } else {
+          removeStorageItem(key);
+        }
+      } else {
+        setStorageItem(key, serialized);
       }
     }
   } catch {}
@@ -264,7 +293,7 @@ export function useProjectHistory({
   // Discard preview changes: restores project to pre-modal snapshot without touching history stack
   const discardPreview = useCallback((snapshot: FastArtProject) => {
     hasPreviewChangesRef.current = false;
-    const rollback = JSON.parse(JSON.stringify(snapshot));
+    const rollback = cloneProjectSnapshot(snapshot);
     projectRef.current = rollback;
     setProject(rollback);
     saveProject(rollback);
@@ -279,7 +308,7 @@ export function useProjectHistory({
     const prev = historyStack[historyStack.length - 1];
     setHistoryStack((s) => s.slice(0, -1));
     if (current) {
-      setRedoStack((r) => [...r.slice(-20), JSON.parse(JSON.stringify(current))]);
+      setRedoStack((r) => [...r.slice(-20), cloneProjectSnapshot(current)]);
     }
     const saved = saveProject(prev);
     projectRef.current = saved;
@@ -297,7 +326,7 @@ export function useProjectHistory({
     if (current) {
       setHistoryStack((s) => [
         ...s.slice(-20),
-        JSON.parse(JSON.stringify(current)),
+        cloneProjectSnapshot(current),
       ]);
     }
     const saved = saveProject(next);
@@ -317,7 +346,7 @@ export function useProjectHistory({
     const remainingHistory = historyStack.slice(0, targetIndex);
     const statesToRedo = historyStack.slice(targetIndex + 1);
     if (current) {
-      setRedoStack((r) => [...r, ...statesToRedo, JSON.parse(JSON.stringify(current))].slice(-20));
+      setRedoStack((r) => [...r, ...statesToRedo, cloneProjectSnapshot(current)].slice(-20));
     }
     setHistoryStack(remainingHistory);
 

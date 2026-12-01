@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { FastArtProject, AudioClip } from '../../types/project';
 import { persistLargeMedia, pickWebMedia } from '../../utils/largeMediaStorage';
 import { registerMediaDimensions } from '../Player/playerUtils';
@@ -617,7 +617,7 @@ export const DesktopMediaAudioPanel: React.FC<DesktopMediaAudioPanelProps> = ({
           {audioClips.length === 0 && (
             <View style={styles.emptyAudioState}>
               <View style={styles.emptyAudioIconCircle}>
-                <Ionicons name="musical-notes-outline" size={24} color="#64748B" />
+                <Ionicons name="musical-notes-outline" size={24} color="#636366" />
               </View>
               <Text style={styles.emptyAudioTitle}>No Audio Files</Text>
               <Text style={styles.emptyAudioSubtitle}>
@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   tabBtnTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '600',
   },
   collapseToggleBtn: {
@@ -1023,7 +1023,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   emptyAudioSubtitle: {
-    color: '#64748B',
+    color: '#636366',
     fontSize: 10.5,
     lineHeight: 15,
     textAlign: 'center',

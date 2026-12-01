@@ -25,7 +25,7 @@ export function setPlaybackTime(update: PlaybackTimeUpdate): number {
   return playbackTime;
 }
 
-function subscribePlaybackTime(listener: () => void): () => void {
+export function subscribePlaybackTime(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }

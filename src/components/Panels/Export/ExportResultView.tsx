@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, ActivityIndicator, Platform } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ExportFormat } from "../../../utils/videoRenderer";
 import { MediaFormatOption } from "./exportTypes";
 import { styles } from "./ExportModalStyles";
@@ -159,7 +159,7 @@ export default function ExportResultView({
       <View style={styles.doneContainer}>
         {/* Glowing Success Emblem */}
         <View style={styles.successIconBox}>
-          <Ionicons name="checkmark" size={32} color="#00F2FE" />
+          <Ionicons name="checkmark" size={32} color="#FFFFFF" />
         </View>
 
         <Text style={styles.doneTitle}>Export Complete!</Text>
@@ -230,12 +230,12 @@ export default function ExportResultView({
           activeOpacity={0.8}
         >
           {isSaving ? (
-            <ActivityIndicator size="small" color="#08090E" />
+            <ActivityIndicator size="small" color="#000000" />
           ) : (
             <Ionicons
               name={isSaved ? "checkmark-done" : "cloud-download"}
               size={18}
-              color="#08090E"
+              color="#000000"
             />
           )}
           <Text style={styles.downloadBtnText}>{getButtonText()}</Text>
@@ -300,7 +300,7 @@ export default function ExportResultView({
             "Unable to encode video in the selected format. Please try PNG cover or GIF."}
         </Text>
         <TouchableOpacity style={styles.downloadBtn} onPress={onReExport} activeOpacity={0.8}>
-          <Ionicons name="refresh-outline" size={18} color="#08090E" />
+          <Ionicons name="refresh-outline" size={18} color="#000000" />
           <Text style={styles.downloadBtnText}>Try Another Format</Text>
         </TouchableOpacity>
       </View>

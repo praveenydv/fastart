@@ -5,11 +5,11 @@ import {
   StyleSheet,
   ScrollView,
   Platform,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
+import { showAlert } from '../../utils/platformAlert';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { AudioClip, FastArtProject } from '../../types/project';
 import { ModalHeader } from '../Common/ModalHeader';
@@ -94,6 +94,15 @@ export default function AudioModal({
     return unique;
   }, [project?.assets, project?.tracks?.audio]);
 
+  const probeCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      probeCleanupRef.current?.();
+      probeCleanupRef.current = null;
+    };
+  }, []);
+
   // Upload custom audio file from device storage
   const handleDeviceAudioUpload = async () => {
     try {
@@ -109,8 +118,16 @@ export default function AudioModal({
         const probeUrl = URL.createObjectURL(file);
         const probe = new Audio(probeUrl);
         let handled = false;
+        let probeTimer: ReturnType<typeof setTimeout> | null = null;
 
         const cleanupProbe = () => {
+          if (probeTimer) {
+            clearTimeout(probeTimer);
+            probeTimer = null;
+          }
+          if (probeCleanupRef.current === cleanupProbe) {
+            probeCleanupRef.current = null;
+          }
           try {
             probe.onloadedmetadata = null;
             probe.onerror = null;
@@ -118,6 +135,7 @@ export default function AudioModal({
             URL.revokeObjectURL(probeUrl);
           } catch {}
         };
+        probeCleanupRef.current = cleanupProbe;
 
         const commitAudio = async (dur: number) => {
           if (handled) return;
@@ -162,13 +180,13 @@ export default function AudioModal({
         probe.onerror = () => {
           commitAudio(15.0);
         };
-        setTimeout(() => {
+        probeTimer = setTimeout(() => {
           commitAudio(probe.duration || 15.0);
         }, 1000);
       } else {
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== 'granted') {
-          Alert.alert(
+          showAlert(
             'Permission Required',
             'FastArt needs media library access to import audio files from your device.'
           );
@@ -215,7 +233,7 @@ export default function AudioModal({
       }
     } catch (err: any) {
       console.warn('Audio upload failed:', err);
-      Alert.alert(
+      showAlert(
         'Upload Failed',
         err?.message || 'Unable to import the selected audio file. Please try again.'
       );
@@ -291,7 +309,7 @@ export default function AudioModal({
           onClose();
         }
       } catch (err: any) {
-        Alert.alert('Recording Error', err?.message || 'Failed to save voiceover recording.');
+        showAlert('Recording Error', err?.message || 'Failed to save voiceover recording.');
       }
     } else {
       // Start countdown sequence
@@ -321,7 +339,7 @@ export default function AudioModal({
       }, 1000);
     } catch (err: any) {
       setIsRecording(false);
-      Alert.alert('Microphone Access', err?.message || 'Could not access microphone.');
+      showAlert('Microphone Access', err?.message || 'Could not access microphone.');
     }
   };
 
@@ -371,8 +389,8 @@ export default function AudioModal({
             onPress={() => setActiveTab('sfx')}
             activeOpacity={0.7}
           >
-            <MaterialCommunityIcons
-              name="waveform"
+            <Ionicons
+              name="pulse-outline"
               size={14}
               color={activeTab === 'sfx' ? '#FFFFFF' : '#8E8E93'}
             />
@@ -444,7 +462,7 @@ export default function AudioModal({
 
                 {importedAudioAssets.length === 0 ? (
                   <View style={styles.emptyStateBox}>
-                    <Ionicons name="musical-note-outline" size={24} color="#64748B" />
+                    <Ionicons name="musical-note-outline" size={24} color="#636366" />
                     <Text style={styles.emptyStateTitle}>No audio tracks imported yet</Text>
                     <Text style={styles.emptyStateSubtitle}>Tap + Import above to add songs or music files</Text>
                   </View>
@@ -482,7 +500,7 @@ export default function AudioModal({
                           }}
                           activeOpacity={0.7}
                         >
-                          <Ionicons name="add" size={13} color="#121214" />
+                          <Ionicons name="add" size={13} color="#0A0A0C" />
                           <Text style={styles.importedAddBtnText}>Add</Text>
                         </TouchableOpacity>
                       </View>
@@ -531,7 +549,7 @@ export default function AudioModal({
                         <Ionicons
                           name={isPlaying ? 'stop' : 'play'}
                           size={15}
-                          color={isPlaying ? '#38BDF8' : '#EDEDED'}
+                          color={isPlaying ? '#FFFFFF' : '#EDEDED'}
                         />
                       </TouchableOpacity>
 
@@ -593,7 +611,7 @@ export default function AudioModal({
                         styles.vuMeterFill,
                         {
                           width: `${Math.round(vuLevel * 100)}%`,
-                          backgroundColor: vuLevel > 0.85 ? '#EF4444' : vuLevel > 0.6 ? '#F59E0B' : '#38BDF8',
+                          backgroundColor: vuLevel > 0.85 ? '#EF4444' : vuLevel > 0.6 ? '#F59E0B' : '#FFFFFF',
                         },
                       ]}
                     />
@@ -613,7 +631,7 @@ export default function AudioModal({
                   </Text>
 
                   <View style={styles.duckingNoteBox}>
-                    <Ionicons name="information-circle-outline" size={13} color="#94A3B8" />
+                    <Ionicons name="information-circle-outline" size={13} color="#8E8E93" />
                     <Text style={styles.duckingNoteText}>
                       Voiceover tracks automatically engage Smart Audio Ducking to lower background music.
                     </Text>
@@ -627,7 +645,7 @@ export default function AudioModal({
           {activeTab === 'extract' && (
             <View style={styles.extractContainer}>
               <View style={styles.extractHero}>
-                <Ionicons name="film-outline" size={32} color="#38BDF8" />
+                <Ionicons name="film-outline" size={32} color="#FFFFFF" />
                 <Text style={styles.extractHeroTitle}>Extract Audio from Video</Text>
                 <Text style={styles.extractHeroSub}>
                   Select any video file from your device library to rip its audio track as a standalone music layer.
@@ -670,7 +688,7 @@ const styles = StyleSheet.create({
   },
   tabsHeader: {
     flexDirection: 'row',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
     paddingHorizontal: 8,
@@ -834,7 +852,7 @@ const styles = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: 'rgba(56, 189, 248, 0.15)',
-    borderColor: '#38BDF8',
+    borderColor: '#FFFFFF',
   },
   categoryPillText: {
     color: '#A1A1AA',
@@ -842,7 +860,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   categoryPillTextActive: {
-    color: '#38BDF8',
+    color: '#FFFFFF',
     fontWeight: '600',
   },
   sfxList: {
@@ -922,7 +940,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   countdownNumber: {
-    color: '#38BDF8',
+    color: '#FFFFFF',
     fontSize: 64,
     fontWeight: '800',
   },
@@ -1010,7 +1028,7 @@ const styles = StyleSheet.create({
     maxWidth: '90%',
   },
   duckingNoteText: {
-    color: '#94A3B8',
+    color: '#8E8E93',
     fontSize: 10,
     lineHeight: 14,
     flex: 1,

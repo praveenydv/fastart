@@ -10,7 +10,7 @@ import {
   Platform,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { FastArtProject, CaptionClip } from "../../types/project";
 import {
   generateAutoCaptions,
@@ -23,6 +23,7 @@ import {
   generateWordTimings,
   rechunkCaptionClips,
 } from "../../utils/srtParser";
+import { deepClone } from "../../hooks/useProjectHistory";
 import {
   loadAllProjects,
   CaptionSettings,
@@ -61,7 +62,7 @@ const HIGHLIGHT_STYLE_OPTIONS: {
 
 const HIGHLIGHT_COLOR_SWATCHES = [
   { label: "Viral Yellow", value: "#FFE600" },
-  { label: "Neon Cyan", value: "#00F2FE" },
+  { label: "Neon Cyan", value: "#FFFFFF" },
   { label: "Emerald Green", value: "#22C55E" },
   { label: "Hot Pink", value: "#FF007F" },
   { label: "Electric Orange", value: "#FF6600" },
@@ -73,7 +74,7 @@ const HIGHLIGHT_COLOR_SWATCHES = [
 const TEXT_COLOR_SWATCHES = [
   { label: "Crisp White", value: "#FFFFFF" },
   { label: "Viral Yellow", value: "#FFE600" },
-  { label: "Neon Cyan", value: "#00F2FE" },
+  { label: "Neon Cyan", value: "#FFFFFF" },
   { label: "Mint Green", value: "#34D399" },
   { label: "Hot Pink", value: "#FF007F" },
   { label: "Electric Orange", value: "#FF6600" },
@@ -84,8 +85,8 @@ const TEXT_COLOR_SWATCHES = [
 const STROKE_COLOR_SWATCHES = [
   { label: "Pure Black", value: "#000000" },
   { label: "Crisp White", value: "#FFFFFF" },
-  { label: "Slate Gray", value: "#64748B" },
-  { label: "Neon Cyan", value: "#00F2FE" },
+  { label: "Slate Gray", value: "#636366" },
+  { label: "Neon Cyan", value: "#FFFFFF" },
   { label: "Viral Yellow", value: "#FFE600" },
   { label: "Deep Crimson", value: "#DC2626" },
   { label: "None", value: "transparent" },
@@ -237,10 +238,10 @@ function AutoCaptionModalComponent({
     if (!visible) return;
 
     initialCaptionsRef.current = currentProject?.tracks?.captions
-      ? JSON.parse(JSON.stringify(currentProject.tracks.captions))
+      ? deepClone(currentProject.tracks.captions)
       : [];
     initialSettingsRef.current = currentProject?.captionSettings
-      ? JSON.parse(JSON.stringify(currentProject.captionSettings))
+      ? deepClone(currentProject.captionSettings)
       : undefined;
 
     const targetClip = selectedClipId
@@ -651,7 +652,7 @@ function AutoCaptionModalComponent({
     setTextEffect(preset.textEffect || "none");
     setAnimation(preset.animation || "karaoke");
     if (preset.color) {
-      setHighlightColor(preset.color === "#FFE600" ? "#00F2FE" : "#FFE600");
+      setHighlightColor(preset.color === "#FFE600" ? "#FFFFFF" : "#FFE600");
     }
     persistSettings({
       presetId: preset.id,
@@ -1225,7 +1226,7 @@ function AutoCaptionModalComponent({
             <View style={styles.sectionCard}>
               <View style={styles.rowBetween}>
                 <View style={styles.sectionHeaderLeft}>
-                  <Ionicons name="sparkles" size={13} color="#00F2FE" />
+                  <Ionicons name="sparkles" size={13} color="#FFFFFF" />
                   <Text style={styles.sectionTitle}>VIRAL PRESETS</Text>
                 </View>
                 <TouchableOpacity
@@ -1233,7 +1234,7 @@ function AutoCaptionModalComponent({
                   style={styles.resetPresetBtn}
                   activeOpacity={0.7}
                 >
-                  <Ionicons name="refresh-outline" size={10} color="#00F2FE" />
+                  <Ionicons name="refresh-outline" size={10} color="#FFFFFF" />
                   <Text style={styles.resetPresetText}>Reset</Text>
                 </TouchableOpacity>
               </View>
@@ -1310,7 +1311,7 @@ function AutoCaptionModalComponent({
             <View style={styles.sectionCard}>
               <View style={styles.rowBetween}>
                 <View style={styles.sectionHeaderLeft}>
-                  <Ionicons name="flash" size={13} color="#00F2FE" />
+                  <Ionicons name="flash" size={13} color="#FFFFFF" />
                   <Text style={styles.sectionTitle}>KARAOKE WORD HIGHLIGHT</Text>
                 </View>
                 <TouchableOpacity
@@ -1349,7 +1350,7 @@ function AutoCaptionModalComponent({
                           <Ionicons
                             name={opt.icon as any}
                             size={11}
-                            color={isSelected ? "#00F2FE" : THEME_COLORS.textSecondary}
+                            color={isSelected ? "#FFFFFF" : THEME_COLORS.textSecondary}
                           />
                           <Text
                             style={[
@@ -1389,7 +1390,7 @@ function AutoCaptionModalComponent({
                               color={
                                 swatch.value === "#FFFFFF" ||
                                 swatch.value === "#FFE600" ||
-                                swatch.value === "#00F2FE"
+                                swatch.value === "#FFFFFF"
                                   ? "#000000"
                                   : "#FFFFFF"
                               }
@@ -1455,7 +1456,7 @@ function AutoCaptionModalComponent({
             <View style={styles.sectionCard}>
               <View style={styles.rowBetween}>
                 <View style={styles.sectionHeaderLeft}>
-                  <Ionicons name="text" size={13} color="#00F2FE" />
+                  <Ionicons name="text" size={13} color="#FFFFFF" />
                   <Text style={styles.sectionTitle}>TYPOGRAPHY</Text>
                 </View>
                 {/* Font Size Stepper */}
@@ -1582,7 +1583,7 @@ function AutoCaptionModalComponent({
                         <Ionicons
                           name={al.icon as any}
                           size={12}
-                          color={isSelected ? "#00F2FE" : THEME_COLORS.textSecondary}
+                          color={isSelected ? "#FFFFFF" : THEME_COLORS.textSecondary}
                         />
                       </TouchableOpacity>
                     );
@@ -1594,7 +1595,7 @@ function AutoCaptionModalComponent({
             {/* 5. Text & Outline Color (ALL VISIBLE IN 1 ROW - ZERO HORIZONTAL SCROLL) */}
             <View style={styles.sectionCard}>
               <View style={[styles.sectionHeaderLeft, { marginBottom: 8 }]}>
-                <Ionicons name="color-palette" size={13} color="#00F2FE" />
+                <Ionicons name="color-palette" size={13} color="#FFFFFF" />
                 <Text style={styles.sectionTitle}>TEXT & OUTLINE COLOR</Text>
               </View>
               
@@ -1622,7 +1623,7 @@ function AutoCaptionModalComponent({
                           color={
                             swatch.value === "#FFFFFF" ||
                             swatch.value === "#FFE600" ||
-                            swatch.value === "#00F2FE"
+                            swatch.value === "#FFFFFF"
                               ? "#000000"
                               : "#FFFFFF"
                           }
@@ -1722,7 +1723,7 @@ function AutoCaptionModalComponent({
             {/* 6. Backdrop Box & Effects (3-COL GRID - ZERO HORIZONTAL SCROLL) */}
             <View style={styles.sectionCard}>
               <View style={[styles.sectionHeaderLeft, { marginBottom: 8 }]}>
-                <Ionicons name="shapes" size={13} color="#00F2FE" />
+                <Ionicons name="shapes" size={13} color="#FFFFFF" />
                 <Text style={styles.sectionTitle}>BACKDROP BOX & EFFECTS</Text>
               </View>
               
@@ -1782,7 +1783,7 @@ function AutoCaptionModalComponent({
                       <Ionicons
                         name={eff.icon as any}
                         size={11}
-                        color={isSelected ? "#00F2FE" : THEME_COLORS.textSecondary}
+                        color={isSelected ? "#FFFFFF" : THEME_COLORS.textSecondary}
                       />
                       <Text
                         style={[
@@ -1802,7 +1803,7 @@ function AutoCaptionModalComponent({
             {/* 7. Screen Position (2x2 Grid - ALL VISIBLE) */}
             <View style={[styles.sectionCard, { marginBottom: 18 }]}>
               <View style={[styles.sectionHeaderLeft, { marginBottom: 8 }]}>
-                <Ionicons name="scan-outline" size={13} color="#00F2FE" />
+                <Ionicons name="scan-outline" size={13} color="#FFFFFF" />
                 <Text style={styles.sectionTitle}>SCREEN POSITION</Text>
               </View>
               <View style={styles.posGrid}>
@@ -1823,7 +1824,7 @@ function AutoCaptionModalComponent({
                       <Ionicons
                         name={pos.icon as any}
                         size={12}
-                        color={isSelected ? "#00F2FE" : THEME_COLORS.textSecondary}
+                        color={isSelected ? "#FFFFFF" : THEME_COLORS.textSecondary}
                       />
                       <Text
                         style={[
@@ -2154,7 +2155,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#18181A",
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   rechunkActionText: {
     color: THEME_COLORS.accent,
@@ -2255,7 +2256,7 @@ const styles = StyleSheet.create({
     borderColor: THEME_COLORS.borderSubtle,
   },
   cueCardSelected: {
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     backgroundColor: THEME_COLORS.surfaceElevated,
   },
   cueMetaRow: {
@@ -2297,7 +2298,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(0, 242, 254, 0.12)",
+    borderColor: "rgba(255, 255, 255, 0.12)",
     marginBottom: 16,
     minHeight: 70,
   },
@@ -2318,16 +2319,16 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
   },
   liveText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 9.5,
     fontWeight: "700",
     letterSpacing: 0.8,
   },
   previewSubtext: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 9,
     fontWeight: "600",
     letterSpacing: 0.5,
@@ -2379,10 +2380,10 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   resetPresetText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 9.5,
     fontWeight: "600",
   },
@@ -2403,8 +2404,8 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   presetGridCardActive: {
-    borderColor: "#00F2FE",
-    backgroundColor: "rgba(0, 242, 254, 0.08)",
+    borderColor: "#FFFFFF",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
   },
   presetBadge: {
     width: 48,
@@ -2415,13 +2416,13 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   presetGridName: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10.5,
     fontWeight: "600",
     textAlign: "center",
   },
   presetGridNameActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "800",
   },
   microTitle: {
@@ -2487,8 +2488,8 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   highlightChipActive: {
-    backgroundColor: "rgba(0, 242, 254, 0.08)",
-    borderColor: "#00F2FE",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: "#FFFFFF",
   },
   swatchesRow: {
     flexDirection: "row",
@@ -2509,11 +2510,11 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   chipBtnActive: {
-    backgroundColor: "rgba(0, 242, 254, 0.06)",
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
     borderColor: THEME_COLORS.accent,
   },
   chipText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10,
     fontWeight: "600",
   },
@@ -2579,16 +2580,16 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   fontChipActive: {
-    borderColor: "#00F2FE",
-    backgroundColor: "rgba(0, 242, 254, 0.08)",
+    borderColor: "#FFFFFF",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
   },
   fontChipText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 11,
     fontWeight: "600",
   },
   fontChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "800",
   },
   typographyToolbar: {
@@ -2608,16 +2609,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   microBtnActive: {
-    backgroundColor: "rgba(0, 242, 254, 0.06)",
-    borderColor: "#00F2FE",
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: "#FFFFFF",
   },
   microBtnText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 9.5,
     fontWeight: "600",
   },
   microBtnTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "800",
   },
   alignPillGroup: {
@@ -2635,7 +2636,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   alignItemActive: {
-    backgroundColor: "rgba(0, 242, 254, 0.1)",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
     borderWidth: 1,
     borderColor: THEME_COLORS.accent,
   },
@@ -2658,16 +2659,16 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   boxChipActive: {
-    borderColor: "#00F2FE",
-    backgroundColor: "rgba(0, 242, 254, 0.06)",
+    borderColor: "#FFFFFF",
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
   },
   boxChipText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10,
     fontWeight: "600",
   },
   boxChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "800",
   },
   boxDot: {
@@ -2695,16 +2696,16 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   posChipActive: {
-    borderColor: "#00F2FE",
-    backgroundColor: "rgba(0, 242, 254, 0.06)",
+    borderColor: "#FFFFFF",
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
   },
   posChipText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10,
     fontWeight: "600",
   },
   posChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "800",
   },
   styleTabRoot: {
@@ -2734,7 +2735,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     paddingVertical: 10,
     borderRadius: 8,
   },
@@ -2753,10 +2754,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   dockedSecondaryBtnText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 11,
     fontWeight: "700",
   },

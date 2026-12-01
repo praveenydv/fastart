@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, ScrollView } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { TEXT_TEMPLATES } from "../../../constants/sampleMedia";
 import { ANIMATION_OPTIONS } from "./textModalConstants";
 import { styles } from "./TextModalStyles";

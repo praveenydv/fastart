@@ -37,10 +37,14 @@ const clipLastKnownMaskTimeMap = new Map<string, number>();
 const lastDecodedVideoTimeMap = typeof WeakMap !== "undefined" ? new WeakMap<HTMLVideoElement, number>() : null;
 let guidedMaskScratchCanvas: HTMLCanvasElement | null = null;
 let guidedMaskScratchCtx: CanvasRenderingContext2D | null = null;
+let guidedCachedResultCanvas: HTMLCanvasElement | null = null;
+let guidedCachedResultCtx: CanvasRenderingContext2D | null = null;
+let lastGuidedCutoutKey = "";
 let guidedInputMaskBuffer: Uint8Array | null = null;
 let guidedOutputMaskBuffer: Uint8Array | null = null;
 
 export function clearCutoutLastKnownMask(clipId?: string): void {
+  lastGuidedCutoutKey = "";
   if (clipId) {
     clipLastKnownMaskMap.delete(clipId);
     clipLastKnownMaskTimeMap.delete(clipId);
@@ -654,7 +658,7 @@ class RustCoreBridgeService {
           const candidates = Array.from(new Set([wasmUrl, fallbackOriginUrl]));
           for (const wasmUrl of candidates) {
             try {
-              const res = await fetch(wasmUrl);
+              const res = await fetch(wasmUrl, { cache: "force-cache" });
               if (res.ok) {
                 const buf = await res.arrayBuffer();
                 const bytes = new Uint8Array(buf);
@@ -839,9 +843,9 @@ class RustCoreBridgeService {
     if (typeof document !== "undefined") {
       try {
         const media = mediaElement || (typeof window !== "undefined" && (window as any).getActiveMediaElement?.(videoUri));
-        if (media && (media.videoWidth || media.naturalWidth || media.width)) {
-          const w = media.videoWidth || media.naturalWidth || media.width || 64;
-          const h = media.videoHeight || media.naturalHeight || media.height || 64;
+        if (media && (media.videoWidth || media.naturalWidth || media.displayWidth || media.codedWidth || media.width)) {
+          const w = media.videoWidth || media.naturalWidth || media.displayWidth || media.codedWidth || media.width || 64;
+          const h = media.videoHeight || media.naturalHeight || media.displayHeight || media.codedHeight || media.height || 64;
           const canvas = document.createElement("canvas");
           canvas.width = 1;
           canvas.height = 1;
@@ -2757,9 +2761,9 @@ class RustCoreBridgeService {
 
         if (humanMask) {
           const mediaW =
-            (media as any).videoWidth || (media as any).naturalWidth || (media as any).width || sw;
+            (media as any).videoWidth || (media as any).naturalWidth || (media as any).displayWidth || (media as any).codedWidth || (media as any).width || sw;
           const mediaH =
-            (media as any).videoHeight || (media as any).naturalHeight || (media as any).height || sh;
+            (media as any).videoHeight || (media as any).naturalHeight || (media as any).displayHeight || (media as any).codedHeight || (media as any).height || sh;
 
           // If humanMask is still an uncropped 512x512 neural buffer, dynamically slice
           // the letterboxed/pillarboxed active content area so it perfectly matches the media aspect ratio!
@@ -2794,74 +2798,105 @@ class RustCoreBridgeService {
 
           let refinedWithGuided = false;
 
-          // Run Studio RGB-Guided Edge Snapping + Edge Color Decontamination on settled frames and exports.
-          // Skip synchronous GPU->CPU readback during interactive playback/scrubbing so fullscreen stays 60 FPS.
-          if ((!isInteractive || isExporting) && typeof document !== "undefined") {
-            try {
-              if (!guidedMaskScratchCanvas) {
-                guidedMaskScratchCanvas = document.createElement("canvas");
-                guidedMaskScratchCtx = guidedMaskScratchCanvas.getContext("2d", { willReadFrequently: true });
-              }
-              if (guidedMaskScratchCanvas.width !== procW || guidedMaskScratchCanvas.height !== procH) {
-                guidedMaskScratchCanvas.width = procW;
-                guidedMaskScratchCanvas.height = procH;
-              }
-              if (guidedMaskScratchCtx) {
-                guidedMaskScratchCtx.clearRect(0, 0, procW, procH);
-                guidedMaskScratchCtx.imageSmoothingEnabled = true;
-                guidedMaskScratchCtx.imageSmoothingQuality = "high";
-                guidedMaskScratchCtx.drawImage(humanMask, mSx, mSy, mSw, mSh, 0, 0, procW, procH);
+          // Run Studio RGB-Guided Edge Snapping + Edge Color Decontamination on desktop exports and settled frames.
+          // Skip synchronous GPU->CPU readback during interactive playback and real-time mobile browser exports
+          // so mobile GPU/video pipelines never stall for 3-4s per frame.
+          if ((!isInteractive || (isExporting && !isMobileWeb)) && typeof document !== "undefined") {
+            const guidedCacheKey = !isExporting
+              ? `${options.clipId || ""}|${effectiveSourceTime.toFixed(3)}|${procW}x${procH}|${options.intensity ?? 45}|${options.shadow ?? 25}|${Math.round(mSx)},${Math.round(mSy)},${Math.round(mSw)},${Math.round(mSh)}|${humanMask.width}x${humanMask.height}`
+              : "";
+            if (
+              guidedCacheKey &&
+              guidedCacheKey === lastGuidedCutoutKey &&
+              guidedCachedResultCanvas &&
+              guidedCachedResultCanvas.width === procW &&
+              guidedCachedResultCanvas.height === procH
+            ) {
+              offCtx.clearRect(0, 0, procW, procH);
+              offCtx.drawImage(guidedCachedResultCanvas, 0, 0);
+              refinedWithGuided = true;
+            } else {
+              try {
+                if (!guidedMaskScratchCanvas) {
+                  guidedMaskScratchCanvas = document.createElement("canvas");
+                  guidedMaskScratchCtx = guidedMaskScratchCanvas.getContext("2d", { willReadFrequently: true });
+                }
+                if (guidedMaskScratchCanvas.width !== procW || guidedMaskScratchCanvas.height !== procH) {
+                  guidedMaskScratchCanvas.width = procW;
+                  guidedMaskScratchCanvas.height = procH;
+                }
+                if (guidedMaskScratchCtx) {
+                  guidedMaskScratchCtx.clearRect(0, 0, procW, procH);
+                  guidedMaskScratchCtx.imageSmoothingEnabled = true;
+                  guidedMaskScratchCtx.imageSmoothingQuality = "high";
+                  guidedMaskScratchCtx.drawImage(humanMask, mSx, mSy, mSw, mSh, 0, 0, procW, procH);
 
-                const maskImgData = guidedMaskScratchCtx.getImageData(0, 0, procW, procH);
-                const guideImgData = offCtx.getImageData(0, 0, procW, procH);
-                const guidedRadius = Math.max(5, Math.min(10, Math.round(Math.max(procW, procH) / 200)));
-                const guidedSubsample = !isExporting && (procW * procH > 450_000 || isMobileWeb) ? 2 : 1;
+                  const maskImgData = guidedMaskScratchCtx.getImageData(0, 0, procW, procH);
+                  const guideImgData = offCtx.getImageData(0, 0, procW, procH);
+                  const guidedRadius = Math.max(5, Math.min(10, Math.round(Math.max(procW, procH) / 200)));
+                  const guidedSubsample = isMobileWeb || (!isExporting && procW * procH > 450_000) || (isExporting && procW * procH > 350_000) ? 2 : 1;
 
-                if (
-                  this.refineAndDefringeCutout(
-                    guideImgData.data,
-                    maskImgData.data,
-                    procW,
-                    procH,
-                    guidedRadius,
-                    1e-4,
-                    guidedSubsample,
-                  )
-                ) {
-                  offCtx.putImageData(guideImgData, 0, 0);
-                  refinedWithGuided = true;
-                } else {
-                  const totalPixels = procW * procH;
-                  if (!guidedInputMaskBuffer || guidedInputMaskBuffer.length !== totalPixels) {
-                    guidedInputMaskBuffer = new Uint8Array(totalPixels);
-                    guidedOutputMaskBuffer = new Uint8Array(totalPixels);
-                  }
-                  for (let i = 0; i < totalPixels; i++) {
-                    guidedInputMaskBuffer[i] = maskImgData.data[i * 4 + 3];
-                  }
                   if (
-                    guidedOutputMaskBuffer &&
-                    this.refineMatteGuided(
+                    this.refineAndDefringeCutout(
                       guideImgData.data,
-                      guidedInputMaskBuffer,
-                      guidedOutputMaskBuffer,
+                      maskImgData.data,
                       procW,
                       procH,
                       guidedRadius,
                       1e-4,
+                      guidedSubsample,
                     )
                   ) {
-                    for (let i = 0; i < totalPixels; i++) {
-                      guideImgData.data[i * 4 + 3] = guidedOutputMaskBuffer[i];
-                    }
-                    this.defringeCutoutEdges(guideImgData.data, procW, procH);
                     offCtx.putImageData(guideImgData, 0, 0);
                     refinedWithGuided = true;
+                  } else {
+                    const totalPixels = procW * procH;
+                    if (!guidedInputMaskBuffer || guidedInputMaskBuffer.length !== totalPixels) {
+                      guidedInputMaskBuffer = new Uint8Array(totalPixels);
+                      guidedOutputMaskBuffer = new Uint8Array(totalPixels);
+                    }
+                    for (let i = 0; i < totalPixels; i++) {
+                      guidedInputMaskBuffer[i] = maskImgData.data[i * 4 + 3];
+                    }
+                    if (
+                      guidedOutputMaskBuffer &&
+                      this.refineMatteGuided(
+                        guideImgData.data,
+                        guidedInputMaskBuffer,
+                        guidedOutputMaskBuffer,
+                        procW,
+                        procH,
+                        guidedRadius,
+                        1e-4,
+                      )
+                    ) {
+                      for (let i = 0; i < totalPixels; i++) {
+                        guideImgData.data[i * 4 + 3] = guidedOutputMaskBuffer[i];
+                      }
+                      this.defringeCutoutEdges(guideImgData.data, procW, procH);
+                      offCtx.putImageData(guideImgData, 0, 0);
+                      refinedWithGuided = true;
+                    }
+                  }
+                  if (refinedWithGuided && guidedCacheKey) {
+                    if (!guidedCachedResultCanvas) {
+                      guidedCachedResultCanvas = document.createElement("canvas");
+                      guidedCachedResultCtx = guidedCachedResultCanvas.getContext("2d");
+                    }
+                    if (guidedCachedResultCanvas && guidedCachedResultCtx) {
+                      if (guidedCachedResultCanvas.width !== procW || guidedCachedResultCanvas.height !== procH) {
+                        guidedCachedResultCanvas.width = procW;
+                        guidedCachedResultCanvas.height = procH;
+                      }
+                      guidedCachedResultCtx.clearRect(0, 0, procW, procH);
+                      guidedCachedResultCtx.drawImage(offCanvas, 0, 0);
+                      lastGuidedCutoutKey = guidedCacheKey;
+                    }
                   }
                 }
+              } catch (err) {
+                console.warn("[RustCoreBridge] Guided filter edge refinement fallback:", err);
               }
-            } catch (err) {
-              console.warn("[RustCoreBridge] Guided filter edge refinement fallback:", err);
             }
           }
 
@@ -2874,7 +2909,7 @@ class RustCoreBridgeService {
             offCtx.drawImage(humanMask, mSx, mSy, mSw, mSh, 0, 0, procW, procH);
             offCtx.restore();
 
-            if (!isInteractive || isExporting) {
+            if ((!isInteractive || isExporting) && !isMobileWeb) {
               const imgData = offCtx.getImageData(0, 0, procW, procH);
               this.defringeCutoutEdges(imgData.data, procW, procH);
               offCtx.putImageData(imgData, 0, 0);

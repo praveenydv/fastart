@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
 import { Image as ExpoImage } from 'expo-image';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { theme } from '../../constants/theme';
 import { formatPlayheadTime } from '../Timeline/timelineUtils';
 import { computeTotalDuration } from '../../types/project';
@@ -82,7 +82,7 @@ const ProjectCardItemComponent: React.FC<ProjectCardItemProps> = ({
           ) : (
             <View style={styles.gridPlaceholder}>
               <View style={styles.placeholderIconRing}>
-                <Ionicons name="film-outline" size={26} color="#94A3B8" />
+                <Ionicons name="film-outline" size={26} color="#8E8E93" />
               </View>
             </View>
           )}
@@ -135,7 +135,7 @@ const ProjectCardItemComponent: React.FC<ProjectCardItemProps> = ({
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             accessibilityLabel="Project options"
           >
-            <Feather name="more-horizontal" size={18} color={isHovered ? '#FFFFFF' : theme.colors.textMuted} />
+            <Ionicons name="ellipsis-horizontal" size={18} color={isHovered ? '#FFFFFF' : theme.colors.textMuted} />
           </TouchableOpacity>
         </View>
       </TouchableOpacity>
@@ -186,7 +186,7 @@ const ProjectCardItemComponent: React.FC<ProjectCardItemProps> = ({
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             accessibilityLabel="Project options"
           >
-            <Feather name="more-horizontal" size={18} color={theme.colors.textMuted} />
+            <Ionicons name="ellipsis-horizontal" size={18} color={theme.colors.textMuted} />
           </TouchableOpacity>
         </View>
 
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     left: 8,
-    backgroundColor: 'rgba(8, 10, 16, 0.78)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
     paddingHorizontal: 6,
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   gridAspectText: {
-    color: '#E2E8F0',
+    color: '#E4E4E7',
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.2,
@@ -354,12 +354,10 @@ const styles = StyleSheet.create({
   listCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.borderRadius.md,
+    backgroundColor: '#0F0F11',
+    borderRadius: 10,
     padding: 10,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    marginBottom: 8,
   },
   listThumbWrapper: {
     width: 74,
@@ -422,14 +420,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   listAspectChip: {
-    backgroundColor: '#1C2333',
+    backgroundColor: '#222226',
     paddingHorizontal: 5,
     paddingVertical: 1.5,
     borderRadius: 3,
   },
   listAspectText: {
     fontSize: 9,
-    color: '#E2E8F0',
+    color: '#E4E4E7',
     fontWeight: '700',
   },
   listMetaText: {

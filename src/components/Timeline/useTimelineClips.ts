@@ -44,9 +44,9 @@ export function useTimelineClips({
             ? `Photo • ${v.duration.toFixed(2)}s`
             : `${v.duration.toFixed(2)}s • ${v.speed || 1}x`),
         badge: v.isCompoundClip ? "GRP" : `${i + 1}`,
-        accentColor: v.isCompoundClip ? "#00F2FE" : THEME_COLORS.primary,
-        bgColor: v.isCompoundClip ? "rgba(0, 242, 254, 0.15)" : THEME_COLORS.clipVideoBg,
-        borderColor: v.isCompoundClip ? "rgba(0, 242, 254, 0.6)" : THEME_COLORS.borderSubtle,
+        accentColor: v.isCompoundClip ? "#FFFFFF" : THEME_COLORS.primary,
+        bgColor: v.isCompoundClip ? "rgba(255, 255, 255, 0.15)" : THEME_COLORS.clipVideoBg,
+        borderColor: v.isCompoundClip ? "rgba(255, 255, 255, 0.6)" : THEME_COLORS.borderSubtle,
         iconName: (v.isCompoundClip ? "layers" : (isImageClip(v) ? "image" : "videocam")) as any,
         rawClip: v,
       })),

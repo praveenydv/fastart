@@ -8,7 +8,7 @@ import {
   TextStyle,
   ActivityIndicator,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { TactileTouchable } from "./TactileTouchable";
 
 export interface ModalHeaderProps {
@@ -90,7 +90,7 @@ export function ModalHeader({
             accessibilityLabel={resetText}
             accessibilityRole="button"
           >
-            <Ionicons name="refresh-outline" size={10} color="#00F2FE" style={{ marginRight: 2.5 }} />
+            <Ionicons name="refresh-outline" size={10} color="#FFFFFF" style={{ marginRight: 2.5 }} />
             <Text style={styles.resetChipText}>{resetText}</Text>
           </TactileTouchable>
         )}
@@ -145,11 +145,11 @@ export function ModalHeader({
             {doneLoading ? (
               <ActivityIndicator
                 size="small"
-                color="#08090E"
+                color="#000000"
               />
             ) : (
               <>
-                <Ionicons name={doneIconName} size={13} color={showApplyText ? "#08090E" : "#00F2FE"} />
+                <Ionicons name={doneIconName} size={13} color={showApplyText ? "#000000" : "#FFFFFF"} />
                 {showApplyText && (
                   <Text style={styles.applyButtonText}>{displayDoneText}</Text>
                 )}
@@ -171,9 +171,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 8,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
     zIndex: 10,
   },
   noBorder: {
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     height: 22,
     paddingHorizontal: 8,
     borderRadius: 3,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   applyButtonText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 10,
     fontWeight: "700",
     letterSpacing: 0,
@@ -261,15 +261,13 @@ const styles = StyleSheet.create({
   resetChip: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     height: 20,
-    borderRadius: 3,
-    backgroundColor: "#18181A",
-    borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderRadius: 4,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
   },
   resetChipText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 9.5,
     fontWeight: "500",
   },

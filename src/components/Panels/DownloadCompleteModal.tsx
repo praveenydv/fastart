@@ -7,7 +7,7 @@ import {
   Platform,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 
 interface DownloadCompleteModalProps {
   visible: boolean;
@@ -161,7 +161,7 @@ export default function DownloadCompleteModal({
                 }}
                 activeOpacity={0.8}
               >
-                <Ionicons name="checkmark-sharp" size={15} color="#08090E" />
+                <Ionicons name="checkmark-sharp" size={15} color="#000000" />
                 <Text style={styles.primaryBtnText}>Done / Back to Editor</Text>
               </TouchableOpacity>
 
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingTop: 7,
     borderTopWidth: 1,
-    borderTopColor: "#1F1F23",
+    borderTopColor: "#1C1C1E",
   },
   verifiedText: {
     color: "#8E8E93",
@@ -355,12 +355,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     paddingVertical: 9,
     borderRadius: 6,
   },
   primaryBtnText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 11.5,
     fontWeight: "700",
     letterSpacing: -0.2,

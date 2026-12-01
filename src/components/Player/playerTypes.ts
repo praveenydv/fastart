@@ -2,7 +2,7 @@ import { FastArtProject, CustomCrop, MaskConfig, MotionTrackConfig } from "../..
 
 export interface PlayerProps {
   project: FastArtProject;
-  currentTime: number;
+  currentTime?: number;
   isPlaying: boolean;
   totalDuration: number;
   onTogglePlay: () => void;

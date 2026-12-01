@@ -2,10 +2,11 @@ import React, { useState, useRef, useCallback, useEffect } from "react";
 import { View, Text, useWindowDimensions, Platform } from "react-native";
 import Slider from "@react-native-community/slider";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { styles } from "./PlayerStyles";
 import { formatTime } from "./playerUtils";
 import { THEME_COLORS } from "../../constants/designConstants";
+import { usePlaybackTime } from "../../utils/playbackTimeStore";
 
 interface PlayerControlsBarProps {
   currentTime: number;
@@ -35,11 +36,17 @@ const TimecodePill = React.memo<{
   currentTime: number;
   totalDuration: number;
   isNarrow: boolean;
-}>(({ currentTime, totalDuration, isNarrow }) => {
+  isPlaying?: boolean;
+  isDragging?: boolean;
+}>(({ currentTime, totalDuration, isNarrow, isPlaying = false, isDragging = false }) => {
+  const subscribeWebTicks = Platform.OS === "web" && isPlaying && !isDragging;
+  const liveTime = usePlaybackTime(subscribeWebTicks);
+  const displayTime = subscribeWebTicks ? liveTime : currentTime;
+
   return (
     <View style={[styles.timecodePill, isNarrow && { paddingHorizontal: 6, paddingVertical: 2.5 }]}>
       <Text style={[styles.timecodeText, isNarrow && { fontSize: 10.5 }]}>
-        {formatTime(currentTime)}
+        {formatTime(displayTime)}
         <Text style={[styles.timecodeTotalText, isNarrow && { fontSize: 10 }]}>
           {" "}
           / {formatTime(totalDuration)}
@@ -143,7 +150,10 @@ const PlayerControlsBarComponent: React.FC<PlayerControlsBarProps> = ({
   );
 
   const maxDur = Math.max(0.1, totalDuration);
-  const displayVal = isDragging ? dragValue : currentTime;
+  const subscribeFullscreenTicks = Platform.OS === "web" && isPlaying && fullscreen;
+  const liveFullscreenTime = usePlaybackTime(subscribeFullscreenTicks);
+  const activeCurrentTime = subscribeFullscreenTicks ? liveFullscreenTime : currentTime;
+  const displayVal = isDragging ? dragValue : activeCurrentTime;
   const progressPercent =
     maxDur > 0 ? Math.max(0, Math.min(100, (displayVal / maxDur) * 100)) : 0;
 
@@ -207,6 +217,8 @@ const PlayerControlsBarComponent: React.FC<PlayerControlsBarProps> = ({
             currentTime={isDragging ? dragValue : currentTime}
             totalDuration={totalDuration}
             isNarrow={isNarrow}
+            isPlaying={isPlaying}
+            isDragging={isDragging}
           />
           {onToggleHideTimeline && (
             <TouchableOpacity

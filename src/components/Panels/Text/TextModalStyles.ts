@@ -23,7 +23,7 @@ export const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheetContainer: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
     maxHeight: Platform.OS === "web" ? "76%" : "82%",
@@ -130,7 +130,7 @@ export const styles = StyleSheet.create({
     paddingTop: 1,
   },
   inlineApplyBtn: {
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     height: 26,
     paddingHorizontal: 12,
     borderRadius: 6,
@@ -162,14 +162,14 @@ export const styles = StyleSheet.create({
     gap: 6,
   },
   sectionTitle: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 9.5,
     fontWeight: "700",
     letterSpacing: 0.7,
     textTransform: "uppercase",
   },
   subSliderTitle: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 9.5,
     fontWeight: "700",
     letterSpacing: 0.6,
@@ -203,7 +203,7 @@ export const styles = StyleSheet.create({
   colorModeBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   colorModeBtnText: {
     fontSize: 9.5,
@@ -211,7 +211,7 @@ export const styles = StyleSheet.create({
     color: "#8E9AA8",
   },
   colorModeBtnTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "700",
   },
   colorModeDot: {
@@ -242,7 +242,7 @@ export const styles = StyleSheet.create({
   },
   formatBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   formatBtnText: {
     fontSize: 10,
@@ -250,7 +250,7 @@ export const styles = StyleSheet.create({
     color: "#8E9AA8",
   },
   formatBtnTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
 
@@ -267,15 +267,15 @@ export const styles = StyleSheet.create({
   },
   fontChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   fontChipText: {
     fontSize: 11,
     fontWeight: "500",
-    color: "#CBD5E1",
+    color: "#E4E4E7",
   },
   fontChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
 
@@ -331,15 +331,15 @@ export const styles = StyleSheet.create({
   },
   effectChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   effectChipText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10,
     fontWeight: "500",
   },
   effectChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
 
@@ -366,15 +366,15 @@ export const styles = StyleSheet.create({
   },
   animPillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   animPillText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 9.5,
     fontWeight: "400",
   },
   animPillTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   templatePill: {
@@ -404,19 +404,19 @@ export const styles = StyleSheet.create({
   },
   effectPillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   effectPillTitle: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 8.5,
     fontWeight: "500",
   },
   effectPillTitleActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   effectPillDesc: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 7.5,
     fontWeight: "400",
   },
@@ -433,7 +433,7 @@ export const styles = StyleSheet.create({
   },
   fontCardActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   fontCardPreview: {
     fontSize: 13,
@@ -442,7 +442,7 @@ export const styles = StyleSheet.create({
     marginBottom: 1,
   },
   fontCardPreviewActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
   },
   fontCardLabel: {
     fontSize: 7.5,
@@ -452,7 +452,7 @@ export const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   fontCardLabelActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   sizeSection: {
@@ -512,7 +512,7 @@ export const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   tabBtnText: {
     color: "#8E9AA8",
@@ -520,7 +520,7 @@ export const styles = StyleSheet.create({
     fontWeight: "400",
   },
   tabBtnTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   subTabBar: {
@@ -543,7 +543,7 @@ export const styles = StyleSheet.create({
   subTabBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   subTabBtnText: {
     color: "#8E9AA8",
@@ -551,7 +551,7 @@ export const styles = StyleSheet.create({
     fontWeight: "400",
   },
   subTabBtnTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   tabSectionHeader: {
@@ -571,7 +571,7 @@ export const styles = StyleSheet.create({
   },
   categoryChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   categoryChipText: {
     color: "#8E9AA8",
@@ -579,7 +579,7 @@ export const styles = StyleSheet.create({
     fontWeight: "400",
   },
   categoryChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   fontPill: {
@@ -596,15 +596,15 @@ export const styles = StyleSheet.create({
   },
   fontPillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   fontPillText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 9.5,
     fontWeight: "400",
   },
   fontPillTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   bgOptionPill: {
@@ -621,7 +621,7 @@ export const styles = StyleSheet.create({
   },
   bgOptionPillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   bgPreviewDot: {
     width: 7,
@@ -629,12 +629,12 @@ export const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   bgOptionText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 8.5,
     fontWeight: "500",
   },
   bgOptionTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   presetGroup: {
@@ -652,7 +652,7 @@ export const styles = StyleSheet.create({
   },
   presetChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   presetChipText: {
     color: "#8E9AA8",
@@ -660,11 +660,11 @@ export const styles = StyleSheet.create({
     fontWeight: "500",
   },
   presetChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   sectionBlock: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderRadius: 7,
     borderWidth: 1,
     borderColor: "#172030",
@@ -684,7 +684,7 @@ export const styles = StyleSheet.create({
     marginTop: 2,
   },
   subSectionTitle: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 8,
     fontWeight: "600",
     letterSpacing: 0.5,

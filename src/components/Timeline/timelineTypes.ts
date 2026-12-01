@@ -72,7 +72,7 @@ export interface TimelineDragState {
 
 export interface TimelineProps {
   project: FastArtProject;
-  currentTime: number;
+  currentTime?: number;
   suspendHeavyContent?: boolean;
   totalDuration: number;
   isPlaying?: boolean;

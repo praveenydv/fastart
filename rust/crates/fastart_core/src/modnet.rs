@@ -1,6 +1,9 @@
+#[cfg(feature = "tract")]
 use std::io::Cursor;
+#[cfg(feature = "tract")]
 use std::sync::{Arc, OnceLock, RwLock};
 
+#[cfg(feature = "tract")]
 use tract_onnx::prelude::*;
 
 #[cfg(target_arch = "wasm32")]
@@ -23,13 +26,18 @@ pub unsafe extern "Rust" fn __getrandom_v03_custom(
     Ok(())
 }
 
+#[cfg(feature = "tract")]
 use crate::{prepare_modnet_input_tensor, process_modnet_output_tensor};
 
+#[cfg(feature = "tract")]
 const MODNET_INPUT_FLOATS: usize = 3 * 512 * 512;
+#[cfg(feature = "tract")]
 const MODNET_OUTPUT_FLOATS: usize = 512 * 512;
 
+#[cfg(feature = "tract")]
 static MODNET_RUNNABLE: OnceLock<RwLock<Option<Arc<TypedRunnableModel>>>> = OnceLock::new();
 
+#[cfg(feature = "tract")]
 fn model_slot() -> &'static RwLock<Option<Arc<TypedRunnableModel>>> {
     MODNET_RUNNABLE.get_or_init(|| RwLock::new(None))
 }
@@ -62,6 +70,7 @@ pub fn local_model_path(path: &str) -> Result<String, String> {
 }
 
 /// Loads and optimizes a MODNet ONNX model once for reuse by all frame inference calls.
+#[cfg(feature = "tract")]
 pub fn initialize_modnet(model_bytes: &[u8]) -> Result<(), String> {
     if model_bytes.is_empty() {
         return Err("MODNet model is empty".into());
@@ -85,7 +94,13 @@ pub fn initialize_modnet(model_bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(not(feature = "tract"))]
+pub fn initialize_modnet(_model_bytes: &[u8]) -> Result<(), String> {
+    Err("Pure-Rust ONNX runtime is disabled in this WASM build; use onnxruntime-web".into())
+}
+
 /// Runs the cached MODNet model on a normalized NCHW tensor created by the Rust cutout pipeline.
+#[cfg(feature = "tract")]
 pub fn infer_modnet(input: &[f32], output: &mut [f32]) -> Result<(), String> {
     if input.len() != MODNET_INPUT_FLOATS || output.len() != MODNET_OUTPUT_FLOATS {
         return Err("MODNet input or output tensor has the wrong shape".into());
@@ -116,7 +131,13 @@ pub fn infer_modnet(input: &[f32], output: &mut [f32]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(not(feature = "tract"))]
+pub fn infer_modnet(_input: &[f32], _output: &mut [f32]) -> Result<(), String> {
+    Err("Pure-Rust ONNX runtime is disabled in this WASM build; use onnxruntime-web".into())
+}
+
 /// Runs the shared portrait model and matting post-process on an RGBA frame.
+#[cfg(feature = "tract")]
 pub fn infer_modnet_rgba(
     rgba: &[u8],
     width: usize,
@@ -163,4 +184,15 @@ pub fn infer_modnet_rgba(
         }
     }
     Ok(output)
+}
+
+#[cfg(not(feature = "tract"))]
+pub fn infer_modnet_rgba(
+    _rgba: &[u8],
+    _width: usize,
+    _height: usize,
+    _threshold: f32,
+    _feather: f32,
+) -> Result<Vec<u8>, String> {
+    Err("Pure-Rust ONNX runtime is disabled in this WASM build; use onnxruntime-web".into())
 }

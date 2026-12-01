@@ -1,6 +1,32 @@
 import { VideoClip, EffectClip, HSLAdjustments } from "../../types/project";
 import { rustCoreBridge } from "../../services/rustCoreBridge";
 import { buildHslCssFilter } from "../hslEngine";
+import { webglShaderPipeline, hasActiveColorGrading } from "./webglShaderPipeline";
+
+export function detRand(seed: number): number {
+  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+let cachedCanvasFilterSupport: boolean | null = null;
+export function supportsCanvasFilter(ctx: CanvasRenderingContext2D): boolean {
+  if (cachedCanvasFilterSupport !== null) return cachedCanvasFilterSupport;
+  if (!("filter" in ctx)) {
+    cachedCanvasFilterSupport = false;
+    return false;
+  }
+  try {
+    const prev = ctx.filter;
+    ctx.filter = "brightness(1.1)";
+    const supported = ctx.filter === "brightness(1.1)";
+    ctx.filter = prev;
+    cachedCanvasFilterSupport = supported;
+    return supported;
+  } catch {
+    cachedCanvasFilterSupport = false;
+    return false;
+  }
+}
 
 export function evaluateSpeedCurve(curveInput: any, progress: number): number {
   if (!curveInput) return 1.0;
@@ -472,12 +498,19 @@ export const FILTER_CSS_MAP: Record<string, string> = {
   solar_pop: "saturate(2.0) contrast(1.2)",
 };
 
+const SCALE_FILTER_CACHE = new Map<string, string>();
+
 export function scaleCssFilter(cssFilter: string, intensity: number = 1.0): string {
   if (!cssFilter || cssFilter === "none") return "none";
   if (intensity >= 0.99) return cssFilter;
   if (intensity <= 0.01) return "none";
 
-  return cssFilter.replace(/([a-z-]+)\(([^)]+)\)/gi, (match, fn, val) => {
+  const quantized = Math.round(intensity * 100);
+  const cacheKey = `${cssFilter}|${quantized}`;
+  const cached = SCALE_FILTER_CACHE.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  const result = cssFilter.replace(/([a-z-]+)\(([^)]+)\)/gi, (match, fn, val) => {
     const num = parseFloat(val);
     if (isNaN(num)) return match;
     const lowerFn = fn.toLowerCase();
@@ -493,6 +526,28 @@ export function scaleCssFilter(cssFilter: string, intensity: number = 1.0): stri
     }
     return match;
   });
+
+  if (SCALE_FILTER_CACHE.size >= 128) {
+    const firstKey = SCALE_FILTER_CACHE.keys().next().value;
+    if (firstKey !== undefined) SCALE_FILTER_CACHE.delete(firstKey);
+  }
+  SCALE_FILTER_CACHE.set(cacheKey, result);
+  return result;
+}
+
+export function resolveColorFilterString(
+  filterId?: string,
+  customLut?: any,
+  filterIntensity: number = 1.0,
+): string {
+  if (customLut && customLut.cssFilter) {
+    return scaleCssFilter(customLut.cssFilter, filterIntensity);
+  }
+  if (filterId && filterId !== "none" && filterId !== "normal") {
+    const rawFilter = FILTER_CSS_MAP[filterId] || "none";
+    return scaleCssFilter(rawFilter, filterIntensity);
+  }
+  return "none";
 }
 
 export function applyColorFilter(
@@ -502,15 +557,12 @@ export function applyColorFilter(
   hslAdjustments?: HSLAdjustments,
   filterIntensity: number = 1.0,
 ) {
-  let baseFilter = "none";
-  if (customLut && customLut.cssFilter) {
-    baseFilter = scaleCssFilter(customLut.cssFilter, filterIntensity);
-  } else if (filterId && filterId !== "none" && filterId !== "normal") {
-    const rawFilter = FILTER_CSS_MAP[filterId] || "none";
-    baseFilter = scaleCssFilter(rawFilter, filterIntensity);
-  }
-
+  const baseFilter = resolveColorFilterString(filterId, customLut, filterIntensity);
   const hslFilter = hslAdjustments ? buildHslCssFilter(hslAdjustments) : "";
+
+  if (!supportsCanvasFilter(ctx)) {
+    return;
+  }
 
   if (baseFilter !== "none" && hslFilter) {
     ctx.filter = `${baseFilter} ${hslFilter}`;
@@ -631,18 +683,47 @@ export function applyEffectOverlay(
 
   if (eff.isAdjustmentLayer || eff.type === "adjustment") {
     const layerOpacity = eff.opacity !== undefined ? eff.opacity : 1.0;
+
+    // 0. GPU WebGL2 Pro Color Grading pass (supports Color Wheels, Highlights/Shadows, Tint, Vibrance, Fade, Sharpness, Vignette, HSL)
+    if (sourceCanvas && layerOpacity > 0.005 && hasActiveColorGrading(eff)) {
+      const gpuCanvas = webglShaderPipeline.processFrame(sourceCanvas as TexImageSource, {
+        mw: cw,
+        mh: ch,
+        sx: 0,
+        sy: 0,
+        sw: cw,
+        sh: ch,
+        outW: cw,
+        outH: ch,
+        filterId: eff.filter,
+        customLut: eff.customLut,
+        hslAdjustments: eff.hslAdjustments,
+        filterIntensity: eff.filterIntensity ?? 1.0,
+        grading: eff,
+      });
+      if (gpuCanvas) {
+        ctx.save();
+        ctx.globalAlpha = layerOpacity;
+        ctx.drawImage(gpuCanvas, 0, 0, gpuCanvas.width, gpuCanvas.height, 0, 0, w, h);
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+    }
+
     const temp = eff.temperature || 0;
     const bright = eff.brightness || 0;
+    const exp = eff.exposure || 0;
     const vig = eff.vignette || 0;
     const cont = eff.contrast || 0;
     const sat = eff.saturation || 0;
 
-    // 1. Color Grading filter pass
-    if (sourceCanvas && (bright !== 0 || cont !== 0 || sat !== 0)) {
+    // 1. 2D Canvas fallback Color Grading filter pass
+    if (sourceCanvas && !eff.gradingBypass && (bright !== 0 || cont !== 0 || sat !== 0 || exp !== 0)) {
       ctx.save();
-      const bMult = (1 + bright / 100).toFixed(2);
-      const cMult = (1 + cont / 100).toFixed(2);
-      const sMult = (1 + sat / 100).toFixed(2);
+      const bMult = Math.max(0, 1 + (bright + exp) / 100).toFixed(2);
+      const cMult = Math.max(0, 1 + cont / 100).toFixed(2);
+      const sMult = Math.max(0, 1 + sat / 100).toFixed(2);
       ctx.filter = `brightness(${bMult}) contrast(${cMult}) saturate(${sMult})`;
       ctx.globalAlpha = layerOpacity;
       ctx.drawImage(sourceCanvas, 0, 0, cw, ch, 0, 0, w, h);
@@ -676,19 +757,41 @@ export function applyEffectOverlay(
     return;
   }
 
+  const frameSeed = Math.floor(time * 30);
+
+  // GPU WebGL2 fast-path for full-frame spatial/color FX (glitch, rgb_split, film_grain, vhs, vignette, blur)
+  const gpuSnapshot = ensureOffscreen(cw, ch) || sourceCanvas;
+  const gpuFx = gpuSnapshot
+    ? webglShaderPipeline.processEffectPass(gpuSnapshot, eff.type, intensity, time, cw, ch)
+    : null;
+  if (gpuFx) {
+    ctx.drawImage(gpuFx, 0, 0, cw, ch, 0, 0, w, h);
+    if (eff.type === "vhs") {
+      ctx.font = "bold 16px Courier, monospace";
+      ctx.fillStyle = "#00FF66";
+      const secs = Math.floor(time).toString().padStart(2, "0");
+      const frames = Math.floor((time % 1) * 30).toString().padStart(2, "0");
+      ctx.fillText(`PLAY ▶ SP 00:${secs}:${frames}`, 24, h - 32);
+    }
+    ctx.restore();
+    return;
+  }
+
   if (eff.type === "glitch" || eff.type === "glitch_shake" || eff.type === "glitchshake") {
     // 1. Horizontal slice displacement from source snapshot
     if (sourceCanvas) {
       const sliceH = Math.max(8, h * 0.03);
+      let sliceIdx = 0;
       for (let y = 0; y < h; y += sliceH * 1.4) {
-        if (Math.random() > 0.3) {
-          const shift = (Math.random() - 0.5) * (w * 0.08) * intensity;
+        if (detRand(frameSeed * 131 + sliceIdx * 17 + 1) > 0.3) {
+          const shift = (detRand(frameSeed * 131 + sliceIdx * 17 + 2) - 0.5) * (w * 0.08) * intensity;
           const sy = (y / h) * ch;
           const sh = (sliceH / h) * ch;
           try {
             ctx.drawImage(sourceCanvas, 0, sy, cw, sh, shift, y, w, sliceH);
           } catch {}
         }
+        sliceIdx++;
       }
     }
 
@@ -741,8 +844,8 @@ export function applyEffectOverlay(
     const numDots = Math.floor(300 * intensity);
     ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
     for (let i = 0; i < numDots; i++) {
-      const rx = Math.random() * w;
-      const ry = Math.random() * h;
+      const rx = detRand(frameSeed * 313 + i * 19 + 1) * w;
+      const ry = detRand(frameSeed * 313 + i * 19 + 2) * h;
       ctx.fillRect(rx, ry, 2, 2);
     }
   } else if (eff.type === "zoom_pulse") {
@@ -764,7 +867,9 @@ export function applyEffectOverlay(
   } else if (eff.type === "blur" || eff.type === "blur_cinematic") {
     if (sourceCanvas && sourceCanvas !== canvas) {
       ctx.save();
-      ctx.filter = `blur(${Math.max(1, Math.round(intensity * 6))}px)`;
+      if (supportsCanvasFilter(ctx)) {
+        ctx.filter = `blur(${Math.max(1, Math.round(intensity * 6))}px)`;
+      }
       ctx.globalAlpha = Math.min(0.65, intensity * 0.65);
       ctx.drawImage(sourceCanvas, 0, 0, cw, ch, 0, 0, w, h);
       ctx.restore();
@@ -791,8 +896,8 @@ export function applyEffectOverlay(
     }
   } else if (eff.type === "shake") {
     if (sourceCanvas && sourceCanvas !== canvas) {
-      const sx = (Math.random() - 0.5) * (w * 0.04) * intensity;
-      const sy = (Math.random() - 0.5) * (h * 0.04) * intensity;
+      const sx = (detRand(frameSeed * 197 + 1) - 0.5) * (w * 0.04) * intensity;
+      const sy = (detRand(frameSeed * 197 + 2) - 0.5) * (h * 0.04) * intensity;
       ctx.save();
       const sc = 1.0 + 0.04 * intensity;
       ctx.translate(w / 2 + sx, h / 2 + sy);
@@ -808,13 +913,13 @@ export function applyEffectOverlay(
     // 1920s Silent Film grain, scratches & flicker
     ctx.fillStyle = `rgba(255, 240, 200, ${0.12 * intensity})`;
     ctx.fillRect(0, 0, w, h);
-    if (Math.random() > 0.4) {
-      const scratchX = Math.random() * w;
+    if (detRand(frameSeed * 251 + 1) > 0.4) {
+      const scratchX = detRand(frameSeed * 251 + 2) * w;
       ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 * intensity})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(scratchX, 0);
-      ctx.lineTo(scratchX + (Math.random() - 0.5) * 4, h);
+      ctx.lineTo(scratchX + (detRand(frameSeed * 251 + 3) - 0.5) * 4, h);
       ctx.stroke();
     }
   } else if (eff.type === "crt_tv") {
@@ -960,7 +1065,11 @@ export function applyEffectOverlay(
     if (sourceCanvas && sourceCanvas !== canvas) {
       ctx.save();
       ctx.globalCompositeOperation = "soft-light";
-      ctx.filter = `blur(${Math.max(2, Math.round(intensity * 5))}px) brightness(${1.05 + 0.1 * intensity})`;
+      if (supportsCanvasFilter(ctx)) {
+        ctx.filter = `blur(${Math.max(2, Math.round(intensity * 5))}px) brightness(${1.05 + 0.1 * intensity})`;
+      } else {
+        ctx.globalAlpha = Math.min(0.65, 0.35 + intensity * 0.3);
+      }
       ctx.drawImage(sourceCanvas, 0, 0, cw, ch, 0, 0, w, h);
       ctx.restore();
       ctx.fillStyle = `rgba(255, 245, 235, ${0.08 * intensity})`;
@@ -977,8 +1086,14 @@ export function applyEffectOverlay(
   } else if (eff.type === "ai_manga") {
     if (sourceCanvas && sourceCanvas !== canvas) {
       ctx.save();
-      ctx.filter = `grayscale(1) contrast(${1.5 + 0.5 * intensity})`;
-      ctx.drawImage(sourceCanvas, 0, 0, cw, ch, 0, 0, w, h);
+      if (supportsCanvasFilter(ctx)) {
+        ctx.filter = `grayscale(1) contrast(${1.5 + 0.5 * intensity})`;
+        ctx.drawImage(sourceCanvas, 0, 0, cw, ch, 0, 0, w, h);
+      } else {
+        ctx.globalCompositeOperation = "saturation";
+        ctx.fillStyle = "hsl(0, 0%, 50%)";
+        ctx.fillRect(0, 0, w, h);
+      }
       ctx.restore();
       const grad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.65);
       grad.addColorStop(0, "rgba(0,0,0,0)");
@@ -1014,8 +1129,14 @@ export function applyEffectOverlay(
   } else if (eff.type === "ai_cartoon") {
     if (sourceCanvas && sourceCanvas !== canvas) {
       ctx.save();
-      ctx.filter = `saturate(${1.6 + 0.5 * intensity}) contrast(1.2)`;
-      ctx.drawImage(sourceCanvas, 0, 0, cw, ch, 0, 0, w, h);
+      if (supportsCanvasFilter(ctx)) {
+        ctx.filter = `saturate(${1.6 + 0.5 * intensity}) contrast(1.2)`;
+        ctx.drawImage(sourceCanvas, 0, 0, cw, ch, 0, 0, w, h);
+      } else {
+        ctx.globalCompositeOperation = "overlay";
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.15 * intensity})`;
+        ctx.fillRect(0, 0, w, h);
+      }
       ctx.restore();
       ctx.strokeStyle = `rgba(255, 230, 0, ${0.85 * intensity})`;
       ctx.lineWidth = Math.max(4, w * 0.015) * intensity;

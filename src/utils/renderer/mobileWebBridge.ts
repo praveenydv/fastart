@@ -259,7 +259,196 @@ export function generateCanvasBridgeHtml(
         }
       }
 
+      var gpuChromaCanvas = null;
+      var gpuChromaGl = null;
+      var gpuChromaProg = null;
+      var gpuChromaTex = null;
+      var gpuChromaVao = null;
+      var gpuChromaLocs = null;
+      var gpuChromaDisabled = false;
+
+      function parseMobileFilterUniforms(cssFilter) {
+        var b = 1.0, c = 1.0, s = 1.0, sep = 0.0, gs = 0.0, hue = 0.0;
+        if (cssFilter && cssFilter !== "none") {
+          var re = /([a-z-]+)\(([^)]+)\)/gi, m;
+          while ((m = re.exec(cssFilter)) !== null) {
+            var fn = m[1].toLowerCase(), num = parseFloat(m[2]);
+            if (!isFinite(num)) continue;
+            if (fn === "brightness") b *= num;
+            else if (fn === "contrast") c *= num;
+            else if (fn === "saturate") s *= num;
+            else if (fn === "sepia") sep = Math.min(1, sep + Math.max(0, num));
+            else if (fn === "grayscale") gs = Math.min(1, gs + Math.max(0, num));
+            else if (fn === "hue-rotate") hue += num;
+          }
+        }
+        return { b: b, c: c, s: s, sep: sep, gs: gs, hueRad: (hue * Math.PI) / 180,
+          isId: Math.abs(b - 1) < 0.002 && Math.abs(c - 1) < 0.002 && Math.abs(s - 1) < 0.002 && sep < 0.002 && gs < 0.002 && Math.abs(hue % 360) < 0.1 };
+      }
+
+      function ensureMobileWebGL2() {
+        if (gpuChromaDisabled) return false;
+        if (gpuChromaGl && !gpuChromaGl.isContextLost() && gpuChromaProg) return true;
+        try {
+          if (!gpuChromaCanvas) {
+            gpuChromaCanvas = document.createElement("canvas");
+            gpuChromaCanvas.addEventListener("webglcontextlost", function(e) {
+              e.preventDefault();
+              gpuChromaGl = null;
+              gpuChromaProg = null;
+            });
+          }
+          var gl = gpuChromaCanvas.getContext("webgl2", {
+            alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false
+          });
+          if (!gl) { gpuChromaDisabled = true; return false; }
+          var compile = function(t, s) {
+            var sh = gl.createShader(t);
+            gl.shaderSource(sh, s);
+            gl.compileShader(sh);
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { gl.deleteShader(sh); return null; }
+            return sh;
+          };
+          var vs = compile(gl.VERTEX_SHADER,
+            "#version 300 es\nin vec2 p;uniform vec4 u_sr;out vec2 uv;void main(){gl_Position=vec4(p.x*2.0-1.0,1.0-p.y*2.0,0.0,1.0);uv=vec2(u_sr.x+p.x*u_sr.z,u_sr.y+p.y*u_sr.w);}"
+          );
+          var fs = compile(gl.FRAGMENT_SHADER,
+            "#version 300 es\nprecision mediump float;uniform sampler2D u_tex;uniform vec3 u_key;uniform float u_cmin;uniform float u_cmax;uniform float u_ce;uniform float u_b;uniform float u_c;uniform float u_s;uniform float u_sep;uniform float u_gs;uniform float u_hc;uniform float u_hs;in vec2 uv;out vec4 o;" +
+            "vec3 ycc(vec3 c){return vec3(0.299*c.r+0.587*c.g+0.114*c.b,-0.168736*c.r-0.331264*c.g+0.5*c.b,0.5*c.r-0.418688*c.g-0.081312*c.b);}" +
+            "void main(){vec4 tx=texture(u_tex,uv);float a=tx.a;vec3 rgb=a>0.001?tx.rgb/a:tx.rgb;" +
+            "if(u_ce>0.5){vec3 p=ycc(rgb);vec3 k=ycc(u_key);float d=distance(p.yz,k.yz)+0.14*abs(p.x-k.x);" +
+            "float ka=smoothstep(u_cmin,u_cmax,d);a*=ka;if(ka>0.01&&ka<0.99){float l=dot(rgb,vec3(0.2126,0.7152,0.0722));rgb=mix(vec3(l),rgb,mix(0.25,1.0,ka));}}" +
+            "rgb*=u_b;rgb=(rgb-0.5)*u_c+0.5;float lm=dot(rgb,vec3(0.2126,0.7152,0.0722));rgb=mix(vec3(lm),rgb,u_s);" +
+            "if(abs(u_hs)>0.001||abs(u_hc-1.0)>0.001){mat3 hm=mat3(0.213+u_hc*0.787-u_hs*0.213,0.213-u_hc*0.213+u_hs*0.143,0.213-u_hc*0.213-u_hs*0.787,0.715-u_hc*0.715-u_hs*0.715,0.715+u_hc*0.285+u_hs*0.140,0.715-u_hc*0.715+u_hs*0.715,0.072-u_hc*0.072+u_hs*0.928,0.072-u_hc*0.072-u_hs*0.283,0.072+u_hc*0.928+u_hs*0.072);rgb=hm*rgb;}" +
+            "if(u_gs>0.001){float gl=dot(rgb,vec3(0.2126,0.7152,0.0722));rgb=mix(rgb,vec3(gl),u_gs);}" +
+            "if(u_sep>0.001){vec3 sp=vec3(dot(rgb,vec3(0.393,0.769,0.189)),dot(rgb,vec3(0.349,0.686,0.168)),dot(rgb,vec3(0.272,0.534,0.131)));rgb=mix(rgb,sp,u_sep);}" +
+            "o=vec4(clamp(rgb,0.0,1.0)*a,a);}"
+          );
+          if (!vs || !fs) { gpuChromaDisabled = true; return false; }
+          var prog = gl.createProgram();
+          gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+          gl.deleteShader(vs); gl.deleteShader(fs);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gpuChromaDisabled = true; return false; }
+          var vao = gl.createVertexArray();
+          var vbo = gl.createBuffer();
+          gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+          var loc = gl.getAttribLocation(prog, "p");
+          gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+          gl.bindVertexArray(null);
+          var tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gpuChromaGl = gl; gpuChromaProg = prog; gpuChromaVao = vao; gpuChromaTex = tex;
+          gpuChromaLocs = {
+            u_tex: gl.getUniformLocation(prog, "u_tex"),
+            u_sr: gl.getUniformLocation(prog, "u_sr"),
+            u_key: gl.getUniformLocation(prog, "u_key"),
+            u_cmin: gl.getUniformLocation(prog, "u_cmin"),
+            u_cmax: gl.getUniformLocation(prog, "u_cmax"),
+            u_ce: gl.getUniformLocation(prog, "u_ce"),
+            u_b: gl.getUniformLocation(prog, "u_b"),
+            u_c: gl.getUniformLocation(prog, "u_c"),
+            u_s: gl.getUniformLocation(prog, "u_s"),
+            u_sep: gl.getUniformLocation(prog, "u_sep"),
+            u_gs: gl.getUniformLocation(prog, "u_gs"),
+            u_hc: gl.getUniformLocation(prog, "u_hc"),
+            u_hs: gl.getUniformLocation(prog, "u_hs")
+          };
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function applyColorFilterGpuWebGL2(sourceEl, sx, sy, sw, sh, mw, mh, outW, outH, cssFilterStr) {
+        var u = parseMobileFilterUniforms(cssFilterStr);
+        if (u.isId || !ensureMobileWebGL2()) return null;
+        try {
+          var w = Math.max(2, Math.min(1920, Math.round(outW)));
+          var h = Math.max(2, Math.min(1920, Math.round(outH)));
+          if (gpuChromaCanvas.width !== w || gpuChromaCanvas.height !== h) {
+            gpuChromaCanvas.width = w; gpuChromaCanvas.height = h;
+          }
+          var g2 = gpuChromaGl;
+          g2.viewport(0, 0, w, h);
+          g2.clearColor(0, 0, 0, 0);
+          g2.clear(g2.COLOR_BUFFER_BIT);
+          g2.useProgram(gpuChromaProg);
+          g2.bindVertexArray(gpuChromaVao);
+          g2.activeTexture(g2.TEXTURE0);
+          g2.bindTexture(g2.TEXTURE_2D, gpuChromaTex);
+          g2.texImage2D(g2.TEXTURE_2D, 0, g2.RGBA, g2.RGBA, g2.UNSIGNED_BYTE, sourceEl);
+          g2.uniform1i(gpuChromaLocs.u_tex, 0);
+          g2.uniform4f(gpuChromaLocs.u_sr, sx / Math.max(1, mw), sy / Math.max(1, mh), sw / Math.max(1, mw), sh / Math.max(1, mh));
+          g2.uniform1f(gpuChromaLocs.u_ce, 0.0);
+          g2.uniform1f(gpuChromaLocs.u_b, u.b);
+          g2.uniform1f(gpuChromaLocs.u_c, u.c);
+          g2.uniform1f(gpuChromaLocs.u_s, u.s);
+          g2.uniform1f(gpuChromaLocs.u_sep, u.sep);
+          g2.uniform1f(gpuChromaLocs.u_gs, u.gs);
+          g2.uniform1f(gpuChromaLocs.u_hc, Math.cos(u.hueRad));
+          g2.uniform1f(gpuChromaLocs.u_hs, Math.sin(u.hueRad));
+          g2.drawArrays(g2.TRIANGLE_STRIP, 0, 4);
+          g2.bindVertexArray(null);
+          return gpuChromaCanvas;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function applyChromaGpuWebGL2(sourceCanvas, w, h, kr, kg, kb, th, fth) {
+        if (!ensureMobileWebGL2()) return null;
+        try {
+          if (gpuChromaCanvas.width !== w || gpuChromaCanvas.height !== h) {
+            gpuChromaCanvas.width = w; gpuChromaCanvas.height = h;
+          }
+          var g2 = gpuChromaGl;
+          g2.viewport(0, 0, w, h);
+          g2.clearColor(0, 0, 0, 0);
+          g2.clear(g2.COLOR_BUFFER_BIT);
+          g2.useProgram(gpuChromaProg);
+          g2.bindVertexArray(gpuChromaVao);
+          g2.activeTexture(g2.TEXTURE0);
+          g2.bindTexture(g2.TEXTURE_2D, gpuChromaTex);
+          g2.texImage2D(g2.TEXTURE_2D, 0, g2.RGBA, g2.RGBA, g2.UNSIGNED_BYTE, sourceCanvas);
+          var cMin = 0.04 + th * 0.24;
+          var cMax = cMin + 0.03 + fth * 0.22;
+          g2.uniform1i(gpuChromaLocs.u_tex, 0);
+          g2.uniform4f(gpuChromaLocs.u_sr, 0, 0, 1, 1);
+          g2.uniform1f(gpuChromaLocs.u_ce, 1.0);
+          g2.uniform3f(gpuChromaLocs.u_key, kr / 255, kg / 255, kb / 255);
+          g2.uniform1f(gpuChromaLocs.u_cmin, cMin);
+          g2.uniform1f(gpuChromaLocs.u_cmax, cMax);
+          g2.uniform1f(gpuChromaLocs.u_b, 1.0);
+          g2.uniform1f(gpuChromaLocs.u_c, 1.0);
+          g2.uniform1f(gpuChromaLocs.u_s, 1.0);
+          g2.uniform1f(gpuChromaLocs.u_sep, 0.0);
+          g2.uniform1f(gpuChromaLocs.u_gs, 0.0);
+          g2.uniform1f(gpuChromaLocs.u_hc, 1.0);
+          g2.uniform1f(gpuChromaLocs.u_hs, 0.0);
+          g2.drawArrays(g2.TRIANGLE_STRIP, 0, 4);
+          g2.bindVertexArray(null);
+          return gpuChromaCanvas;
+        } catch (err) {
+          return null;
+        }
+      }
+
       function applyChromaCutout(sourceCanvas, w, h, keyHex, intensity, shadow, despill) {
+        var hex = (keyHex || "#00FF00").replace("#", "");
+        var kr = parseInt(hex.slice(0, 2), 16) || 0;
+        var kg = parseInt(hex.slice(2, 4), 16) || 0;
+        var kb = parseInt(hex.slice(4, 6), 16) || 0;
+        var th = Math.max(0.01, (intensity !== undefined ? intensity : 45) / 100);
+        var fth = Math.max(0.005, (shadow !== undefined ? shadow : 25) / 100);
+
+        var gpuResult = applyChromaGpuWebGL2(sourceCanvas, w, h, kr, kg, kb, th, fth);
+        if (gpuResult) return gpuResult;
+
         if (!chromaOffCanvas) chromaOffCanvas = document.createElement("canvas");
         if (chromaOffCanvas.width !== w || chromaOffCanvas.height !== h) {
           chromaOffCanvas.width = w;
@@ -271,12 +460,6 @@ export function generateCanvasBridgeHtml(
 
         var imgData = cCtx.getImageData(0, 0, w, h);
         var data = imgData.data;
-        var hex = (keyHex || "#00FF00").replace("#", "");
-        var kr = parseInt(hex.slice(0, 2), 16) || 0;
-        var kg = parseInt(hex.slice(2, 4), 16) || 0;
-        var kb = parseInt(hex.slice(4, 6), 16) || 0;
-        var th = Math.max(0.01, (intensity !== undefined ? intensity : 45) / 100);
-        var fth = Math.max(0.005, (shadow !== undefined ? shadow : 25) / 100);
         var thSq = th * th;
         var fthEnd = th + fth;
         var fthEndSq = fthEnd * fthEnd;
@@ -808,12 +991,19 @@ export function generateCanvasBridgeHtml(
         v.style.position = "fixed";
         v.style.left = "0px";
         v.style.top = "0px";
-        v.style.width = "32px";
-        v.style.height = "32px";
-        v.style.opacity = "0.001";
+        v.style.width = "4px";
+        v.style.height = "4px";
+        v.style.opacity = "0.02";
         v.style.pointerEvents = "none";
-        v.style.zIndex = "-9999";
+        v.style.zIndex = "999999";
         document.body.appendChild(v);
+        if (typeof v.requestVideoFrameCallback === "function") {
+          var keepWarm = function() {
+            if (disposedElements.has(v)) return;
+            try { v._rvfcId = v.requestVideoFrameCallback(keepWarm); } catch(e) {}
+          };
+          try { v._rvfcId = v.requestVideoFrameCallback(keepWarm); } catch(e) {}
+        }
         try { v.load(); } catch(e) {}
 
         mediaMap.set(clip.id, v);
@@ -1213,9 +1403,21 @@ export function generateCanvasBridgeHtml(
             const flipX = vid.transform?.flipX || vid.flipHorizontal;
             const flipY = vid.transform?.flipY || vid.flipVertical;
 
-            // Cutout & Chroma Key processing
+            // Cutout, Color Filter & Chroma Key processing (GPU WebGL2 accelerated)
             let drawSource = el;
             let drawSx = sx, drawSy = sy, drawSw = sw, drawSh = sh;
+            const filterStr = combinedFilter.trim();
+            if (filterStr && filterStr !== "none") {
+              const gpuFiltered = applyColorFilterGpuWebGL2(
+                el, sx, sy, sw, sh, srcW, srcH,
+                Math.max(16, Math.round(dw)), Math.max(16, Math.round(dh)), filterStr
+              );
+              if (gpuFiltered) {
+                ctx.filter = "none";
+                drawSource = gpuFiltered;
+                drawSx = 0; drawSy = 0; drawSw = gpuFiltered.width; drawSh = gpuFiltered.height;
+              }
+            }
             const cutout = vid.cutout || vid.transform?.cutout;
             if (cutout && cutout.enabled) {
               if (cutout.bgColor && cutout.bgColor !== "none" && cutout.bgColor !== "transparent") {
@@ -1237,7 +1439,7 @@ export function generateCanvasBridgeHtml(
               const tCtx = cutoutSourceCanvas.getContext("2d");
               if (tCtx) {
                 tCtx.clearRect(0, 0, procW, procH);
-                tCtx.drawImage(el, sx, sy, sw, sh, 0, 0, procW, procH);
+                tCtx.drawImage(drawSource, drawSx, drawSy, drawSw, drawSh, 0, 0, procW, procH);
 
                 let isHandled = false;
                 if (cutout.mode === "auto" && vid.cutoutMasks && vid.cutoutMasks.masks) {
@@ -1587,14 +1789,16 @@ export function generateCanvasBridgeHtml(
       }
 
       function createEsdsPayloadJs(asc) {
-        var esds = new Uint8Array(23 + asc.length);
+        var decConfigLen = 15 + asc.length;
+        var esDescLen = 3 + (2 + decConfigLen) + 3; // 23 + asc.length
+        var esds = new Uint8Array(6 + esDescLen); // 29 + asc.length
         var v = new DataView(esds.buffer);
         esds[4] = 0x03;
-        esds[5] = 17 + asc.length;
+        esds[5] = esDescLen;
         v.setUint16(6, 1);
         esds[8] = 0x00;
         esds[9] = 0x04;
-        esds[10] = 12 + asc.length;
+        esds[10] = decConfigLen;
         esds[11] = 0x40; // Audio AAC
         esds[12] = 0x15;
         esds[13] = 0x00;
@@ -1638,20 +1842,34 @@ export function generateCanvasBridgeHtml(
           0x69,0x73,0x6f,0x6d, 0,0,2,0, 0x69,0x73,0x6f,0x6d, 0x69,0x73,0x6f,0x32, 0x61,0x76,0x63,0x31, 0x6d,0x70,0x34,0x31
         ]));
 
+        function isValidAvccJs(d) {
+          var off = 0;
+          var dv = new DataView(d.buffer, d.byteOffset, d.byteLength);
+          var count = 0;
+          while (off + 4 <= d.length) {
+            var nLen = dv.getUint32(off);
+            if (nLen === 0 || off + 4 + nLen > d.length) return false;
+            off += 4 + nLen;
+            count++;
+          }
+          return count > 0 && off === d.length;
+        }
         var formatted = [];
         var keyIndices = [];
         for (var i = 0; i < samples.length; i++) {
           var s = samples[i];
           var d = s.data;
-          if (d.length >= 4 && d[0] === 0 && d[1] === 0 && d[2] === 0 && d[3] === 1) {
-            var copy = new Uint8Array(d);
-            new DataView(copy.buffer).setUint32(0, d.length - 4);
-            d = copy;
-          } else if (d.length >= 3 && d[0] === 0 && d[1] === 0 && d[2] === 1) {
-            var copy = new Uint8Array(d.length + 1);
-            new DataView(copy.buffer).setUint32(0, d.length - 3);
-            copy.set(d.subarray(3), 4);
-            d = copy;
+          if (!isValidAvccJs(d)) {
+            if (d.length >= 4 && d[0] === 0 && d[1] === 0 && d[2] === 0 && d[3] === 1) {
+              var copy = new Uint8Array(d);
+              new DataView(copy.buffer).setUint32(0, d.length - 4);
+              d = copy;
+            } else if (d.length >= 3 && d[0] === 0 && d[1] === 0 && d[2] === 1) {
+              var copy = new Uint8Array(d.length + 1);
+              new DataView(copy.buffer).setUint32(0, d.length - 3);
+              copy.set(d.subarray(3), 4);
+              d = copy;
+            }
           }
           formatted.push(d);
           if (s.isKey) keyIndices.push(i + 1);
@@ -3502,6 +3720,9 @@ export function generateCanvasBridgeHtml(
 
             if (elapsedWallMs >= durationSec * 1000 || curTime >= durationSec) {
               renderFrame(durationSec);
+              if (videoTrack && typeof videoTrack.requestFrame === "function") {
+                try { videoTrack.requestFrame(); } catch(e) {}
+              }
               sendToNative({ type: "PROGRESS", progress: 99, currentTime: durationSec, duration: durationSec });
 
               // 1. Stop all media playback immediately
@@ -3518,19 +3739,14 @@ export function generateCanvasBridgeHtml(
                 }
               }
 
-              // 2. Stop MediaRecorder FIRST so Chromium/WebKit encodes all pending frames cleanly
+              // 2. Stop MediaRecorder and keep stream tracks live until onstop/finishStop drains buffered chunks
               if (recorder.state === "recording") {
                 try { recorder.stop(); } catch(e) {
                   console.warn("[mobileWebBridge] Stop recorder error:", e);
                 }
               }
 
-              // 3. Immediately stop MediaStream tracks so encoder stops receiving frames
-              if (stream) {
-                try { stream.getTracks().forEach(function(t) { t.stop(); }); } catch(e) {}
-              }
-
-              // 4. Fallback watchdog timer (3.5s): If recorder.onstop fails to fire, force completion
+              // 3. Fallback watchdog timer (3.5s): If recorder.onstop fails to fire, force completion
               if (!stopWatchdogTimer) {
                 stopWatchdogTimer = setTimeout(function() {
                   if (!hasFinishedStop) {
@@ -3655,10 +3871,13 @@ export function generateCanvasBridgeHtml(
               } else {
                 el._playStarted = false;
                 const drift = el.currentTime - targetTime;
-                if (Math.abs(drift) > 0.45 && !el.seeking) {
+                var nowSeekMs = performance.now();
+                var lastSeekMs = el._lastHardSeekMs || 0;
+                if (Math.abs(drift) > 0.75 && !el.seeking && nowSeekMs - lastSeekMs > 1200) {
+                  el._lastHardSeekMs = nowSeekMs;
                   try { el.currentTime = targetTime; } catch(e) {}
-                } else if (Math.abs(drift) > 0.06) {
-                  const comp = Math.max(0.75, Math.min(1.25, 1 - drift * 0.5));
+                } else if (Math.abs(drift) > 0.25) {
+                  const comp = Math.max(0.6, Math.min(1.6, 1 - drift * 0.65));
                   try { el.playbackRate = Math.max(0.1, Math.min(16, speed * comp)); } catch(e) {}
                 } else if (Math.abs(el.playbackRate - speed) > 0.01) {
                   try { el.playbackRate = speed; } catch(e) {}

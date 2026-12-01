@@ -6,81 +6,81 @@
  */
 
 export const THEME_COLORS = {
-  // --- Surface & Elevation Hierarchy (CapCut Dark Studio) ---
-  background: "#121214",       // CapCut workspace backdrop & player framing
-  surface: "#18181A",          // Inset panels, search fields, timecode pill, card buttons
-  cardBackground: "#1B1C20",   // Timeline clips base, modal sheets, project cards
-  card: "#1B1C20",             // Shorthand alias for cardBackground
-  cardElevated: "#222328",     // Context menus, floating popovers, dropdown lists
-  surfaceElevated: "#222328",  // Shorthand alias for cardElevated
-  cardHover: "#2A2B32",        // Hover feedback state
+  // --- Surface & Elevation Hierarchy (CapCut Monotonic Dark Studio) ---
+  background: "#000000",       // Pure black CapCut mobile canvas & timeline backdrop
+  surface: "#0F0F11",          // Header, player bar, bottom dock, inset panels
+  cardBackground: "#17171A",   // Timeline clips base, modal sheets, project cards
+  card: "#17171A",             // Shorthand alias for cardBackground
+  cardElevated: "#202024",     // Context menus, floating popovers, active pills
+  surfaceElevated: "#202024",  // Shorthand alias for cardElevated
+  cardHover: "#2A2A2E",        // Hover / pressed feedback state
 
   // --- Borders & Dividers ---
-  border: "#25262B",           // Standard 1px crisp CapCut divider
-  borderLight: "#32343C",      // Highlight border for modals & popovers
+  border: "#222226",           // Standard 1px crisp neutral divider
+  borderLight: "#303036",      // Highlight border for modals & popovers
   borderSubtle: "rgba(255, 255, 255, 0.08)", // Inner card lines & timeline clip separation
-  borderGlow: "rgba(0, 242, 254, 0.35)",      // Focus ring for selected tools (CapCut Cyan Glow)
+  borderGlow: "rgba(255, 255, 255, 0.25)",   // Crisp white focus ring for selected tools
 
-  // --- Signature CapCut Cyan Palette ---
-  primary: "#00F2FE",          // Export button, New Project CTA, CapCut Teal Hero
-  primaryDark: "#00C2CC",      // Deep contrast cyan
-  primaryText: "#08090E",      // Bold text on cyan buttons
-  primaryHover: "#33F5FE",
+  // --- Monotonic High-Contrast Primary & Accent Palette ---
+  primary: "#FFFFFF",          // Export button, New Project CTA, primary actions
+  primaryDark: "#E4E4E7",      // Subtle pressed state for white primary buttons
+  primaryText: "#000000",      // Crisp black ink on white primary buttons
+  primaryHover: "#F4F4F5",
 
-  accent: "#00F2FE",           // CapCut Cyan accent: playhead scrub handle, active tab, active tool, keyframe diamond
-  accentHover: "#33F5FE",
-  accentGlow: "rgba(0, 242, 254, 0.15)",      // Active chip background tint, studio badge
-  cyan: "#00F2FE",
-  cyanBg: "rgba(0, 242, 254, 0.12)",
-  cyanBorder: "rgba(0, 242, 254, 0.35)",
+  accent: "#FFFFFF",           // Active tab, active tool, playhead scrub handle, keyframe diamond
+  accentHover: "#E4E4E7",
+  accentGlow: "rgba(255, 255, 255, 0.09)",   // Active chip background tint
+  cyan: "#FFFFFF",             // Monotonic alias (legacy callers stay clean white)
+  cyanBg: "rgba(255, 255, 255, 0.08)",
+  cyanBorder: "rgba(255, 255, 255, 0.22)",
 
-  // --- Typography Colors ---
-  textPrimary: "#FFFFFF",      // 100% white for titles, active buttons, root toolbar icons
-  textSecondary: "#94A3B8",    // Slate 400 for tool labels, subtitles, timecode duration, descriptions
-  textMuted: "#64748B",        // Slate 500 for timestamps, placeholder copy, disabled icons
-  textDisabled: "#475569",     // Slate 600 for inactive/disabled states
+  // --- Typography Colors (Neutral Grayscale) ---
+  textPrimary: "#FFFFFF",      // 100% white for titles, active buttons, active icons
+  textSecondary: "#8E8E93",    // Neutral gray for tool labels, subtitles, timecode duration
+  textMuted: "#636366",        // Muted gray for timestamps, placeholder copy, inactive icons
+  textDisabled: "#3A3A3C",     // Dark gray for inactive/disabled states
 
   // --- Status & Utility Colors ---
   danger: "#EF4444",           // Delete clip, delete project
   error: "#EF4444",            // Shorthand alias for danger
-  dangerBg: "rgba(239, 68, 68, 0.08)",
-  success: "#10B981",          // Export complete, download confirmation
-  successBg: "rgba(16, 185, 129, 0.12)",
+  dangerBg: "rgba(239, 68, 68, 0.10)",
+  success: "#22C55E",          // Export complete, download confirmation
+  successBg: "rgba(34, 197, 94, 0.12)",
   warning: "#F59E0B",
   proGold: "#FBBF24",
 
-  // --- CapCut Track & Clip Color Theme (Exact from CapCut Studio) ---
-  timelineTrackBg: "#121214",
-  timelineClipBg: "#1E3A5F",
-  timelineClipBorder: "rgba(255, 255, 255, 0.12)",
+  // --- CapCut Monotonic Track & Clip Theme ---
+  timelineTrackBg: "#000000",
+  timelineClipBg: "#1F2229",
+  timelineClipBorder: "rgba(255, 255, 255, 0.14)",
   timelineHandle: "#FFFFFF",
-  timelineRulerMark: "#3F3F46",
+  timelineRulerMark: "#3A3A3C",
 
-  // Specific CapCut Clip Types
-  clipVideoBg: "#1E3A5F",      // Muted Navy Blue (Main Video Track)
-  clipVideoBorder: "#3B82F6",
-  clipPhotoBg: "#16384C",      // Muted Teal Cyan (Photo/Image Track)
-  clipPhotoBorder: "#00F2FE",
-  clipTextBg: "#8C483A",       // Terra-cotta / Rust Red (Text Track)
-  clipTextBorder: "#EF4444",
-  clipAudioBg: "#1E5A44",      // Forest Green (Audio Track)
-  clipAudioBorder: "#10B981",
-  clipEffectBg: "#4C2D7A",     // Muted Deep Purple (Effects Track)
-  clipEffectBorder: "#A855F7",
-  clipStickerBg: "#6B4C28",    // Muted Warm Amber (Sticker Track)
-  clipStickerBorder: "#F59E0B",
-  clipCaptionBg: "#373E4F",    // Muted Slate (Caption Track)
-  clipCaptionBorder: "#64748B",
+  // Muted Desaturated Clip Types
+  clipVideoBg: "#1E242E",      // Deep Charcoal Navy (Main Video Track)
+  clipVideoBorder: "rgba(255, 255, 255, 0.22)",
+  clipPhotoBg: "#1B262B",      // Muted Slate Teal (Photo/Image Track)
+  clipPhotoBorder: "rgba(255, 255, 255, 0.22)",
+  clipTextBg: "#2E2220",       // Muted Warm Umber (Text Track)
+  clipTextBorder: "#A16255",
+  clipAudioBg: "#1B2B24",      // Muted Deep Sage (Audio Track)
+  clipAudioBorder: "#4A8C6F",
+  clipEffectBg: "#272133",     // Muted Deep Plum (Effects Track)
+  clipEffectBorder: "#8369B8",
+  clipStickerBg: "#2C261C",    // Muted Warm Bronze (Sticker Track)
+  clipStickerBorder: "#A68A56",
+  clipCaptionBg: "#25262B",    // Neutral Graphite (Caption Track)
+  clipCaptionBorder: "#71717A",
 
-  // CapCut Desktop Studio Surfaces
-  capcutHeaderBg: "#141518",
-  capcutSidebarBg: "#101114",
-  capcutPanelBg: "#141518",
-  capcutSurfaceInset: "#1A1B20",
-  capcutBorder: "#24262C",
-  capcutBorderLight: "#32353E",
-  capcutTabActive: "#24262E",
-  capcutTeal: "#00F2FE",
+  // CapCut Studio Surfaces
+  capcutHeaderBg: "#0F0F11",
+  capcutSidebarBg: "#0A0A0C",
+  capcutPanelBg: "#0F0F11",
+  capcutSurfaceInset: "#17171A",
+  capcutBorder: "#222226",
+  capcutBorderLight: "#303036",
+  capcutTabActive: "#202024",
+  capcutTeal: "#FFFFFF",
   capcutPlayhead: "#FFFFFF",
 } as const;
 
@@ -203,13 +203,13 @@ export const DESIGN_CONSTANTS = {
       display: 24,  // Empty state hero icons, media picker icons
     },
     colors: {
-      active: "#00F2FE",
-      inactive: "#94A3B8",
-      muted: "#64748B",
-      primaryOnWhite: "#08090E",
-      cyan: "#00F2FE",
+      active: "#FFFFFF",
+      inactive: "#8E8E93",
+      muted: "#636366",
+      primaryOnWhite: "#000000",
+      cyan: "#FFFFFF",
       danger: "#EF4444",
-      success: "#10B981",
+      success: "#22C55E",
     },
   },
 

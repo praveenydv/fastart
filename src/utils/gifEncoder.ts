@@ -65,24 +65,24 @@ export function createGif(
   writeString("NETSCAPE2.0");
   writeByte(0x03); // Sub-block length: 3 bytes
   writeByte(0x01); // Sub-block ID
-  writeShort(loopCount); // Loop count (0 = forever)
+  writeByte(loopCount & 0xff);
+  writeByte((loopCount >> 8) & 0xff);
   writeByte(0x00); // Block Terminator
 
-  // Build RGB332 Palette (256 standard colors)
-  // Maps 8-bit index: R(3 bits), G(3 bits), B(2 bits)
-  const palette = new Uint8Array(768);
-  for (let i = 0; i < 256; i++) {
-    const r = ((i >> 5) & 0x07) * 36;
-    const g = ((i >> 2) & 0x07) * 36;
-    const b = (i & 0x03) * 85;
-    palette[i * 3] = Math.min(255, r);
-    palette[i * 3 + 1] = Math.min(255, g);
-    palette[i * 3 + 2] = Math.min(255, b);
-  }
-
-  // 4. Encode Each Frame with Zero Heap Allocations
+  // Reusable RGB555 adaptive palette & lookup tables (eliminates RGB332 color banding with zero per-frame GC)
   const totalPixels = width * height;
   const indexedPixels = new Uint8Array(totalPixels);
+  const palette = new Uint8Array(768);
+  const HIST_SIZE = 32768; // 5-5-5 RGB histogram buckets
+  const histCount = new Int32Array(HIST_SIZE);
+  const histR = new Uint32Array(HIST_SIZE);
+  const histG = new Uint32Array(HIST_SIZE);
+  const histB = new Uint32Array(HIST_SIZE);
+  const nonEmptyBuckets = new Int32Array(HIST_SIZE);
+  const palR = new Uint8Array(256);
+  const palG = new Uint8Array(256);
+  const palB = new Uint8Array(256);
+  const lut555 = new Int16Array(HIST_SIZE);
 
   // Pre-allocate LZW fixed hash tables once (reused across all frames)
   const HSIZE = 5003; // Prime number > 4096 for optimal hash distribution
@@ -112,17 +112,98 @@ export function createGif(
     // Packed: Local Color Table present (0x80), 256 colors (0x07) -> 0x87
     writeByte(0x87);
 
+    // Build adaptive 256-color palette for this frame from RGB555 histogram centroids
+    const pxBytes = imageData.data;
+    const sampleStep = totalPixels > 160_000 ? 4 : totalPixels > 40_000 ? 2 : 1;
+    histCount.fill(0);
+    let uniqueCount = 0;
+    for (let i = 0; i < totalPixels; i += sampleStep) {
+      const si = i * 4;
+      const r = pxBytes[si];
+      const g = pxBytes[si + 1];
+      const b = pxBytes[si + 2];
+      const bIdx = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      if (histCount[bIdx] === 0) {
+        histR[bIdx] = 0;
+        histG[bIdx] = 0;
+        histB[bIdx] = 0;
+        nonEmptyBuckets[uniqueCount++] = bIdx;
+      }
+      histCount[bIdx]++;
+      histR[bIdx] += r;
+      histG[bIdx] += g;
+      histB[bIdx] += b;
+    }
+
+    // Select top 256 populated buckets via partial selection sort (fast in typed arrays)
+    const palLimit = Math.min(256, uniqueCount);
+    for (let k = 0; k < palLimit; k++) {
+      let bestPos = k;
+      let bestCnt = histCount[nonEmptyBuckets[k]];
+      for (let m = k + 1; m < uniqueCount; m++) {
+        const cnt = histCount[nonEmptyBuckets[m]];
+        if (cnt > bestCnt) {
+          bestCnt = cnt;
+          bestPos = m;
+        }
+      }
+      if (bestPos !== k) {
+        const tmp = nonEmptyBuckets[k];
+        nonEmptyBuckets[k] = nonEmptyBuckets[bestPos];
+        nonEmptyBuckets[bestPos] = tmp;
+      }
+      const win = nonEmptyBuckets[k];
+      const cnt = Math.max(1, histCount[win]);
+      const rAvg = Math.min(255, Math.round(histR[win] / cnt));
+      const gAvg = Math.min(255, Math.round(histG[win] / cnt));
+      const bAvg = Math.min(255, Math.round(histB[win] / cnt));
+      palR[k] = rAvg;
+      palG[k] = gAvg;
+      palB[k] = bAvg;
+      palette[k * 3] = rAvg;
+      palette[k * 3 + 1] = gAvg;
+      palette[k * 3 + 2] = bAvg;
+    }
+    for (let k = palLimit; k < 256; k++) {
+      palR[k] = 0; palG[k] = 0; palB[k] = 0;
+      palette[k * 3] = 0; palette[k * 3 + 1] = 0; palette[k * 3 + 2] = 0;
+    }
+
     // Write Local Color Table (768 bytes)
     ensureCapacity(768);
     buffer.set(palette, ptr);
     ptr += 768;
 
-    // Vectorized 32-bit pixel quantization (3 bit shifts per pixel)
-    const u32 = new Uint32Array(imageData.data.buffer);
+    // Quantize pixels via cached O(1) RGB555 -> adaptive palette LUT
+    lut555.fill(-1);
     for (let i = 0; i < totalPixels; i++) {
-      const p = u32[i];
-      indexedPixels[i] =
-        (p & 0xe0) | ((p >> 11) & 0x1c) | ((p >> 22) & 0x03);
+      const si = i * 4;
+      const r = pxBytes[si];
+      const g = pxBytes[si + 1];
+      const b = pxBytes[si + 2];
+      const bIdx = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      let palIdx = lut555[bIdx];
+      if (palIdx < 0) {
+        const qr = (r & 0xf8) + 4;
+        const qg = (g & 0xf8) + 4;
+        const qb = (b & 0xf8) + 4;
+        let bestIdx = 0;
+        let bestDist = 0x7fffffff;
+        for (let k = 0; k < palLimit; k++) {
+          const dr = qr - palR[k];
+          const dg = qg - palG[k];
+          const db = qb - palB[k];
+          const d = dr * dr * 3 + dg * dg * 4 + db * db * 2;
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = k;
+            if (d === 0) break;
+          }
+        }
+        palIdx = bestIdx;
+        lut555[bIdx] = palIdx;
+      }
+      indexedPixels[i] = palIdx;
     }
 
     // High-Performance C-Style LZW Compression

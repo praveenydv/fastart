@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "./Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ASPECT_RATIOS } from "../constants/sampleMedia";
 import { FastArtProject } from "../types/project";
 import { THEME_COLORS } from "../constants/theme";
@@ -93,7 +93,7 @@ function HeaderComponent({
               <Text style={styles.resolutionText}>1080P</Text>
             </>
           )}
-          <Ionicons name="chevron-down" size={12} color="#94A3B8" style={{ marginLeft: 3 }} />
+          <Ionicons name="chevron-down" size={12} color="#8E8E93" style={{ marginLeft: 3 }} />
         </TouchableOpacity>
 
         {/* Project Title (Clean, tap to rename on desktop/tablet; hidden on small screens for better space) */}
@@ -134,7 +134,7 @@ function HeaderComponent({
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
             accessibilityLabel="Keyboard Shortcuts"
           >
-            <Ionicons name="help-circle-outline" size={17} color="#94A3B8" />
+            <Ionicons name="help-circle-outline" size={17} color="#8E8E93" />
           </TouchableOpacity>
         )}
 
@@ -156,7 +156,7 @@ function HeaderComponent({
           <Ionicons
             name="arrow-undo-outline"
             size={17}
-            color={canUndo ? "#FFFFFF" : "#64748B"}
+            color={canUndo ? "#FFFFFF" : "#636366"}
           />
         </TouchableOpacity>
 
@@ -175,11 +175,11 @@ function HeaderComponent({
           <Ionicons
             name="arrow-redo-outline"
             size={17}
-            color={canRedo ? "#FFFFFF" : "#64748B"}
+            color={canRedo ? "#FFFFFF" : "#636366"}
           />
         </TouchableOpacity>
 
-        {/* Signature CapCut Cyan Export CTA Button */}
+        {/* CapCut Monotonic White Export CTA Button */}
         <TouchableOpacity
           style={[styles.exportButton, isSmallScreen && styles.exportButtonCompact]}
           onPress={onOpenExport}
@@ -187,7 +187,7 @@ function HeaderComponent({
           hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
           accessibilityLabel="Export Project"
         >
-          <Ionicons name="arrow-up" size={13} color="#08090E" style={{ marginRight: 2 }} />
+          <Ionicons name="arrow-up" size={13} color="#000000" style={{ marginRight: 2 }} />
           <Text style={styles.exportText}>Export</Text>
         </TouchableOpacity>
       </View>
@@ -261,13 +261,13 @@ function HeaderComponent({
 const styles = StyleSheet.create({
   header: {
     height: 42,
-    backgroundColor: "#121214",
+    backgroundColor: "#000000",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
     zIndex: 10,
     flexShrink: 0,
   },
@@ -283,12 +283,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   backButton: {
-    width: 28,
-    height: 28,
+    width: 30,
+    height: 30,
     borderRadius: 6,
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
-    borderWidth: 1,
-    borderColor: "#1F1F23",
+    backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -300,17 +298,15 @@ const styles = StyleSheet.create({
   ratioPill: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    backgroundColor: "#141416",
     paddingHorizontal: 8,
-    height: 28,
+    height: 26,
     borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "#1F1F23",
     flexShrink: 0,
   },
   ratioPillCompact: {
-    paddingHorizontal: 6,
-    height: 28,
+    paddingHorizontal: 7,
+    height: 26,
     borderRadius: 6,
   },
   ratioText: {
@@ -324,7 +320,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 3,
   },
   resolutionText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10.5,
     fontWeight: "400",
   },
@@ -336,7 +332,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   titleText: {
-    color: "#CBD5E1",
+    color: "#E4E4E7",
     fontSize: 11.5,
     fontWeight: "400",
   },
@@ -360,10 +356,10 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: "#10B981",
+    backgroundColor: "#22C55E",
   },
   autoSaveDotSaving: {
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
   },
   autoSaveText: {
     fontSize: 9.5,
@@ -371,12 +367,10 @@ const styles = StyleSheet.create({
     color: "#71717A",
   },
   historyButton: {
-    width: 28,
-    height: 28,
+    width: 30,
+    height: 30,
     borderRadius: 6,
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
-    borderWidth: 1,
-    borderColor: "#1F1F23",
+    backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -386,30 +380,25 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   disabledButton: {
-    opacity: 0.35,
+    opacity: 0.3,
   },
   exportButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 3,
-    backgroundColor: "#00F2FE",
-    height: 28,
+    backgroundColor: "#FFFFFF",
+    height: 26,
     paddingHorizontal: 11,
-    borderRadius: 5,
-    shadowColor: "#00F2FE",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 2,
+    borderRadius: 6,
   },
   exportButtonCompact: {
-    height: 28,
-    paddingHorizontal: 9,
-    borderRadius: 5,
+    height: 26,
+    paddingHorizontal: 10,
+    borderRadius: 6,
   },
   exportText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 11.5,
     fontWeight: "700",
     letterSpacing: 0.1,
@@ -471,7 +460,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 5,
     borderRadius: 5,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -479,7 +468,7 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   saveBtnText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 10.5,
     fontWeight: "700",
   },

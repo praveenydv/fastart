@@ -44,6 +44,9 @@ export async function startVoiceoverRecording(
       const AudioCtx = typeof window !== 'undefined' ? (window.AudioContext || (window as any).webkitAudioContext) : null;
       if (AudioCtx) {
         audioContext = new AudioCtx();
+        if (audioContext.state === 'suspended') {
+          audioContext.resume().catch(() => {});
+        }
         const source = audioContext.createMediaStreamSource(mediaStream);
         analyserNode = audioContext.createAnalyser();
         analyserNode.fftSize = 256;
@@ -72,19 +75,27 @@ export async function startVoiceoverRecording(
       console.warn('[voiceoverRecorder] AudioContext VU meter fallback:', e);
     }
 
-    // Determine supported mimeType
-    let mimeType = 'audio/webm';
-    if (typeof MediaRecorder !== 'undefined') {
-      if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-        mimeType = 'audio/webm;codecs=opus';
-      } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
-        mimeType = 'audio/mp4';
-      } else if (MediaRecorder.isTypeSupported('audio/ogg')) {
-        mimeType = 'audio/ogg';
-      }
+    // Determine supported mimeType cleanly across mobile Safari (mp4/aac) and Chrome (webm/opus)
+    let supportedMime: string | undefined;
+    if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
+      const candidates = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg',
+      ];
+      supportedMime = candidates.find((c) => {
+        try {
+          return MediaRecorder.isTypeSupported(c);
+        } catch {
+          return false;
+        }
+      });
     }
 
-    mediaRecorder = new MediaRecorder(mediaStream, { mimeType });
+    mediaRecorder = supportedMime
+      ? new MediaRecorder(mediaStream, { mimeType: supportedMime })
+      : new MediaRecorder(mediaStream);
     mediaRecorder.ondataavailable = (event) => {
       if (event.data && event.data.size > 0) {
         audioChunks.push(event.data);

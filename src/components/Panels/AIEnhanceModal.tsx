@@ -7,7 +7,7 @@ import {
   Platform,
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { CompactSliderInput } from '../Common/CompactSliderInput';
 import { ModalHeader } from '../Common';
 
@@ -139,10 +139,10 @@ export default function AIEnhanceModal({
               <Ionicons
                 name="person-outline"
                 size={12}
-                color={activeTab === 'beauty' ? '#00F2FE' : '#8A8A8E'}
+                color={activeTab === 'beauty' ? '#FFFFFF' : '#8A8A8E'}
               />
               <Text
-                style={[styles.tabText, activeTab === 'beauty' && { color: '#00F2FE', fontWeight: '500' }]}
+                style={[styles.tabText, activeTab === 'beauty' && { color: '#FFFFFF', fontWeight: '500' }]}
               >
                 Beauty
               </Text>
@@ -159,10 +159,10 @@ export default function AIEnhanceModal({
               <Ionicons
                 name="color-wand-outline"
                 size={12}
-                color={activeTab === 'clarity' ? '#00F2FE' : '#8A8A8E'}
+                color={activeTab === 'clarity' ? '#FFFFFF' : '#8A8A8E'}
               />
               <Text
-                style={[styles.tabText, activeTab === 'clarity' && { color: '#00F2FE', fontWeight: '500' }]}
+                style={[styles.tabText, activeTab === 'clarity' && { color: '#FFFFFF', fontWeight: '500' }]}
               >
                 Clarity
               </Text>
@@ -183,7 +183,7 @@ export default function AIEnhanceModal({
                 <View style={styles.sliderCard}>
                   <CompactSliderInput
                     label="Smoothing"
-                    icon={<Ionicons name="sparkles-outline" size={12} color="#94A3B8" />}
+                    icon={<Ionicons name="sparkles-outline" size={12} color="#8E8E93" />}
                     value={skinSmoothing}
                     min={0}
                     max={100}
@@ -205,7 +205,7 @@ export default function AIEnhanceModal({
                 <View style={styles.sliderCard}>
                   <CompactSliderInput
                     label="Radiance"
-                    icon={<Ionicons name="sunny-outline" size={12} color="#94A3B8" />}
+                    icon={<Ionicons name="sunny-outline" size={12} color="#8E8E93" />}
                     value={faceRadiance}
                     min={0}
                     max={100}
@@ -238,7 +238,7 @@ export default function AIEnhanceModal({
                   activeOpacity={0.7}
                 >
                   <View style={styles.toggleInfo}>
-                    <Ionicons name="sparkles" size={13} color="#CBD5E1" />
+                    <Ionicons name="sparkles" size={13} color="#E4E4E7" />
                     <View style={{ marginLeft: 8 }}>
                       <Text style={styles.toggleTitle}>Auto HDR</Text>
                       <Text style={styles.toggleSub}>Highlights & shadows</Text>
@@ -247,7 +247,7 @@ export default function AIEnhanceModal({
                   <Ionicons
                     name={hdr ? 'checkbox' : 'square-outline'}
                     size={16}
-                    color={hdr ? '#00F2FE' : '#71717A'}
+                    color={hdr ? '#FFFFFF' : '#71717A'}
                   />
                 </TouchableOpacity>
 
@@ -255,7 +255,7 @@ export default function AIEnhanceModal({
                 <View style={styles.sliderCard}>
                   <CompactSliderInput
                     label="Sharpness"
-                    icon={<Ionicons name="eye-outline" size={12} color="#94A3B8" />}
+                    icon={<Ionicons name="eye-outline" size={12} color="#8E8E93" />}
                     value={sharpness}
                     min={0}
                     max={100}
@@ -277,7 +277,7 @@ export default function AIEnhanceModal({
                 <View style={styles.sliderCard}>
                   <CompactSliderInput
                     label="Saturation"
-                    icon={<Ionicons name="color-palette-outline" size={12} color="#94A3B8" />}
+                    icon={<Ionicons name="color-palette-outline" size={12} color="#8E8E93" />}
                     value={colorBoost}
                     min={0}
                     max={100}
@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   inlineSheetContainer: {
     flex: 1,
@@ -327,13 +327,13 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     maxHeight: Platform.OS === 'web' ? '72%' : '80%',
     paddingBottom: Platform.OS === 'ios' ? 16 : 6,
     borderWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: '#1C1C1E',
   },
   sheetHandle: {
     width: 32,
@@ -349,9 +349,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -370,12 +370,12 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     flexDirection: "row",
     alignItems: "center",
   },
   resetText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 9,
     fontWeight: "600",
   },
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   tabText: {
     fontSize: 9.5,
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     position: 'absolute',
     top: 4,
     right: 8,
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     position: 'absolute',
     top: 4,
     right: 8,
@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#27272A',
   },
   inlineApplyText: {
-    color: '#121214',
+    color: '#0A0A0C',
     fontSize: 9.5,
     fontWeight: '500',
   },

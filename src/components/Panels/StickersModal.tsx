@@ -8,7 +8,7 @@ import {
   Platform,
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { STICKER_LIBRARY } from '../../constants/sampleMedia';
 import { ModalHeader } from '../Common/ModalHeader';
 import { SegmentedPillTabs } from '../Common/SegmentedPillTabs';
@@ -26,11 +26,11 @@ interface StickersModalProps {
 }
 
 const STICKER_CATEGORIES = [
-  { id: 'All', label: 'All (' + STICKER_LIBRARY.length + ')' },
-  { id: 'Reactions', label: '🔥 Reactions' },
-  { id: 'Creator', label: '🎬 Badges' },
-  { id: 'Comic', label: '💥 Comic & Meme' },
-  { id: 'Symbols', label: '🎯 Pointers' },
+  { id: 'All', label: 'All' },
+  { id: 'Reactions', label: 'Reactions' },
+  { id: 'Creator', label: 'Badges' },
+  { id: 'Comic', label: 'Comic' },
+  { id: 'Symbols', label: 'Pointers' },
 ];
 
 export default function StickersModal({
@@ -138,17 +138,18 @@ export default function StickersModal({
             </View>
 
             {/* Category Pills */}
-            <View style={{ marginTop: 8 }}>
+            <View style={{ marginTop: 6 }}>
               <SegmentedPillTabs
                 tabs={categories}
                 activeTab={activeCategory}
                 onTabChange={setActiveCategory}
+                scrollable
               />
             </View>
 
           </View>
 
-          <ScrollView style={styles.sheetBody} contentContainerStyle={styles.scrollContent}>
+          <ScrollView style={styles.sheetBody} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
             <View style={styles.grid}>
               {filteredStickers.map((item) => {
                 const isBadge = item.char.length > 2;
@@ -163,7 +164,7 @@ export default function StickersModal({
                     <Text style={[styles.stickerEmoji, isBadge && styles.badgeText]}>
                       {item.char}
                     </Text>
-                    <Text style={[styles.stickerLabel, isSelected && { color: '#00F2FE', fontWeight: '500' }]} numberOfLines={1}>
+                    <Text style={[styles.stickerLabel, isSelected && { color: '#FFFFFF', fontWeight: '500' }]} numberOfLines={1}>
                       {item.label}
                     </Text>
                   </TouchableOpacity>
@@ -182,7 +183,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   inlineSheetContainer: {
     flex: 1,
@@ -200,12 +201,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     maxHeight: Platform.OS === 'web' ? '74%' : '82%',
     borderTopWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: '#1C1C1E',
   },
   sheetHandle: {
     width: 28,
@@ -222,9 +223,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingTop: 5,
     paddingBottom: 5,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
   },
   sheetTitle: {
     color: '#EDEDED',
@@ -251,9 +252,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingTop: 6,
     paddingBottom: 6,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
   },
   searchBar: {
     flexDirection: 'row',
@@ -287,7 +288,7 @@ const styles = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: '#18181A',
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   categoryPillText: {
     color: '#8E8E93',
@@ -295,7 +296,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   categoryPillTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   sheetBody: {
@@ -345,18 +346,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     borderRadius: 5,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   doneBtnText: {
-    color: '#08090E',
+    color: '#000000',
     fontSize: 9.5,
     fontWeight: '700',
   },
   selectedStickerCard: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#18181A',
   },
 });

@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ModalHeader } from "../Common/ModalHeader";
 import { THEME_COLORS } from "../../constants/designConstants";
 import { FastArtProject } from "../../types/project";
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -281,13 +281,13 @@ const styles = StyleSheet.create({
   },
   activeRow: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   activeDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
   },
   rowIconCircle: {
     width: 28,
@@ -308,16 +308,16 @@ const styles = StyleSheet.create({
   activeRowTitle: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#00F2FE",
+    color: "#FFFFFF",
   },
   nowBadge: {
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4,
   },
   nowBadgeText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 9,
     fontWeight: "700",
   },

@@ -7,7 +7,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "./Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppNotification, formatNotificationTime } from "../utils/storage";
 import { theme } from "../constants/theme";
 
@@ -369,7 +369,7 @@ export default function NotificationsScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   desktopWrapper: {
     width: "100%",
@@ -382,8 +382,8 @@ const styles = StyleSheet.create({
   navBar: {
     height: 52,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
-    backgroundColor: "#121214",
+    borderBottomColor: "#1C1C1E",
+    backgroundColor: "#0A0A0C",
     justifyContent: "center",
     paddingHorizontal: 16,
   },
@@ -476,7 +476,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 2.5,
     borderWidth: 1,
-    borderColor: "#1F1F23",
+    borderColor: "#1C1C1E",
     alignSelf: "flex-start",
   },
   filterPill: {
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
   filterPillActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   filterPillText: {
     color: "#71717A",
@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   filterPillTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   cardList: {
@@ -510,7 +510,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: "#1F1F23",
+    borderColor: "#1C1C1E",
     overflow: "hidden",
   },
   notifCardUnread: {
@@ -593,7 +593,7 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: "#141416",
     borderWidth: 1,
-    borderColor: "#1F1F23",
+    borderColor: "#1C1C1E",
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 5,
@@ -634,7 +634,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#141416",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#1F1F23",
+    borderColor: "#1C1C1E",
     marginTop: 12,
   },
   emptyIconCircle: {

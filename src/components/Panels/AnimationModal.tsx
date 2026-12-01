@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { PRESET_PREVIEW_IMAGE } from '../../constants/sampleMedia';
 import { CompactSliderInput } from '../Common/CompactSliderInput';
 import { ModalHeader } from '../Common/ModalHeader';
@@ -811,7 +811,7 @@ export default function AnimationModal({
               <View style={styles.animStage}>
                 {isNone ? (
                   <View style={styles.noneAnimBox}>
-                    <Ionicons name="close-circle-outline" size={22} color="#64748B" />
+                    <Ionicons name="close-circle-outline" size={22} color="#636366" />
                     <Text style={styles.noneAnimText}>None</Text>
                   </View>
                 ) : (
@@ -826,13 +826,13 @@ export default function AnimationModal({
 
                     {/* Motion icon badge */}
                     <View style={styles.motionBadge}>
-                      <Ionicons name={item.icon} size={9} color="#94A3B8" />
+                      <Ionicons name={item.icon} size={9} color="#8E8E93" />
                     </View>
 
                     {/* Active checkmark */}
                     {isSelected && (
                       <View style={styles.activeCheckBadge}>
-                        <Ionicons name="checkmark" size={9} color="#08090E" />
+                        <Ionicons name="checkmark" size={9} color="#000000" />
                       </View>
                     )}
                   </>
@@ -901,7 +901,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -912,7 +912,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
   resetBtnText: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontSize: 10,
     fontWeight: '600',
   },
@@ -944,7 +944,7 @@ const styles = StyleSheet.create({
   tabItemActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   tabText: {
     color: '#8E8E93',
@@ -952,14 +952,14 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   tabTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   tabBadgeDot: {
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
   },
   durationRow: {
     backgroundColor: '#18181A',
@@ -998,7 +998,7 @@ const styles = StyleSheet.create({
   quickDurPillActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   quickDurText: {
     color: '#8E8E93',
@@ -1006,7 +1006,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   quickDurTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   presetScroll: {
@@ -1029,14 +1029,14 @@ const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   presetCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#18181A',
   },
   animStage: {
     width: '100%',
     height: 36,
     borderRadius: 4,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1097,7 +1097,7 @@ const styles = StyleSheet.create({
     width: 11,
     height: 11,
     borderRadius: 5.5,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -1121,7 +1121,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   presetNameActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   animDescText: {

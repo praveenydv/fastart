@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, Platform } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ClipTransform, KeyframeEasing } from "../../../types/project";
 import { styles } from "./KeyframeModalStyles";
 import { CompactSliderInput } from "../../Common/CompactSliderInput";

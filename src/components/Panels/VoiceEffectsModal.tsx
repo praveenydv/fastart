@@ -6,7 +6,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ModalHeader } from '../Common/ModalHeader';
 import { VoiceEffectId } from '../../types/project';
 
@@ -32,7 +32,7 @@ const VOICE_PRESETS: VoicePreset[] = [
     id: 'none',
     name: 'Original',
     desc: 'Natural unedited voice',
-    icon: 'microphone-outline',
+    icon: 'mic-outline',
     badge: 'Standard',
     color: '#71717A',
   },
@@ -40,7 +40,7 @@ const VOICE_PRESETS: VoicePreset[] = [
     id: 'isolate_vocal',
     name: 'Isolate Vocals',
     desc: 'Extract clean speech, strip background music',
-    icon: 'account-voice',
+    icon: 'person-outline',
     badge: 'AI Vocal',
     color: '#38BDF8',
   },
@@ -48,7 +48,7 @@ const VOICE_PRESETS: VoicePreset[] = [
     id: 'remove_vocal',
     name: 'Remove Vocals',
     desc: 'Karaoke mode: mute vocals & keep backing tracks',
-    icon: 'music-off',
+    icon: 'volume-mute-outline',
     badge: 'Karaoke',
     color: '#F43F5E',
   },
@@ -56,7 +56,7 @@ const VOICE_PRESETS: VoicePreset[] = [
     id: 'robot',
     name: 'Robot',
     desc: 'Metallic ring synthesizer',
-    icon: 'robot-outline',
+    icon: 'hardware-chip-outline',
     badge: 'Popular',
     color: '#EDEDED',
   },
@@ -64,7 +64,7 @@ const VOICE_PRESETS: VoicePreset[] = [
     id: 'chipmunk',
     name: 'Chipmunk',
     desc: 'High-speed comic pitch',
-    icon: 'paw',
+    icon: 'paw-outline',
     badge: 'Trending',
     color: '#EDEDED',
   },
@@ -72,7 +72,7 @@ const VOICE_PRESETS: VoicePreset[] = [
     id: 'deep_bass',
     name: 'Deep Bass',
     desc: 'Low-frequency monster resonance',
-    icon: 'speaker',
+    icon: 'volume-high-outline',
     badge: 'Cinema',
     color: '#EDEDED',
   },
@@ -80,7 +80,7 @@ const VOICE_PRESETS: VoicePreset[] = [
     id: 'megaphone',
     name: 'Megaphone',
     desc: 'Walkie-talkie bandpass drive',
-    icon: 'bullhorn-outline',
+    icon: 'megaphone-outline',
     badge: 'Retro',
     color: '#EDEDED',
   },
@@ -88,7 +88,7 @@ const VOICE_PRESETS: VoicePreset[] = [
     id: 'echo',
     name: 'Echo / Arena',
     desc: 'Expansive spatial delay decay',
-    icon: 'waveform',
+    icon: 'pulse-outline',
     badge: 'Spatial',
     color: '#EDEDED',
   },
@@ -96,7 +96,7 @@ const VOICE_PRESETS: VoicePreset[] = [
     id: 'vinyl',
     name: 'Lo-Fi Vinyl',
     desc: 'Warm crackle gramophone tone',
-    icon: 'disc',
+    icon: 'disc-outline',
     badge: 'Vintage',
     color: '#EDEDED',
   },
@@ -104,7 +104,7 @@ const VOICE_PRESETS: VoicePreset[] = [
     id: 'helium',
     name: 'Helium',
     desc: 'Ultra-light vocal balloon shift',
-    icon: 'balloon',
+    icon: 'balloon-outline',
     badge: 'Funny',
     color: '#EDEDED',
   },
@@ -175,10 +175,10 @@ export default function VoiceEffectsModal({
                       { backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.04)' : preset.color + '22' },
                     ]}
                   >
-                    <MaterialCommunityIcons
+                    <Ionicons
                       name={preset.icon as any}
                       size={16}
-                      color={isSelected ? '#00F2FE' : preset.color}
+                      color={isSelected ? '#FFFFFF' : preset.color}
                     />
                   </View>
 
@@ -198,7 +198,7 @@ export default function VoiceEffectsModal({
                           { backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.05)' : preset.color + '26' },
                         ]}
                       >
-                        <Text style={[styles.tagBadgeText, { color: isSelected ? '#00F2FE' : preset.color }]}>
+                        <Text style={[styles.tagBadgeText, { color: isSelected ? '#FFFFFF' : preset.color }]}>
                           {preset.badge}
                         </Text>
                       </View>
@@ -210,7 +210,7 @@ export default function VoiceEffectsModal({
 
                   {isSelected && (
                     <View style={styles.selectedCheck}>
-                      <Ionicons name="checkmark-circle" size={14} color="#00F2FE" />
+                      <Ionicons name="checkmark-circle" size={14} color="#FFFFFF" />
                     </View>
                   )}
                 </TouchableOpacity>
@@ -227,26 +227,26 @@ const styles = StyleSheet.create({
   inlineWrapper: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   inlineWrapperDocked: {
     height: '100%',
   },
   sheetContainer: {
     flex: 1,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     display: 'flex',
     flexDirection: 'column',
   },
   header: {
     height: 34,
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 10,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   cancelBtn: {
     width: 24,
@@ -286,18 +286,18 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   resetBtnText: {
     fontSize: 9.5,
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   applyBtn: {
     width: 24,
     height: 24,
     borderRadius: 5,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   presetCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#18181A',
   },
   cardIconBox: {
@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
     color: '#EDEDED',
   },
   cardNameActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   tagBadge: {

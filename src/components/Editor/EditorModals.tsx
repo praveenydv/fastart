@@ -14,27 +14,28 @@ import EffectsModal from "../Panels/EffectsModal";
 import StickersModal from "../Panels/StickersModal";
 import TransitionsModal from "../Panels/TransitionsModal";
 import SpeedModal from "../Panels/SpeedModal";
-import ExportModal from "../Panels/ExportModal";
 import SettingsModal from "../Panels/SettingsModal";
 import NotificationsModal from "../Panels/NotificationsModal";
 import VolumeModal from "../Panels/VolumeModal";
 import TransformModal from "../Panels/TransformModal";
-import AutoCutModal from "../Panels/AutoCutModal";
 import CanvasModal from "../Panels/CanvasModal";
 import BackgroundModal from "../Panels/BackgroundModal";
-import AIEnhanceModal from "../Panels/AIEnhanceModal";
-import CutoutModal from "../Panels/CutoutModal";
-import MaskModal from "../Panels/MaskModal";
-import MotionTrackingModal from "../Panels/MotionTrackingModal";
 import ConfirmDeleteModal from "../ConfirmDeleteModal";
 import KeyframeModal from "../Panels/KeyframeModal";
-import AutoCaptionModal from "../Panels/AutoCaptionModal";
 import UnifiedAnimationModal from "../Panels/UnifiedAnimationModal";
-import BlendModeModal from "../Panels/BlendModeModal";
-import HSLAdjustModal from "../Panels/HSLAdjustModal";
-import VoiceEffectsModal from "../Panels/VoiceEffectsModal";
-import AdjustModal from "../Panels/AdjustModal";
-import AutoReframeModal from "../Panels/AutoReframeModal";
+
+const ExportModal = React.lazy(() => import("../Panels/ExportModal"));
+const AutoCutModal = React.lazy(() => import("../Panels/AutoCutModal"));
+const AIEnhanceModal = React.lazy(() => import("../Panels/AIEnhanceModal"));
+const CutoutModal = React.lazy(() => import("../Panels/CutoutModal"));
+const MaskModal = React.lazy(() => import("../Panels/MaskModal"));
+const MotionTrackingModal = React.lazy(() => import("../Panels/MotionTrackingModal"));
+const AutoCaptionModal = React.lazy(() => import("../Panels/AutoCaptionModal"));
+const BlendModeModal = React.lazy(() => import("../Panels/BlendModeModal"));
+const HSLAdjustModal = React.lazy(() => import("../Panels/HSLAdjustModal"));
+const VoiceEffectsModal = React.lazy(() => import("../Panels/VoiceEffectsModal"));
+const AdjustModal = React.lazy(() => import("../Panels/AdjustModal"));
+const AutoReframeModal = React.lazy(() => import("../Panels/AutoReframeModal"));
 import { CompactSliderInput } from "../Common/CompactSliderInput";
 import { getInterpolatedMask } from "../../utils/keyframeEngine";
 import { usePlaybackTime } from "../../utils/playbackTimeStore";
@@ -307,7 +308,8 @@ const EditorModalsComponent: React.FC<EditorModalsProps> = ({
   handleDeleteProjectAsset,
 }) => {
   const needsLiveTime = Boolean(
-    activeModal &&
+    !isPlaying &&
+      activeModal &&
       (isInline
         ? INLINE_MODAL_KEYS.has(activeModal)
         : !INLINE_MODAL_KEYS.has(activeModal)) &&
@@ -385,7 +387,7 @@ const EditorModalsComponent: React.FC<EditorModalsProps> = ({
   };
 
   const renderedContent = (
-    <>
+    <React.Suspense fallback={null}>
       {/* LAZY LOADED MODALS ON MOBILE (Only mounted when active to save CPU and RAM) */}
       {activeModal === "media" && (
         <MediaPickerModal
@@ -1036,8 +1038,19 @@ const EditorModalsComponent: React.FC<EditorModalsProps> = ({
                   saturation: selectedClip.saturation,
                   exposure: selectedClip.exposure,
                   temperature: selectedClip.temperature,
+                  tint: selectedClip.tint,
+                  highlights: selectedClip.highlights,
+                  shadows: selectedClip.shadows,
+                  whites: selectedClip.whites,
+                  blacks: selectedClip.blacks,
+                  vibrance: selectedClip.vibrance,
+                  fade: selectedClip.fade,
                   vignette: selectedClip.vignette,
                   sharpness: selectedClip.sharpness,
+                  colorWheels: selectedClip.colorWheels,
+                  toneCurves: selectedClip.toneCurves,
+                  hslAdjustments: selectedClip.hslAdjustments,
+                  gradingBypass: selectedClip.gradingBypass,
                   opacity:
                     selectedClip.opacity !== undefined
                       ? Math.round(selectedClip.opacity * 100)
@@ -1083,7 +1096,7 @@ const EditorModalsComponent: React.FC<EditorModalsProps> = ({
         onConfirm={handleConfirmDeleteClip}
         onCancel={() => setClipToDelete(null)}
       />
-    </>
+    </React.Suspense>
   );
 
   if (isInline) {
@@ -1117,7 +1130,7 @@ const modalStyles = StyleSheet.create({
   panelContainer: {
     padding: 6,
     flex: 1,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   panelSectionTitle: {
     fontSize: 8.5,
@@ -1183,7 +1196,7 @@ const modalStyles = StyleSheet.create({
   chipBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   chipText: {
     fontSize: 9.5,
@@ -1191,7 +1204,7 @@ const modalStyles = StyleSheet.create({
     fontWeight: "400",
   },
   chipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   chipGrid: {
@@ -1213,7 +1226,7 @@ const modalStyles = StyleSheet.create({
   animCardActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   animCardText: {
     fontSize: 9.5,
@@ -1221,7 +1234,7 @@ const modalStyles = StyleSheet.create({
     fontWeight: "400",
   },
   animCardTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
 });
@@ -1247,6 +1260,7 @@ export const EditorModals = React.memo(
       prevProps.selectedClip !== nextProps.selectedClip ||
       prevProps.selectedClipType !== nextProps.selectedClipType ||
       prevProps.isInline !== nextProps.isInline ||
+      prevProps.isPlaying !== nextProps.isPlaying ||
       prevProps.project !== nextProps.project ||
       prevProps.totalDuration !== nextProps.totalDuration
     ) {

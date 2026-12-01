@@ -5,18 +5,31 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
-import { StyleSheet, View, StatusBar, Platform, BackHandler, AppState } from "react-native";
+import { StyleSheet, View, SafeAreaView, StatusBar, Platform, BackHandler, AppState } from "react-native";
 import HomeDashboard from "./src/components/HomeDashboard";
-import SettingsScreen from "./src/components/SettingsScreen";
-import NotificationsScreen from "./src/components/NotificationsScreen";
 import SplashScreen from "./src/components/SplashScreen";
 import ConfirmExitModal from "./src/components/ConfirmExitModal";
 import * as ExpoSplashScreen from "expo-splash-screen";
 import { useAppRouter } from "./src/utils/router";
 import { ErrorBoundary } from "./src/components/Common/ErrorBoundary";
-import { EditorWorkspace } from "./src/components/Editor/EditorWorkspace";
-import { EditorModals } from "./src/components/Editor/EditorModals";
-import { ProjectStatusScreens } from "./src/components/Editor/ProjectStatusScreens";
+
+const SettingsScreen = React.lazy(() => import("./src/components/SettingsScreen"));
+const NotificationsScreen = React.lazy(() => import("./src/components/NotificationsScreen"));
+const EditorWorkspace = React.lazy(() =>
+  import("./src/components/Editor/EditorWorkspace").then((m) => ({
+    default: m.EditorWorkspace,
+  })),
+);
+const EditorModals = React.lazy(() =>
+  import("./src/components/Editor/EditorModals").then((m) => ({
+    default: m.EditorModals,
+  })),
+);
+const ProjectStatusScreens = React.lazy(() =>
+  import("./src/components/Editor/ProjectStatusScreens").then((m) => ({
+    default: m.ProjectStatusScreens,
+  })),
+);
 import { useAppBootstrap } from "./src/hooks/useAppBootstrap";
 import { useProjectHistory, cloneProjectSnapshot } from "./src/hooks/useProjectHistory";
 import { useProjectAutoSave } from "./src/hooks/useProjectAutoSave";
@@ -113,6 +126,7 @@ export default function App() {
   const modalInitialSnapshotRef = useRef<FastArtProject | null>(null);
   const initialHistoryLengthRef = useRef<number>(0);
   const historyStackRef = useRef<FastArtProject[]>([]);
+  const handleAddAdjustmentLayerRef = useRef<((startTime?: number, duration?: number) => string | null) | null>(null);
 
   // Modals that support interactive preview with cancel rollback
   const PREVIEW_MODALS = new Set([
@@ -167,6 +181,10 @@ export default function App() {
         setSelectedClipId(target.id);
         setSelectedClipType("video");
       }
+    }
+
+    if (modalName === "adjust" && !selectedClipIdRef.current && projectRef.current) {
+      handleAddAdjustmentLayerRef.current?.();
     }
 
     if (PREVIEW_MODALS.has(modalName) && projectRef.current) {
@@ -431,6 +449,7 @@ export default function App() {
     setSelectedClipId,
     setSelectedClipType,
   });
+  handleAddAdjustmentLayerRef.current = handleAddAdjustmentLayer;
 
   // Clip mutations hook
   const {
@@ -601,7 +620,12 @@ export default function App() {
   }, [totalDuration]);
 
   // Stable memoized callbacks for EditorWorkspace to preserve React.memo and prevent render thrashing
-  const handleOpenExport = useCallback(() => openModal("export"), [openModal]);
+  const handleOpenExport = useCallback(() => {
+    setIsPlaying(false);
+    pauseActiveVideoRenderer();
+    pauseAllAudio();
+    openModal("export");
+  }, [openModal, setIsPlaying]);
   const handleBackToHome = useCallback(() => {
     setIsPlaying(false);
     pauseActiveVideoRenderer();
@@ -1077,8 +1101,10 @@ export default function App() {
     ],
   );
 
+  const RootWrapper = Platform.OS === "ios" ? SafeAreaView : View;
+
   return (
-    <View style={styles.rootWrapper}>
+    <RootWrapper style={styles.rootWrapper}>
       <StatusBar barStyle="light-content" />
       <View style={styles.rootContainer}>
         <PlaybackSessionSaver
@@ -1106,6 +1132,7 @@ export default function App() {
           />
         )}
 
+        <React.Suspense fallback={null}>
         {/* 2. DEDICATED SETTINGS SCREEN */}
         {route.screen === "settings" && (
           <SettingsScreen
@@ -1232,6 +1259,7 @@ export default function App() {
 
             {/* OVERLAY / FULLSCREEN MODALS (media picker, audio picker, export, settings, notifications, delete confirm) */}
             {renderSharedModals(false)}
+        </React.Suspense>
 
         {/* Confirmation Modal to Exit Project to Home */}
         <ConfirmExitModal
@@ -1248,10 +1276,11 @@ export default function App() {
         <SplashScreen
           isReady={!isAppLoading}
           statusText={splashStatus}
+          minDurationMs={Platform.OS === "web" ? 200 : 650}
           onFinished={() => setSplashVisible(false)}
         />
       )}
-    </View>
+    </RootWrapper>
   );
 }
 

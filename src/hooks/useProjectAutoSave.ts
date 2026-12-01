@@ -102,27 +102,27 @@ export function useProjectAutoSave({
     return () => clearInterval(interval);
   }, [intervalMs, commitSave, projectRef]);
 
-  // 3. Web Lifecycle handlers: immediately commit on page refresh, navigation, or tab switch
+  // 3. Web & Native Lifecycle handlers: immediately commit on page refresh, tab switch, or app backgrounding
   useEffect(() => {
-    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    if (Platform.OS === "web") {
+      if (typeof window === "undefined") return;
 
-    const handleBeforeUnload = () => {
-      const cur = projectRef.current;
-      if (cur && cur.id) {
-        commitSave(cur, true);
-      }
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden") {
+      const handleBeforeUnload = () => {
         const cur = projectRef.current;
         if (cur && cur.id) {
-          commitSave(cur);
+          commitSave(cur, true);
         }
-      }
-    };
+      };
 
-    if (Platform.OS === "web" && typeof window !== "undefined") {
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === "hidden") {
+          const cur = projectRef.current;
+          if (cur && cur.id) {
+            commitSave(cur);
+          }
+        }
+      };
+
       if (typeof window.addEventListener === "function") {
         window.addEventListener("beforeunload", handleBeforeUnload);
         window.addEventListener("pagehide", handleBeforeUnload);
@@ -140,18 +140,18 @@ export function useProjectAutoSave({
           document.removeEventListener("visibilitychange", handleVisibilityChange);
         }
       };
-    } else {
-      // Native iOS & Android AppState listener: saves project automatically on app background
-      const sub = AppState.addEventListener("change", (state) => {
-        if (state === "background" || state === "inactive") {
-          const cur = projectRef.current;
-          if (cur && cur.id) {
-            commitSave(cur);
-          }
-        }
-      });
-      return () => sub.remove();
     }
+
+    // Native iOS & Android AppState listener: saves project automatically on app background
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background" || state === "inactive") {
+        const cur = projectRef.current;
+        if (cur && cur.id) {
+          commitSave(cur, true);
+        }
+      }
+    });
+    return () => sub.remove();
   }, [commitSave, projectRef]);
 
   const triggerImmediateSave = useCallback(() => {

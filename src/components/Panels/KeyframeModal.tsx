@@ -5,7 +5,7 @@ import {
   ScrollView,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ClipTransform, KeyframePoint } from "../../types/project";
 import {
   cleanAndSortKeyframes,
@@ -270,7 +270,7 @@ export default function KeyframeModal({
 
   if (!visible) return null;
   return (
-    <View style={{ flex: 1, width: "100%", height: "100%", backgroundColor: "#121214" }}>
+    <View style={{ flex: 1, width: "100%", height: "100%", backgroundColor: "#0A0A0C" }}>
       {sheetContent}
     </View>
   );

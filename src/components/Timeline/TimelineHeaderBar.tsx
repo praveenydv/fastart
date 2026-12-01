@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, Platform } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { styles } from "./TimelineStyles";
 
 interface TimelineHeaderBarProps {
@@ -106,12 +106,12 @@ const TimelineHeaderBarComponent: React.FC<TimelineHeaderBarProps> = ({
       <View style={styles.timelineBar}>
         <View style={styles.timelineBarLeft}>
           <View style={styles.trackPreferenceGroup}>
-            <View style={styles.trackTitleBadge}>
-              <Ionicons name="layers-outline" size={11} color="#8E8E93" />
-              <Text style={styles.trackLabelTitle}>
-                {isMobile ? "Tracks" : "Tracks"}
-              </Text>
-            </View>
+            {!isMobile && (
+              <View style={styles.trackTitleBadge}>
+                <Ionicons name="layers-outline" size={11} color="#8E8E93" />
+                <Text style={styles.trackLabelTitle}>Tracks</Text>
+              </View>
+            )}
 
             {/* CapCut Magnetic Timeline Mode Toggle */}
             {onToggleMagnetic && (
@@ -121,9 +121,9 @@ const TimelineHeaderBarComponent: React.FC<TimelineHeaderBarProps> = ({
                   {
                     paddingHorizontal: 7,
                     height: 20,
-                    backgroundColor: isMagnetic ? "rgba(0, 242, 254, 0.14)" : "#18181A",
-                    borderColor: isMagnetic ? "rgba(0, 242, 254, 0.6)" : "#27272A",
-                    marginLeft: 6,
+                    backgroundColor: isMagnetic ? "rgba(255, 255, 255, 0.14)" : "#18181A",
+                    borderColor: isMagnetic ? "rgba(255, 255, 255, 0.55)" : "#262629",
+                    marginLeft: isMobile ? 0 : 6,
                   },
                 ]}
                 onPress={onToggleMagnetic}
@@ -133,13 +133,13 @@ const TimelineHeaderBarComponent: React.FC<TimelineHeaderBarProps> = ({
                 <Ionicons
                   name={isMagnetic ? "magnet" : "magnet-outline"}
                   size={11}
-                  color={isMagnetic ? "#00F2FE" : "#8E95A5"}
+                  color={isMagnetic ? "#FFFFFF" : "#8E8E93"}
                 />
                 {!isMobile && (
                   <Text
                     style={[
                       styles.actionBtnText,
-                      { color: isMagnetic ? "#00F2FE" : "#8E95A5", fontSize: 10, marginLeft: 3 },
+                      { color: isMagnetic ? "#FFFFFF" : "#8E8E93", fontSize: 10, marginLeft: 3 },
                     ]}
                   >
                     {isMagnetic ? "Magnetic" : "Free"}
@@ -148,33 +148,6 @@ const TimelineHeaderBarComponent: React.FC<TimelineHeaderBarProps> = ({
               </TouchableOpacity>
             )}
           </View>
-
-          {/* Quick Mobile Split Button when Clip is Selected */}
-          {isMobile && hasSelectedClip && onSplitClip && (
-            <TouchableOpacity
-              style={[
-                styles.actionBtn,
-                {
-                  paddingHorizontal: 7,
-                  height: 20,
-                  backgroundColor: "#18181A",
-                  borderColor: "#00F2FE",
-                },
-              ]}
-              onPress={onSplitClip}
-              accessibilityLabel="Split clip at playhead"
-            >
-              <Ionicons name="cut-outline" size={10} color="#00F2FE" />
-              <Text
-                style={[
-                  styles.actionBtnText,
-                  { color: "#00F2FE", fontSize: 9.5, fontWeight: "600" },
-                ]}
-              >
-                Split
-              </Text>
-            </TouchableOpacity>
-          )}
 
           {/* Undo / Redo Quick Actions (Desktop only - mobile has top header undo/redo) */}
           {!isMobile && (onUndo || onRedo) && (
@@ -242,7 +215,7 @@ const TimelineHeaderBarComponent: React.FC<TimelineHeaderBarProps> = ({
               {onDeleteClip && (
                 <TouchableOpacity
                   style={[styles.actionBtn, !hasSelectedClip && styles.actionBtnDisabled]}
-                  onPress={hasSelectedClip ? onDeleteClip : undefined}
+                  onPress={hasSelectedClip ? () => onDeleteClip() : undefined}
                   disabled={!hasSelectedClip}
                   accessibilityLabel="Delete selected clip"
                 >
@@ -324,7 +297,7 @@ const TimelineHeaderBarComponent: React.FC<TimelineHeaderBarProps> = ({
               <Ionicons
                 name={isTimelineHidden ? "eye-outline" : "eye-off-outline"}
                 size={12}
-                color={isTimelineHidden ? "#00F2FE" : "#8E95A5"}
+                color={isTimelineHidden ? "#FFFFFF" : "#8E95A5"}
               />
             </TouchableOpacity>
           )}

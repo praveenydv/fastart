@@ -15,6 +15,7 @@ import NativeAudioTrackPlayer from "../NativeAudioTrackPlayer";
 import { applyMotionTracking, FILTER_CSS_MAP, scaleCssFilter } from "../../utils/renderer/rendererEffects";
 import { computeAutoReframeCrop } from "../../utils/renderer/rendererClip";
 import { evaluateClipAnimation } from "../../utils/animationEngine";
+import { usePlaybackTime } from "../../utils/playbackTimeStore";
 import { buildKaraokeWordTimings, getActiveKaraokeIndex } from "../../utils/karaokeEngine";
 import {
   buildHslCssFilter,
@@ -85,7 +86,7 @@ function renderClipEnhanceOverlay(clip: any) {
         <View
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: `rgba(0, 242, 254, ${(colorBoost * 0.08).toFixed(2)})` },
+            { backgroundColor: `rgba(255, 255, 255, ${(colorBoost * 0.08).toFixed(2)})` },
           ]}
         />
       )}
@@ -146,7 +147,7 @@ function renderMosaicCensor(clip: any, clipW: number, clipH: number, currentTime
           backgroundColor: isPixelate ? 'rgba(15, 23, 42, 0.65)' : 'rgba(255, 255, 255, 0.15)',
           overflow: 'hidden',
           borderWidth: 1.5,
-          borderColor: 'rgba(0, 242, 254, 0.45)',
+          borderColor: 'rgba(255, 255, 255, 0.45)',
           zIndex: 99,
           justifyContent: 'center',
           alignItems: 'center',
@@ -181,9 +182,9 @@ function renderMosaicCensor(clip: any, clipW: number, clipH: number, currentTime
 }
 
 const FILTER_TINT_CONFIG: Record<string, { colors?: [string, string, ...string[]]; bg?: string; contrast?: boolean }> = {
-  cyberpunk: { colors: ["rgba(217, 70, 239, 0.36)", "rgba(0, 242, 254, 0.30)"] },
-  teal_orange: { colors: ["rgba(0, 242, 254, 0.30)", "rgba(255, 125, 20, 0.28)"] },
-  lut_teal_orange_film: { colors: ["rgba(0, 242, 254, 0.30)", "rgba(255, 125, 20, 0.28)"] },
+  cyberpunk: { colors: ["rgba(217, 70, 239, 0.36)", "rgba(255, 255, 255, 0.30)"] },
+  teal_orange: { colors: ["rgba(255, 255, 255, 0.30)", "rgba(255, 125, 20, 0.28)"] },
+  lut_teal_orange_film: { colors: ["rgba(255, 255, 255, 0.30)", "rgba(255, 125, 20, 0.28)"] },
   vintage: { colors: ["rgba(180, 83, 9, 0.32)", "rgba(217, 119, 6, 0.22)"], bg: "rgba(245, 158, 11, 0.12)" },
   sepia_antique: { colors: ["rgba(180, 83, 9, 0.38)", "rgba(217, 119, 6, 0.24)"] },
   noir: { bg: "rgba(18, 18, 22, 0.76)", contrast: true },
@@ -616,6 +617,8 @@ function renderEffectContent(
     temperature?: number;
     vignette?: number;
     sharpness?: number;
+    vibrance?: number;
+    gradingBypass?: boolean;
     opacity?: number;
   },
   width: number,
@@ -627,13 +630,14 @@ function renderEffectContent(
 
   // -1. Dedicated Adjustment Layer
   if (eff.isAdjustmentLayer || type === "adjustment") {
+    const bypassed = Boolean((eff as any).gradingBypass);
     const layerOpacity = eff.opacity !== undefined ? eff.opacity : 1.0;
-    const temp = eff.temperature || 0;
-    const bright = eff.brightness || 0;
-    const cont = eff.contrast || 0;
-    const sat = eff.saturation || 0;
-    const exp = eff.exposure || 0;
-    const vig = eff.vignette || 0;
+    const temp = bypassed ? 0 : (eff.temperature || 0);
+    const bright = bypassed ? 0 : (eff.brightness || 0);
+    const cont = bypassed ? 0 : (eff.contrast || 0);
+    const sat = bypassed ? 0 : ((eff.saturation || 0) + (eff.vibrance || 0) * 0.6);
+    const exp = bypassed ? 0 : (eff.exposure || 0);
+    const vig = bypassed ? 0 : (eff.vignette || 0);
 
     let tempColor = "transparent";
     if (temp > 0) {
@@ -692,7 +696,7 @@ function renderEffectContent(
   if (eff.filter || eff.type?.startsWith("filter_")) {
     const filterName = (eff.filter || eff.type.replace(/^filter_/, "")).toLowerCase();
     let tint = "rgba(0,0,0,0)";
-    if (filterName === "cyberpunk") tint = `rgba(0, 242, 254, ${0.16 * intensity})`;
+    if (filterName === "cyberpunk") tint = `rgba(255, 255, 255, ${0.16 * intensity})`;
     else if (filterName === "warm" || filterName === "vintage" || filterName === "sunset") tint = `rgba(255, 160, 0, ${0.15 * intensity})`;
     else if (filterName === "cool" || filterName === "frost") tint = `rgba(0, 140, 255, ${0.14 * intensity})`;
     else if (filterName === "bw" || filterName === "noir") tint = `rgba(20, 20, 20, ${0.35 * intensity})`;
@@ -750,7 +754,7 @@ function renderEffectContent(
             StyleSheet.absoluteFill,
             {
               left: shift1,
-              backgroundColor: "rgba(0, 242, 254, " + (0.35 * intensity) + ")",
+              backgroundColor: "rgba(255, 255, 255, " + (0.35 * intensity) + ")",
             },
           ]}
         />
@@ -770,7 +774,7 @@ function renderEffectContent(
             left: shift1 * 1.5,
             right: 0,
             height: 16,
-            backgroundColor: "rgba(0, 242, 254, " + (0.5 * intensity) + ")",
+            backgroundColor: "rgba(255, 255, 255, " + (0.5 * intensity) + ")",
           }}
         />
         <View
@@ -807,7 +811,7 @@ function renderEffectContent(
             StyleSheet.absoluteFill,
             {
               left: offset,
-              backgroundColor: "rgba(0, 242, 254, " + (0.28 * intensity) + ")",
+              backgroundColor: "rgba(255, 255, 255, " + (0.28 * intensity) + ")",
             },
           ]}
         />
@@ -853,7 +857,7 @@ function renderEffectContent(
           StyleSheet.absoluteFill,
           {
             borderWidth: Math.round(4 + pulse * 20),
-            borderColor: "rgba(0, 242, 254, " + (0.45 + pulse * 4) + ")",
+            borderColor: "rgba(255, 255, 255, " + (0.45 + pulse * 4) + ")",
             borderRadius: 6,
           },
         ]}
@@ -870,7 +874,7 @@ function renderEffectContent(
             StyleSheet.absoluteFill,
             {
               borderWidth: Math.round(6 * intensity),
-              borderColor: "rgba(0, 242, 254, 0.85)",
+              borderColor: "rgba(255, 255, 255, 0.85)",
               borderRadius: 8,
             },
           ]}
@@ -965,7 +969,7 @@ function renderEffectContent(
     return (
       <View key={eff.id} pointerEvents="none" style={StyleSheet.absoluteFill}>
         <LinearGradient
-          colors={["rgba(0, 242, 254, " + (0.32 * intensity) + ")", "transparent", "rgba(255, 0, 128, " + (0.32 * intensity) + ")"]}
+          colors={["rgba(255, 255, 255, " + (0.32 * intensity) + ")", "transparent", "rgba(255, 0, 128, " + (0.32 * intensity) + ")"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -1011,7 +1015,7 @@ function renderEffectContent(
   if (type === "mirror" || type === "kaleidoscope") {
     return (
       <View key={eff.id} pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, opacity: 0.12 * intensity, backgroundColor: "rgba(0, 242, 254, 0.2)" }} />
+        <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, opacity: 0.12 * intensity, backgroundColor: "rgba(255, 255, 255, 0.2)" }} />
       </View>
     );
   }
@@ -1063,7 +1067,7 @@ function renderEffectContent(
     return (
       <View key={eff.id} pointerEvents="none" style={StyleSheet.absoluteFill}>
         <LinearGradient
-          colors={[`rgba(0, 242, 254, ${0.32 * intensity})`, "transparent", `rgba(255, 0, 128, ${0.32 * intensity})`]}
+          colors={[`rgba(255, 255, 255, ${0.32 * intensity})`, "transparent", `rgba(255, 0, 128, ${0.32 * intensity})`]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -1073,7 +1077,7 @@ function renderEffectContent(
             StyleSheet.absoluteFill,
             {
               borderTopWidth: glowThick,
-              borderTopColor: "rgba(0, 242, 254, 0.85)",
+              borderTopColor: "rgba(255, 255, 255, 0.85)",
               borderBottomWidth: glowThick,
               borderBottomColor: "rgba(255, 0, 128, 0.85)",
             },
@@ -1138,7 +1142,7 @@ function renderEffectContent(
             StyleSheet.absoluteFill,
             {
               borderWidth: Math.round(10 * (0.8 + pulse * 0.5)),
-              borderColor: `rgba(0, 242, 254, ${0.5 + pulse * 0.4})`,
+              borderColor: `rgba(255, 255, 255, ${0.5 + pulse * 0.4})`,
               borderRadius: 12,
             },
           ]}
@@ -1222,7 +1226,7 @@ function renderEffectContent(
             height: Math.round(180 * rScale),
             borderRadius: 999,
             borderWidth: 3,
-            borderColor: "rgba(0, 242, 254, " + (0.55 * intensity) + ")",
+            borderColor: "rgba(255, 255, 255, " + (0.55 * intensity) + ")",
           }}
         />
       </View>
@@ -1257,7 +1261,7 @@ function renderEffectContent(
             StyleSheet.absoluteFill,
             {
               borderWidth: 2,
-              borderColor: "rgba(0, 242, 254, 0.3)",
+              borderColor: "rgba(255, 255, 255, 0.3)",
             },
           ]}
         />
@@ -1286,6 +1290,60 @@ function renderNativeClipEffectOverlay(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+const NativeEffectsOverlay = React.memo(function NativeEffectsOverlay({
+  activeEffects,
+  boxWidth,
+  canvasHeight,
+  isPlaying,
+  fallbackTime,
+}: {
+  activeEffects: any[];
+  boxWidth: number;
+  canvasHeight: number;
+  isPlaying: boolean;
+  fallbackTime: number;
+}) {
+  // Isolate animated native effect overlays into a leaf observer so effect
+  // ticks do not force static video/text/sticker compositor layers to rebuild.
+  const liveTime = usePlaybackTime(
+    Platform.OS !== "web" && isPlaying && activeEffects.length > 0,
+  );
+  const effectTime =
+    isPlaying && Platform.OS !== "web" ? liveTime : fallbackTime;
+
+  if (activeEffects.length === 0) return null;
+
+  return (
+    <>
+      {activeEffects.map((eff) => {
+        const effTrk = typeof eff.trackIndex === "number" ? eff.trackIndex : 4;
+        const effZ = effTrk * 100 + 50;
+        const effElevation = Math.max(1, Math.floor(effZ / 10));
+        const effectBody = renderEffectContent(
+          eff,
+          boxWidth,
+          canvasHeight,
+          effectTime,
+        );
+        if (!effectBody) return null;
+
+        return (
+          <View
+            key={eff.id}
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              { zIndex: effZ, elevation: effElevation },
+            ]}
+          >
+            {effectBody}
+          </View>
+        );
+      })}
+    </>
+  );
+});
+
 const CachedMaskSvg = React.memo(function CachedMaskSvg({
   xml,
   width,
@@ -1701,12 +1759,13 @@ const PlayerNativeCompositorComponent: React.FC<PlayerNativeCompositorProps> = (
           const scaledFilterCss = baseFilterCss ? scaleCssFilter(baseFilterCss, vid.filterIntensity ?? 1.0) : "";
           const clipBlur = (vid as any).blur || vid.transform?.blur || 0;
           const blurFilter = clipBlur > 0 ? `blur(${clipBlur}px)` : "";
-          const hslFilter = vid.hslAdjustments ? buildHslCssFilter(vid.hslAdjustments) : "";
+          const vBypass = Boolean(vid.gradingBypass);
+          const hslFilter = !vBypass && vid.hslAdjustments ? buildHslCssFilter(vid.hslAdjustments) : "";
           let adjustFilter = "";
-          const vBright = vid.brightness || 0;
-          const vCont = vid.contrast || 0;
-          const vSat = vid.saturation || 0;
-          const vExp = vid.exposure || 0;
+          const vBright = vBypass ? 0 : (vid.brightness || 0);
+          const vCont = vBypass ? 0 : (vid.contrast || 0);
+          const vSat = vBypass ? 0 : ((vid.saturation || 0) + (vid.vibrance || 0) * 0.6);
+          const vExp = vBypass ? 0 : (vid.exposure || 0);
           if (vBright !== 0 || vCont !== 0 || vSat !== 0 || vExp !== 0) {
             const bMult = Math.max(0, 1 + (vBright + vExp) / 100).toFixed(2);
             const cMult = Math.max(0, 1 + vCont / 100).toFixed(2);
@@ -1842,12 +1901,13 @@ const PlayerNativeCompositorComponent: React.FC<PlayerNativeCompositorProps> = (
         const scaledFilterCss = baseFilterCss ? scaleCssFilter(baseFilterCss, vid.filterIntensity ?? 1.0) : "";
         const clipBlur = (vid as any).blur || vid.transform?.blur || 0;
         const blurFilter = clipBlur > 0 ? `blur(${clipBlur}px)` : "";
-        const hslFilter = vid.hslAdjustments ? buildHslCssFilter(vid.hslAdjustments) : "";
+        const vBypass = Boolean(vid.gradingBypass);
+        const hslFilter = !vBypass && vid.hslAdjustments ? buildHslCssFilter(vid.hslAdjustments) : "";
         let adjustFilter = "";
-        const vBright = vid.brightness || 0;
-        const vCont = vid.contrast || 0;
-        const vSat = vid.saturation || 0;
-        const vExp = vid.exposure || 0;
+        const vBright = vBypass ? 0 : (vid.brightness || 0);
+        const vCont = vBypass ? 0 : (vid.contrast || 0);
+        const vSat = vBypass ? 0 : ((vid.saturation || 0) + (vid.vibrance || 0) * 0.6);
+        const vExp = vBypass ? 0 : (vid.exposure || 0);
         if (vBright !== 0 || vCont !== 0 || vSat !== 0 || vExp !== 0) {
           const bMult = Math.max(0, 1 + (vBright + vExp) / 100).toFixed(2);
           const cMult = Math.max(0, 1 + vCont / 100).toFixed(2);
@@ -2492,33 +2552,14 @@ const PlayerNativeCompositorComponent: React.FC<PlayerNativeCompositorProps> = (
         );
       })}
 
-      {/* Layer 4: Active Effects Overlays on Native Mobile */}
-      {activeEffects.map((eff) => {
-        const effTrk = typeof eff.trackIndex === "number" ? eff.trackIndex : 4;
-        const effZ = effTrk * 100 + 50;
-        const effElevation = Math.max(1, Math.floor(effZ / 10));
-        const intensity = eff.intensity !== undefined ? eff.intensity : 0.8;
-        const effectBody = renderEffectContent(
-          { ...eff, intensity },
-          boxWidth,
-          canvasHeight,
-          currentTime,
-        );
-        if (!effectBody) return null;
-
-        return (
-          <View
-            key={eff.id}
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              { zIndex: effZ, elevation: effElevation },
-            ]}
-          >
-            {effectBody}
-          </View>
-        );
-      })}
+      {/* Layer 4: Active Effects Overlays on Native Mobile (isolated leaf subscriber) */}
+      <NativeEffectsOverlay
+        activeEffects={activeEffects}
+        boxWidth={boxWidth}
+        canvasHeight={canvasHeight}
+        isPlaying={isPlaying}
+        fallbackTime={currentTime}
+      />
 
       {/* Layer 5: Active Dedicated Audio Tracks (BGM, Voiceover, SFX) */}
       {(() => {

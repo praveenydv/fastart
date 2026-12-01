@@ -7,7 +7,7 @@ import {
   Platform,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { CompactSliderInput } from "../Common/CompactSliderInput";
 import { ModalHeader } from "../Common";
 import { BeatAndDuckingCard } from "../Common/BeatAndDuckingCard";
@@ -229,7 +229,7 @@ function VolumeModalComponent({
                   <Ionicons
                     name={p.icon as any}
                     size={12}
-                    color={isSelected ? "#00F2FE" : "#8A8A8E"}
+                    color={isSelected ? "#FFFFFF" : "#8A8A8E"}
                   />
                   <Text
                     style={[
@@ -253,7 +253,7 @@ function VolumeModalComponent({
           <View style={{ marginVertical: 4 }}>
             <CompactSliderInput
               label="Fade In"
-              icon={<Ionicons name="trending-up" size={12} color="#94A3B8" />}
+              icon={<Ionicons name="trending-up" size={12} color="#8E8E93" />}
               value={parseFloat(fadeIn.toFixed(1))}
               min={0}
               max={5}
@@ -273,7 +273,7 @@ function VolumeModalComponent({
           <View style={{ marginVertical: 4 }}>
             <CompactSliderInput
               label="Fade Out"
-              icon={<Ionicons name="trending-down" size={12} color="#94A3B8" />}
+              icon={<Ionicons name="trending-down" size={12} color="#8E8E93" />}
               value={parseFloat(fadeOut.toFixed(1))}
               min={0}
               max={5}
@@ -305,7 +305,7 @@ function VolumeModalComponent({
                 <Ionicons
                   name="ear-outline"
                   size={13}
-                  color={denoise ? "#00F2FE" : "#94A3B8"}
+                  color={denoise ? "#FFFFFF" : "#8E8E93"}
                 />
               </View>
               <View>
@@ -354,7 +354,7 @@ function VolumeModalComponent({
           <View style={styles.voiceSectionCard}>
             <View style={styles.voiceHeader}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Ionicons name="mic-outline" size={14} color="#00F2FE" />
+                <Ionicons name="mic-outline" size={14} color="#FFFFFF" />
                 <Text style={styles.voiceHeaderTitle}>Voice Effects & Vocal Isolation</Text>
               </View>
               {onOpenVoiceEffectsModal && (
@@ -364,7 +364,7 @@ function VolumeModalComponent({
                   activeOpacity={0.7}
                 >
                   <Text style={styles.voiceMoreText}>All Effects</Text>
-                  <Ionicons name="chevron-forward" size={11} color="#00F2FE" />
+                  <Ionicons name="chevron-forward" size={11} color="#FFFFFF" />
                 </TouchableOpacity>
               )}
             </View>
@@ -385,7 +385,7 @@ function VolumeModalComponent({
                     <Ionicons
                       name={fx.icon}
                       size={13}
-                      color={isActive ? "#00F2FE" : "#94A3B8"}
+                      color={isActive ? "#FFFFFF" : "#8E8E93"}
                     />
                     <Text
                       style={[
@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   inlineSheetContainer: {
     flex: 1,
@@ -460,13 +460,13 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheetContainer: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     maxHeight: Platform.OS === "web" ? "72%" : "80%",
     paddingBottom: 8,
     borderWidth: 1,
-    borderColor: "#1F1F23",
+    borderColor: "#1C1C1E",
   },
   sheetHandle: {
     width: 28,
@@ -483,8 +483,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
-    backgroundColor: "#121214",
+    borderBottomColor: "#1C1C1E",
+    backgroundColor: "#0A0A0C",
   },
   headerTitleRow: {
     flexDirection: "row",
@@ -519,10 +519,10 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   resetBtnText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 9.5,
     fontWeight: "500",
   },
@@ -574,7 +574,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   sectionTitle: {
-    color: "#CBD5E1",
+    color: "#E4E4E7",
     fontSize: 10,
     fontWeight: "400",
   },
@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
   },
   presetCardActive: {
     backgroundColor: "#141416",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   presetCardText: {
     color: "#8A8A8E",
@@ -650,7 +650,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   presetCardTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   fadeRow: {
@@ -708,7 +708,7 @@ const styles = StyleSheet.create({
     marginBottom: 1,
   },
   noAudioSubtitle: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 9,
     lineHeight: 12,
     fontWeight: "400",
@@ -739,7 +739,7 @@ const styles = StyleSheet.create({
   },
   denoiseCardActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   denoiseLeft: {
     flexDirection: "row",
@@ -760,15 +760,15 @@ const styles = StyleSheet.create({
   },
   denoiseIconBoxActive: {
     backgroundColor: "#141416",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   denoiseTitle: {
-    color: "#CBD5E1",
+    color: "#E4E4E7",
     fontSize: 10,
     fontWeight: "400",
   },
   denoiseTitleActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   denoiseSubtitle: {
@@ -786,7 +786,7 @@ const styles = StyleSheet.create({
   },
   denoiseBadgeActive: {
     backgroundColor: "#141416",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   denoiseBadgeText: {
     color: "#8E8E93",
@@ -795,7 +795,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   denoiseBadgeTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "700",
   },
   toggleTrack: {
@@ -807,7 +807,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   toggleTrackActive: {
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
   },
   toggleThumb: {
     width: 16,
@@ -816,7 +816,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#71717A",
   },
   toggleThumbActive: {
-    backgroundColor: "#08090E",
+    backgroundColor: "#000000",
     alignSelf: "flex-end",
   },
   voiceSectionCard: {
@@ -847,10 +847,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
-    backgroundColor: "rgba(0, 242, 254, 0.1)",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
   },
   voiceMoreText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 9,
     fontWeight: "700",
   },
@@ -871,16 +871,16 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.07)",
   },
   voiceChipActive: {
-    borderColor: "#00F2FE",
-    backgroundColor: "rgba(0, 242, 254, 0.12)",
+    borderColor: "#FFFFFF",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
   },
   voiceChipText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10,
     fontWeight: "600",
   },
   voiceChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "700",
   },
   voiceBadge: {
@@ -890,7 +890,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#27272A",
   },
   voiceBadgeActive: {
-    backgroundColor: "rgba(0, 242, 254, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
   },
   voiceBadgeText: {
     color: "#A1A1AA",
@@ -898,6 +898,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   voiceBadgeTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
   },
 });

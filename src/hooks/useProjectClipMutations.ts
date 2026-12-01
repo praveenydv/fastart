@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { Alert } from "react-native";
+import { showAlert } from "../utils/platformAlert";
 import { FastArtProject, VideoClip } from "../types/project";
 import { triggerHaptic } from "../utils/haptics";
 import { deleteMedia } from "../utils/largeMediaStorage";
@@ -15,6 +15,7 @@ import { cloneClipMasks, clearClipMasks } from "../services/selfieSegmentationSe
 import { useClipTransformOperations } from "./useClipTransformOperations";
 import { getActiveVideoRenderer } from "../utils/videoRenderer";
 import { globalActiveVideoElements } from "../utils/renderer/rendererMediaSync";
+import { deepClone } from "./useProjectHistory";
 
 interface UseProjectClipMutationsParams {
   project: FastArtProject | null;
@@ -95,7 +96,7 @@ export function useProjectClipMutations({
 
     const curTime = currentTimeRef.current;
     if (curTime <= clipStart + 0.05 || curTime >= clipEnd - 0.05) {
-      Alert.alert(
+      showAlert(
         "Split Position",
         "Move the playhead inside the selected clip to split it into two sections.",
       );
@@ -249,7 +250,7 @@ export function useProjectClipMutations({
   const handleFreezeFrame = useCallback((freezeDuration = 3.0) => {
     if (!project || !selectedClipId) return;
     if (selectedClipType !== "video") {
-      Alert.alert("Freeze Frame", "Select a video clip to insert a freeze frame.");
+      showAlert("Freeze Frame", "Select a video clip to insert a freeze frame.");
       return;
     }
 
@@ -263,7 +264,7 @@ export function useProjectClipMutations({
     const curTime = currentTimeRef.current;
 
     if (curTime < clipStart || curTime > clipEnd) {
-      Alert.alert("Freeze Frame", "Move the playhead inside the video clip to generate a freeze frame.");
+      showAlert("Freeze Frame", "Move the playhead inside the video clip to generate a freeze frame.");
       return;
     }
 
@@ -398,10 +399,11 @@ export function useProjectClipMutations({
   const handleDeleteClip = useCallback(
     (targetId?: string, targetType?: string) => {
       if (!project) return;
-      const clipId = targetId || selectedClipId;
+      const explicitId = typeof targetId === "string" ? targetId : undefined;
+      const clipId = explicitId || selectedClipId;
       if (!clipId) return;
 
-      let clipType = targetType || selectedClipType;
+      let clipType = (typeof targetType === "string" ? targetType : undefined) || selectedClipType;
       let foundTrackKey: keyof typeof project.tracks | null = null;
       let clip: any = null;
 
@@ -610,7 +612,7 @@ export function useProjectClipMutations({
       const newLayer = maxLayer + 1;
 
       const clone = {
-        ...JSON.parse(JSON.stringify(original)),
+        ...deepClone(original),
         id: `clip-${clipType[0]}-${Date.now()}`,
         sourceMediaId: original.sourceMediaId || original.id,
         startTime: original.startTime,

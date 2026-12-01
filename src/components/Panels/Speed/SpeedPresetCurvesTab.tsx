@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../../Common/TactileTouchable';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SPEED_CURVES } from '../../../constants/sampleMedia';
 import { styles } from './SpeedModalStyles';
 
@@ -35,11 +35,11 @@ export const SpeedPresetCurvesTab: React.FC<SpeedPresetCurvesTabProps> = ({
               activeOpacity={0.7}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 6 }}>
-                <View style={[styles.curveGraphBox, isActive && { borderColor: '#00F2FE', backgroundColor: 'rgba(0, 242, 254, 0.08)' }]}>
+                <View style={[styles.curveGraphBox, isActive && { borderColor: '#FFFFFF', backgroundColor: 'rgba(255, 255, 255, 0.08)' }]}>
                   <Ionicons
                     name={(c.icon || 'trending-up') as any}
                     size={16}
-                    color={isActive ? '#00F2FE' : '#94A3B8'}
+                    color={isActive ? '#FFFFFF' : '#8E8E93'}
                   />
                 </View>
                 {c.badge && (
@@ -48,14 +48,14 @@ export const SpeedPresetCurvesTab: React.FC<SpeedPresetCurvesTabProps> = ({
                       paddingHorizontal: 5,
                       paddingVertical: 1.5,
                       borderRadius: 3,
-                      backgroundColor: isActive ? 'rgba(0, 242, 254, 0.15)' : '#141416',
+                      backgroundColor: isActive ? 'rgba(255, 255, 255, 0.15)' : '#141416',
                       borderWidth: 1,
-                      borderColor: isActive ? '#00F2FE' : '#27272A',
+                      borderColor: isActive ? '#FFFFFF' : '#27272A',
                     }}
                   >
                     <Text
                       style={{
-                        color: isActive ? '#00F2FE' : '#8E8E93',
+                        color: isActive ? '#FFFFFF' : '#8E8E93',
                         fontSize: 8.5,
                         fontWeight: '600',
                       }}

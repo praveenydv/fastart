@@ -336,7 +336,7 @@ pub fn apply_color_adjustments_raw(
         let gray = 0.299 * r + 0.587 * g + 0.114 * b;
         r = gray + (r - gray) * saturation;
         g = gray + (g - gray) * saturation;
-        b = gray + (g - gray) * saturation;
+        b = gray + (b - gray) * saturation;
 
         chunk[0] = r.clamp(0.0, 255.0) as u8;
         chunk[1] = g.clamp(0.0, 255.0) as u8;
@@ -516,6 +516,180 @@ pub fn apply_hsl_color_grading_raw(pixels: &mut [u8], grading: &HslColorGrading)
         chunk[0] = nr;
         chunk[1] = ng;
         chunk[2] = nb;
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ColorWheelOffset {
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+    pub luma: f32,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ColorGradingParams {
+    pub exposure: f32,     // -1.0..1.0
+    pub brightness: f32,   // -1.0..1.0
+    pub contrast: f32,     // 0.1..2.0 (1.0 = neutral)
+    pub highlights: f32,   // -1.0..1.0
+    pub shadows: f32,      // -1.0..1.0
+    pub whites: f32,       // -1.0..1.0
+    pub blacks: f32,       // -1.0..1.0
+    pub temperature: f32,  // -1.0..1.0
+    pub tint: f32,         // -1.0..1.0
+    pub vibrance: f32,     // -1.0..1.0
+    pub saturation: f32,   // 0.0..2.0 (1.0 = neutral)
+    pub fade: f32,         // 0.0..1.0
+    pub vignette: f32,     // 0.0..1.0
+    pub wheel_shadow: ColorWheelOffset,
+    pub wheel_mid: ColorWheelOffset,
+    pub wheel_high: ColorWheelOffset,
+    /// Optional 256-entry RGB tone curve LUT (768 bytes: [r0, g0, b0, ...])
+    pub curve_lut: Option<[u8; 768]>,
+}
+
+#[inline(always)]
+fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let t = ((x - edge0) / (edge1 - edge0).max(1e-5)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Applies full pro color grading (exposure, tonal recovery, white balance,
+/// 3-way color wheels, vibrance, saturation, matte fade, vignette) in-place on RGBA8 pixels.
+pub fn apply_color_grading_raw(
+    pixels: &mut [u8],
+    width: usize,
+    height: usize,
+    params: &ColorGradingParams,
+) {
+    let exp_mult = if params.exposure.abs() > 1e-4 {
+        (params.exposure * 1.35).exp2()
+    } else {
+        1.0
+    };
+    let b_offset = params.brightness * 0.35;
+    let b_pt = params.blacks * 0.18;
+    let w_pt = (1.0 - params.whites * 0.18).max(0.25);
+    let inv_w_pt = 1.0 / w_pt;
+
+    let temp_r = params.temperature * 0.18 + params.tint * 0.10;
+    let temp_g = -params.tint * 0.14;
+    let temp_b = -params.temperature * 0.18 + params.tint * 0.10;
+
+    let has_tonal = params.highlights.abs() > 1e-4 || params.shadows.abs() > 1e-4;
+    let has_vib = params.vibrance.abs() > 1e-4;
+    let has_sat = (params.saturation - 1.0).abs() > 1e-4;
+    let has_fade = params.fade > 1e-4;
+    let has_vig = params.vignette > 1e-4 && width > 0 && height > 0;
+
+    let inv_w = if width > 1 { 1.0 / width as f32 } else { 0.0 };
+    let inv_h = if height > 1 { 1.0 / height as f32 } else { 0.0 };
+
+    for (pixel_idx, chunk) in pixels.chunks_exact_mut(4).enumerate() {
+        let mut r = (chunk[0] as f32) * (1.0 / 255.0);
+        let mut g = (chunk[1] as f32) * (1.0 / 255.0);
+        let mut b = (chunk[2] as f32) * (1.0 / 255.0);
+
+        r = r * exp_mult + b_offset;
+        g = g * exp_mult + b_offset;
+        b = b * exp_mult + b_offset;
+
+        if params.whites.abs() > 1e-4 || params.blacks.abs() > 1e-4 {
+            r = (r + b_pt) * inv_w_pt;
+            g = (g + b_pt) * inv_w_pt;
+            b = (b + b_pt) * inv_w_pt;
+        }
+
+        if has_tonal {
+            let lum_t = (0.2126 * r.clamp(0.0, 1.0)
+                + 0.7152 * g.clamp(0.0, 1.0)
+                + 0.0722 * b.clamp(0.0, 1.0))
+            .clamp(0.0, 1.0);
+            let s_mask = (1.0 - lum_t) * (1.0 - lum_t);
+            let h_mask = lum_t * lum_t;
+            let delta = s_mask * params.shadows * 0.35 + h_mask * params.highlights * 0.35;
+            r += delta;
+            g += delta;
+            b += delta;
+        }
+
+        r = (r - 0.5) * params.contrast + 0.5 + temp_r;
+        g = (g - 0.5) * params.contrast + 0.5 + temp_g;
+        b = (b - 0.5) * params.contrast + 0.5 + temp_b;
+
+        let w_lum = (0.2126 * r.clamp(0.0, 1.0)
+            + 0.7152 * g.clamp(0.0, 1.0)
+            + 0.0722 * b.clamp(0.0, 1.0))
+        .clamp(0.0, 1.0);
+        let ws = (1.0 - smoothstep(0.0, 0.55, w_lum)).clamp(0.0, 1.0);
+        let wh = smoothstep(0.45, 1.0, w_lum).clamp(0.0, 1.0);
+        let wm = (1.0 - ws - wh).clamp(0.0, 1.0);
+
+        r += ws * (params.wheel_shadow.r + params.wheel_shadow.luma)
+            + wm * (params.wheel_mid.r + params.wheel_mid.luma)
+            + wh * (params.wheel_high.r + params.wheel_high.luma);
+        g += ws * (params.wheel_shadow.g + params.wheel_shadow.luma)
+            + wm * (params.wheel_mid.g + params.wheel_mid.luma)
+            + wh * (params.wheel_high.g + params.wheel_high.luma);
+        b += ws * (params.wheel_shadow.b + params.wheel_shadow.luma)
+            + wm * (params.wheel_mid.b + params.wheel_mid.luma)
+            + wh * (params.wheel_high.b + params.wheel_high.luma);
+
+        r = r.clamp(0.0, 1.0);
+        g = g.clamp(0.0, 1.0);
+        b = b.clamp(0.0, 1.0);
+
+        if has_vib {
+            let max_c = r.max(g).max(b);
+            let min_c = r.min(g).min(b);
+            let sat_cur = max_c - min_c;
+            let vib_amt = 1.0 + params.vibrance * (1.0 - sat_cur);
+            let v_lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            r = v_lum + (r - v_lum) * vib_amt;
+            g = v_lum + (g - v_lum) * vib_amt;
+            b = v_lum + (b - v_lum) * vib_amt;
+        }
+
+        if has_sat {
+            let s_lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            r = s_lum + (r - s_lum) * params.saturation;
+            g = s_lum + (g - s_lum) * params.saturation;
+            b = s_lum + (b - s_lum) * params.saturation;
+        }
+
+        if let Some(ref lut) = params.curve_lut {
+            let ri = (r.clamp(0.0, 1.0) * 255.0).round() as usize;
+            let gi = (g.clamp(0.0, 1.0) * 255.0).round() as usize;
+            let bi = (b.clamp(0.0, 1.0) * 255.0).round() as usize;
+            r = lut[ri * 3] as f32 * (1.0 / 255.0);
+            g = lut[gi * 3 + 1] as f32 * (1.0 / 255.0);
+            b = lut[bi * 3 + 2] as f32 * (1.0 / 255.0);
+        }
+
+        if has_fade {
+            let f = params.fade.clamp(0.0, 1.0);
+            r = r * (1.0 - 0.16 * f) + 0.11 * f;
+            g = g * (1.0 - 0.16 * f) + 0.11 * f;
+            b = b * (1.0 - 0.16 * f) + 0.11 * f;
+        }
+
+        if has_vig {
+            let x = (pixel_idx % width) as f32 * inv_w;
+            let y = (pixel_idx / width) as f32 * inv_h;
+            let dx = x - 0.5;
+            let dy = y - 0.5;
+            let dist = (dx * dx + dy * dy).sqrt() * 1.4142135;
+            let vig = smoothstep(0.45, 1.15, dist);
+            let factor = 1.0 - vig * params.vignette.clamp(0.0, 1.0) * 0.85;
+            r *= factor;
+            g *= factor;
+            b *= factor;
+        }
+
+        chunk[0] = (r.clamp(0.0, 1.0) * 255.0) as u8;
+        chunk[1] = (g.clamp(0.0, 1.0) * 255.0) as u8;
+        chunk[2] = (b.clamp(0.0, 1.0) * 255.0) as u8;
     }
 }
 

@@ -14,6 +14,7 @@ import {
   ExportResult,
   exportVideo,
 } from "./renderer/videoExporter";
+import { webglShaderPipeline } from "./renderer/webglShaderPipeline";
 import {
   evaluateSpeedCurve,
   applyMotionTracking,
@@ -22,6 +23,7 @@ import {
   applyColorFilter,
   drawClipWithCutout,
   applyEffectOverlay,
+  supportsCanvasFilter,
 } from "./renderer/rendererEffects";
 import {
   drawSticker,
@@ -48,6 +50,7 @@ export { isMotionTrackingActive, setMotionTrackingActive };
 
 let activeVideoRenderer: VideoRenderer | null = null;
 let latestLiveSnapshot: string | null = null;
+let liveSnapshotThumbCanvas: HTMLCanvasElement | null = null;
 
 export function getActiveVideoRenderer(): VideoRenderer | null {
   return activeVideoRenderer;
@@ -65,19 +68,37 @@ export function pauseActiveVideoRenderer() {
 
 export function getLivePlayerCanvasSnapshot(): string | null {
   if (latestLiveSnapshot) return latestLiveSnapshot;
-  if (activeVideoRenderer && activeVideoRenderer.canvas) {
+  const source = activeVideoRenderer?.canvas ||
+    (typeof document !== "undefined"
+      ? (document.querySelector(".canvas-box canvas, canvas") as HTMLCanvasElement | null)
+      : null);
+  if (source && source.width > 0 && source.height > 0) {
     try {
-      latestLiveSnapshot = activeVideoRenderer.canvas.toDataURL("image/jpeg", 0.85);
-      return latestLiveSnapshot;
+      const maxDim = 480;
+      const scale = Math.min(1, maxDim / Math.max(source.width, source.height));
+      if (scale < 0.99 && typeof document !== "undefined") {
+        if (!liveSnapshotThumbCanvas) {
+          liveSnapshotThumbCanvas = document.createElement("canvas");
+        }
+        const snap = liveSnapshotThumbCanvas;
+        const tw = Math.max(1, Math.round(source.width * scale));
+        const th = Math.max(1, Math.round(source.height * scale));
+        if (snap.width !== tw || snap.height !== th) {
+          snap.width = tw;
+          snap.height = th;
+        }
+        const sCtx = snap.getContext("2d");
+        if (sCtx) {
+          sCtx.drawImage(source, 0, 0, tw, th);
+          const url = snap.toDataURL("image/jpeg", 0.78);
+          if (activeVideoRenderer) latestLiveSnapshot = url;
+          return url;
+        }
+      }
+      const url = source.toDataURL("image/jpeg", 0.78);
+      if (activeVideoRenderer) latestLiveSnapshot = url;
+      return url;
     } catch {}
-  }
-  if (typeof document !== "undefined") {
-    const canvas = document.querySelector(".canvas-box canvas, canvas") as HTMLCanvasElement;
-    if (canvas && canvas.width > 0 && canvas.height > 0) {
-      try {
-        return canvas.toDataURL("image/jpeg", 0.85);
-      } catch {}
-    }
   }
   return null;
 }
@@ -105,7 +126,7 @@ if (typeof window !== "undefined") {
 export class VideoRenderer {
   public canvas: HTMLCanvasElement | null;
   public ctx: CanvasRenderingContext2D | null;
-  public videoElements: Map<string, HTMLVideoElement | HTMLImageElement>;
+  public videoElements: Map<string, any>;
   public thumbnailElements: Map<string, HTMLImageElement> = new Map();
   public bgImageElements: Map<string, HTMLImageElement> = new Map();
   public lastUsedTimestamp: Map<string, number> = new Map();
@@ -116,8 +137,11 @@ export class VideoRenderer {
   public effectOffscreenCtx: CanvasRenderingContext2D | null = null;
   private maxDecoders =
     typeof navigator !== "undefined" && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
-      ? 16
-      : 32;
+      ? 5
+      : 12;
+  private _clipRenderContext: any = null;
+  private _boundPreloadClip = (c: VideoClip) => this.preloadClip(c);
+  private _boundEnsureOffscreen = (cw: number, ch: number) => this.ensureOffscreen(cw, ch);
   public previewCropClipId: string | null = null;
   public isPlaying: boolean = false;
   public isScrubbing: boolean = false;
@@ -216,8 +240,8 @@ export class VideoRenderer {
   getMediaNaturalDimensions(clipUrl: string): { width: number; height: number } | null {
     const el = this.videoElements.get(clipUrl);
     if (el) {
-      const w = (el as any).videoWidth || (el as any).naturalWidth || (el as any).width || 0;
-      const h = (el as any).videoHeight || (el as any).naturalHeight || (el as any).height || 0;
+      const w = (el as any).videoWidth || (el as any).naturalWidth || (el as any).displayWidth || (el as any).codedWidth || (el as any).width || 0;
+      const h = (el as any).videoHeight || (el as any).naturalHeight || (el as any).displayHeight || (el as any).codedHeight || (el as any).height || 0;
       if (w > 0 && h > 0) return { width: w, height: h };
     }
     for (const thumb of this.thumbnailElements.values()) {
@@ -609,7 +633,7 @@ export class VideoRenderer {
       // Pre-warm and pre-seek upcoming video clips within 1.2s lookahead window with zero allocation
       const upcomingVideoClips = this._upcomingClipsScratch;
       upcomingVideoClips.length = 0;
-      if (isPlaying) {
+      if (isPlaying && !this.isExporting) {
         for (let i = 0; i < videoClips.length; i++) {
           const c = videoClips[i];
           if (c.type === "video" && c.startTime > time && (c.startTime - time) <= 1.2) {
@@ -715,12 +739,18 @@ export class VideoRenderer {
           // 1. Check currently active video elements (skip clips with cutout enabled)
           for (const vid of activeVideos) {
             if (vid.cutout?.enabled) continue;
-            const el = this.videoElements.get(vid.id) || this.videoElements.get(vid.url);
+            const el: any = this.videoElements.get(vid.id) || this.videoElements.get(vid.url);
             if (el) {
               if (el instanceof HTMLVideoElement && (el.readyState >= 1 || el.videoWidth > 0)) {
                 media = el;
                 break;
               } else if (el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0) {
+                media = el;
+                break;
+              } else if (
+                (typeof VideoFrame !== "undefined" && el instanceof VideoFrame) ||
+                (typeof HTMLCanvasElement !== "undefined" && el instanceof HTMLCanvasElement && el.width > 0)
+              ) {
                 media = el;
                 break;
               }
@@ -736,12 +766,18 @@ export class VideoRenderer {
           if (!media && videoClips.length > 0) {
             for (const vid of videoClips) {
               if (vid.cutout?.enabled) continue;
-              const el = this.videoElements.get(vid.id) || this.videoElements.get(vid.url);
+              const el: any = this.videoElements.get(vid.id) || this.videoElements.get(vid.url);
               if (el) {
                 if (el instanceof HTMLVideoElement && (el.readyState >= 1 || el.videoWidth > 0)) {
                   media = el;
                   break;
                 } else if (el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0) {
+                  media = el;
+                  break;
+                } else if (
+                  (typeof VideoFrame !== "undefined" && el instanceof VideoFrame) ||
+                  (typeof HTMLCanvasElement !== "undefined" && el instanceof HTMLCanvasElement && el.width > 0)
+                ) {
                   media = el;
                   break;
                 }
@@ -755,8 +791,8 @@ export class VideoRenderer {
           }
 
           if (media) {
-            const mw = (media as any).videoWidth || (media as any).naturalWidth || (media as any).width || w;
-            const mh = (media as any).videoHeight || (media as any).naturalHeight || (media as any).height || h;
+            const mw = (media as any).videoWidth || (media as any).naturalWidth || (media as any).displayWidth || (media as any).codedWidth || (media as any).width || w;
+            const mh = (media as any).videoHeight || (media as any).naturalHeight || (media as any).displayHeight || (media as any).codedHeight || (media as any).height || h;
             const mediaAspect = mw / mh;
             const canvasAspect = w / h;
 
@@ -778,7 +814,25 @@ export class VideoRenderer {
             const finalX = (w - finalW) / 2;
             const finalY = (h - finalH) / 2;
 
-            // Fast downscaled offscreen blur to eliminate full-resolution Gaussian blur CPU stalls
+            // Prefer WebGL2 single-pass GPU blur background (works on Safari/WebKit without ctx.filter)
+            const gpuBlurredBg = webglShaderPipeline.processEffectPass(
+              media as any,
+              "blur_bg",
+              Math.max(0.5, blurPx / 6),
+              0,
+              160,
+              90,
+            );
+            if (gpuBlurredBg) {
+              ctx.save();
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = (this.isExporting || !isPlaying) ? "high" : "medium";
+              ctx.drawImage(gpuBlurredBg, finalX, finalY, finalW, finalH);
+              ctx.restore();
+              return;
+            }
+
+            // Fast downscaled offscreen blur fallback when WebGL2 is unavailable
             if (typeof document !== "undefined") {
               if (!this.blurCanvas) {
                 this.blurCanvas = document.createElement("canvas");
@@ -791,7 +845,9 @@ export class VideoRenderer {
                 bCtx.imageSmoothingEnabled = true;
                 bCtx.imageSmoothingQuality = "low";
                 bCtx.clearRect(0, 0, 160, 90);
-                bCtx.filter = `blur(${Math.max(2, Math.round(blurPx / 8))}px) brightness(0.72) saturate(1.2)`;
+                if (supportsCanvasFilter(bCtx)) {
+                  bCtx.filter = `blur(${Math.max(2, Math.round(blurPx / 8))}px) brightness(0.72) saturate(1.2)`;
+                }
                 bCtx.drawImage(media as any, 0, 0, 160, 90);
 
                 ctx.save();
@@ -806,7 +862,9 @@ export class VideoRenderer {
             ctx.save();
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = (this.isExporting || !isPlaying) ? "high" : "medium";
-            ctx.filter = `blur(${blurPx}px) brightness(0.72) saturate(1.2)`;
+            if (supportsCanvasFilter(ctx)) {
+              ctx.filter = `blur(${blurPx}px) brightness(0.72) saturate(1.2)`;
+            }
             ctx.drawImage(media as any, finalX, finalY, finalW, finalH);
             ctx.restore();
             return;
@@ -950,12 +1008,17 @@ export class VideoRenderer {
 
       visualItems.sort((a, b) => a.trackIndex - b.trackIndex);
 
-      visualItems.forEach((item) => {
-        const isOverridden = transientOverride && transientOverride.clipId === item.clip.id;
+      const activeFilterClip = activeEffects.find((e) => e.filter || e.type?.startsWith("filter_"));
+      const projectVideoClips = project.tracks.video || [];
+
+      for (let i = 0; i < visualItems.length; i++) {
+        const item = visualItems[i];
+        const isOverridden = Boolean(transientOverride && transientOverride.clipId === item.clip.id);
         if (item.kind === "video") {
-          const activeFilterClip = activeEffects.find((e) => e.filter || e.type?.startsWith("filter_"));
           const effectiveFilter = item.clip.filter || activeFilterClip?.filter || (activeFilterClip ? activeFilterClip.type.replace(/^filter_/, "") : undefined) || project.filter;
           const effectiveCustomLut = item.clip.customLut || activeFilterClip?.customLut || project.customLut;
+          const needsFilterOverride =
+            effectiveFilter !== item.clip.filter || effectiveCustomLut !== item.clip.customLut;
           const clipToDraw: VideoClip = isOverridden
             ? {
                 ...item.clip,
@@ -973,104 +1036,113 @@ export class VideoRenderer {
                 keyframes: undefined,
                 maskKeyframes: undefined,
               }
-            : {
-                ...item.clip,
-                filter: effectiveFilter,
-                customLut: effectiveCustomLut,
-              };
+            : needsFilterOverride
+              ? {
+                  ...item.clip,
+                  filter: effectiveFilter,
+                  customLut: effectiveCustomLut,
+                }
+              : item.clip;
           this.drawClip(ctx, clipToDraw, time, w, h, item.transitionState || null);
         } else if (item.kind === "caption") {
-        const effectiveTrack = item.clip.motionTrack?.enabled
-          ? item.clip.motionTrack
-          : project.tracks.video?.find((v) => v.motionTrack?.enabled && v.motionTrack.pinnedClipId === item.clip.id)?.motionTrack;
-        const clipToDraw: CaptionClip = isOverridden
-          ? {
-              ...item.clip,
-              position: {
-                x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.position?.x ?? 50),
-                y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.position?.y ?? 82),
-              },
-              scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.scale ?? 1.0),
-              rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.rotation ?? 0),
-              transform: {
-                ...(item.clip.transform || {}),
-                x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.transform?.x ?? item.clip.position?.x ?? 50),
-                y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.transform?.y ?? item.clip.position?.y ?? 82),
-                scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.transform?.scale ?? item.clip.scale ?? 1.0),
-                rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.transform?.rotation ?? item.clip.rotation ?? 0),
-              },
-              keyframes: undefined,
-              motionTrack: effectiveTrack || item.clip.motionTrack,
-            }
-          : {
-              ...item.clip,
-              motionTrack: effectiveTrack || item.clip.motionTrack,
-            };
-        this.drawCaptionOverlay(ctx, clipToDraw, time, w, h, isPlaying);
-      } else if (item.kind === "text") {
-        const effectiveTrack = item.clip.motionTrack?.enabled
-          ? item.clip.motionTrack
-          : project.tracks.video?.find((v) => v.motionTrack?.enabled && v.motionTrack.pinnedClipId === item.clip.id)?.motionTrack;
-        const clipToDraw: TextClip = isOverridden
-          ? {
-              ...item.clip,
-              position: {
-                x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.position?.x ?? 50),
-                y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.position?.y ?? 35),
-              },
-              scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.scale ?? 1.0),
-              rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.rotation ?? 0),
-              transform: {
-                ...(item.clip.transform || {}),
-                x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.transform?.x ?? item.clip.position?.x ?? 50),
-                y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.transform?.y ?? item.clip.position?.y ?? 35),
-                scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.transform?.scale ?? item.clip.scale ?? 1.0),
-                rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.transform?.rotation ?? item.clip.rotation ?? 0),
-              },
-              keyframes: undefined,
-              motionTrack: effectiveTrack || item.clip.motionTrack,
-            }
-          : {
-              ...item.clip,
-              motionTrack: effectiveTrack || item.clip.motionTrack,
-            };
-        this.drawTextOverlay(ctx, clipToDraw, time, w, h, isPlaying);
-      } else if (item.kind === "sticker") {
-        const effectiveTrack = item.clip.motionTrack?.enabled
-          ? item.clip.motionTrack
-          : project.tracks.video?.find((v) => v.motionTrack?.enabled && v.motionTrack.pinnedClipId === item.clip.id)?.motionTrack;
-        const clipToDraw: StickerClip = isOverridden
-          ? {
-              ...item.clip,
-              position: {
-                x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.position?.x ?? 50),
-                y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.position?.y ?? 50),
-              },
-              scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.scale ?? 1.0),
-              rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.rotation ?? 0),
-              transform: {
-                ...(item.clip.transform || {}),
-                x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.transform?.x ?? item.clip.position?.x ?? 50),
-                y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.transform?.y ?? item.clip.position?.y ?? 50),
-                scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.transform?.scale ?? item.clip.scale ?? 1.0),
-                rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.transform?.rotation ?? item.clip.rotation ?? 0),
-              },
-              keyframes: undefined,
-              motionTrack: effectiveTrack || item.clip.motionTrack,
-            }
-          : {
-              ...item.clip,
-              motionTrack: effectiveTrack || item.clip.motionTrack,
-            };
-        this.drawSticker(ctx, clipToDraw, time, w, h);
-      } else if (item.kind === "effect") {
-        if (item.clip && item.clip.type && item.clip.type !== "none" && item.clip.type !== "None") {
-          this.applyEffectOverlay(ctx, item.clip, time, w, h);
+          const effectiveTrack = item.clip.motionTrack?.enabled
+            ? item.clip.motionTrack
+            : projectVideoClips.find((v) => v.motionTrack?.enabled && v.motionTrack.pinnedClipId === item.clip.id)?.motionTrack;
+          const clipToDraw: CaptionClip = isOverridden
+            ? {
+                ...item.clip,
+                position: {
+                  x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.position?.x ?? 50),
+                  y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.position?.y ?? 82),
+                },
+                scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.scale ?? 1.0),
+                rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.rotation ?? 0),
+                transform: {
+                  ...(item.clip.transform || {}),
+                  x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.transform?.x ?? item.clip.position?.x ?? 50),
+                  y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.transform?.y ?? item.clip.position?.y ?? 82),
+                  scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.transform?.scale ?? item.clip.scale ?? 1.0),
+                  rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.transform?.rotation ?? item.clip.rotation ?? 0),
+                },
+                keyframes: undefined,
+                motionTrack: effectiveTrack || item.clip.motionTrack,
+              }
+            : effectiveTrack && effectiveTrack !== item.clip.motionTrack
+              ? {
+                  ...item.clip,
+                  motionTrack: effectiveTrack,
+                }
+              : item.clip;
+          this.drawCaptionOverlay(ctx, clipToDraw, time, w, h, isPlaying);
+        } else if (item.kind === "text") {
+          const effectiveTrack = item.clip.motionTrack?.enabled
+            ? item.clip.motionTrack
+            : projectVideoClips.find((v) => v.motionTrack?.enabled && v.motionTrack.pinnedClipId === item.clip.id)?.motionTrack;
+          const clipToDraw: TextClip = isOverridden
+            ? {
+                ...item.clip,
+                position: {
+                  x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.position?.x ?? 50),
+                  y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.position?.y ?? 35),
+                },
+                scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.scale ?? 1.0),
+                rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.rotation ?? 0),
+                transform: {
+                  ...(item.clip.transform || {}),
+                  x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.transform?.x ?? item.clip.position?.x ?? 50),
+                  y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.transform?.y ?? item.clip.position?.y ?? 35),
+                  scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.transform?.scale ?? item.clip.scale ?? 1.0),
+                  rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.transform?.rotation ?? item.clip.rotation ?? 0),
+                },
+                keyframes: undefined,
+                motionTrack: effectiveTrack || item.clip.motionTrack,
+              }
+            : effectiveTrack && effectiveTrack !== item.clip.motionTrack
+              ? {
+                  ...item.clip,
+                  motionTrack: effectiveTrack,
+                }
+              : item.clip;
+          this.drawTextOverlay(ctx, clipToDraw, time, w, h, isPlaying);
+        } else if (item.kind === "sticker") {
+          const effectiveTrack = item.clip.motionTrack?.enabled
+            ? item.clip.motionTrack
+            : projectVideoClips.find((v) => v.motionTrack?.enabled && v.motionTrack.pinnedClipId === item.clip.id)?.motionTrack;
+          const clipToDraw: StickerClip = isOverridden
+            ? {
+                ...item.clip,
+                position: {
+                  x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.position?.x ?? 50),
+                  y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.position?.y ?? 50),
+                },
+                scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.scale ?? 1.0),
+                rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.rotation ?? 0),
+                transform: {
+                  ...(item.clip.transform || {}),
+                  x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.transform?.x ?? item.clip.position?.x ?? 50),
+                  y: transientOverride!.y !== undefined ? transientOverride!.y : (item.clip.transform?.y ?? item.clip.position?.y ?? 50),
+                  scale: transientOverride!.scale !== undefined ? transientOverride!.scale : (item.clip.transform?.scale ?? item.clip.scale ?? 1.0),
+                  rotation: transientOverride!.rotation !== undefined ? transientOverride!.rotation : (item.clip.transform?.rotation ?? item.clip.rotation ?? 0),
+                },
+                keyframes: undefined,
+                motionTrack: effectiveTrack || item.clip.motionTrack,
+              }
+            : effectiveTrack && effectiveTrack !== item.clip.motionTrack
+              ? {
+                  ...item.clip,
+                  motionTrack: effectiveTrack,
+                }
+              : item.clip;
+          this.drawSticker(ctx, clipToDraw, time, w, h);
+        } else if (item.kind === "effect") {
+          if (item.clip && item.clip.type && item.clip.type !== "none" && item.clip.type !== "None") {
+            this.applyEffectOverlay(ctx, item.clip, time, w, h);
+          }
         }
       }
-    });
 
-    if (!this.isExporting && this.canvas && canvasW > 0 && canvasH > 0 && typeof document !== "undefined") {
+    // Only retain backup frame snapshot when paused/settled (avoids full-frame GPU copy 60x/sec during playback)
+    if (!this.isExporting && !this.isPlaying && this.canvas && canvasW > 0 && canvasH > 0 && typeof document !== "undefined") {
       try {
         if (!this.snapshotCanvas) {
           this.snapshotCanvas = document.createElement("canvas");
@@ -1095,11 +1167,12 @@ export class VideoRenderer {
       });
       this._clipsByTrack.clear();
       this._upcomingClipsScratch.length = 0;
-      ctx.filter = "none";
+      const hasFilterSupport = supportsCanvasFilter(ctx);
+      if (hasFilterSupport) ctx.filter = "none";
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1.0;
       ctx.restore();
-      ctx.filter = "none";
+      if (hasFilterSupport) ctx.filter = "none";
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1.0;
       latestLiveSnapshot = null;
@@ -1118,13 +1191,8 @@ export class VideoRenderer {
       this.offscreenCanvas = document.createElement("canvas");
       this.offscreenCtx = this.offscreenCanvas.getContext("2d");
     }
-    renderClipItem(
-      ctx,
-      clip,
-      time,
-      w,
-      h,
-      {
+    if (!this._clipRenderContext) {
+      this._clipRenderContext = {
         videoElements: this.videoElements,
         thumbnailElements: this.thumbnailElements,
         previewCropClipId: this.previewCropClipId,
@@ -1132,12 +1200,30 @@ export class VideoRenderer {
         offscreenCtx: this.offscreenCtx,
         canvas: this.canvas,
         onFrameNeeded: this.onFrameNeeded,
-        preloadClip: (c) => this.preloadClip(c),
-        ensureOffscreen: (cw, ch) => this.ensureOffscreen(cw, ch),
+        preloadClip: this._boundPreloadClip,
+        ensureOffscreen: this._boundEnsureOffscreen,
         isScrubbing: this.isScrubbing,
         isPlaying: this.isPlaying,
         isExporting: this.isExporting,
-      },
+      };
+    } else {
+      const rc = this._clipRenderContext;
+      rc.previewCropClipId = this.previewCropClipId;
+      rc.offscreenCanvas = this.offscreenCanvas;
+      rc.offscreenCtx = this.offscreenCtx;
+      rc.canvas = this.canvas;
+      rc.onFrameNeeded = this.onFrameNeeded;
+      rc.isScrubbing = this.isScrubbing;
+      rc.isPlaying = this.isPlaying;
+      rc.isExporting = this.isExporting;
+    }
+    renderClipItem(
+      ctx,
+      clip,
+      time,
+      w,
+      h,
+      this._clipRenderContext,
       transitionState,
     );
   }

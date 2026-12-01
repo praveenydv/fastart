@@ -7,7 +7,7 @@ import {
   Platform,
 } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { TrackingRect, TrajectoryPoint } from '../../types/project';
 import { computeVideoClipDimensions } from './playerUtils';
 
@@ -393,7 +393,7 @@ const PlayerTrackingReticleComponent: React.FC<PlayerTrackingReticleProps> = ({
                     width: isCurrent ? 12 : 5,
                     height: isCurrent ? 12 : 5,
                     borderRadius: isCurrent ? 6 : 2.5,
-                    backgroundColor: isCurrent ? '#00F2FE' : 'rgba(0, 242, 254, 0.55)',
+                    backgroundColor: isCurrent ? '#00F2FE' : 'rgba(255, 255, 255, 0.55)',
                     borderWidth: isCurrent ? 2 : 0,
                     borderColor: '#FFFFFF',
                     shadowColor: '#00F2FE',
@@ -550,7 +550,7 @@ const styles = StyleSheet.create({
   },
   reticleBox: {
     position: 'absolute',
-    backgroundColor: 'rgba(0, 242, 254, 0.08)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 4,
     cursor: 'move' as any,
   },

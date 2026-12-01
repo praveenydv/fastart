@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, StyleSheet, Text, Image } from "react-native";
 import { Image as ExpoImage } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { VideoClip } from "../types/project";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { THEME_COLORS } from "../constants/designConstants";
@@ -439,6 +439,26 @@ const VideoClipRenderer = React.memo(function VideoClipRenderer({
       />
     </View>
   );
+}, (prev, next) => {
+  if (
+    prev.uri !== next.uri ||
+    prev.clipId !== next.clipId ||
+    prev.isPlaying !== next.isPlaying ||
+    prev.isInside !== next.isInside ||
+    prev.muted !== next.muted ||
+    prev.speed !== next.speed ||
+    prev.fallbackThumbnail !== next.fallbackThumbnail ||
+    Math.abs((prev.volume ?? 1) - (next.volume ?? 1)) > 0.005 ||
+    Math.abs((prev.opacity ?? 1) - (next.opacity ?? 1)) > 0.005
+  ) {
+    return false;
+  }
+  // During active native playback, AVPlayer/ExoPlayer advances independently: only pass 2Hz coarse time
+  // updates so targetMediaTimeRef stays fresh for the 1.2s drift check without 20Hz React re-renders.
+  if (prev.isPlaying && next.isPlaying && prev.isInside && next.isInside) {
+    return Math.floor(prev.targetMediaTime * 2) === Math.floor(next.targetMediaTime * 2);
+  }
+  return Math.abs(prev.targetMediaTime - next.targetMediaTime) <= 0.004;
 });
 
 const styles = StyleSheet.create({

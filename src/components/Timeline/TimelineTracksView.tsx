@@ -7,7 +7,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { UnifiedClipItem, TRACK_ROW_HEIGHT, TRACK_ROW_HEIGHT_MOBILE, MAX_TRACKS } from "./timelineTypes";
 import { styles } from "./TimelineStyles";
 import { TimelineClipWaveform } from "./TimelineClipWaveform";
@@ -114,6 +114,567 @@ interface TimelineTracksViewProps {
   lastDragEndTimeRef?: React.MutableRefObject<number>;
 }
 
+interface TimelineRowClipCardProps {
+  clip: UnifiedClipItem;
+  nextClip: UnifiedClipItem | null;
+  trackIdx: number;
+  pxPerSec: number;
+  effectiveRowHeight: number;
+  isSelected: boolean;
+  isMobile?: boolean;
+  dragInfo: any;
+  trimInfo: any;
+  trimSide: string | null;
+  beatMarkers?: number[];
+  clipTouchStartRef: React.MutableRefObject<{ id: string; x: number; y: number; time: number } | null>;
+  clipTouchMovedRef: React.MutableRefObject<boolean>;
+  lastDragEndTimeRef?: React.MutableRefObject<number>;
+  isTimelineRecentlyScrolled?: () => boolean;
+  onSelectClip: TimelineTracksViewProps["onSelectClip"];
+  onOpenTransitions: (clipId: string) => void;
+  handleClipPress: TimelineTracksViewProps["handleClipPress"];
+  handleClipLongPress: TimelineTracksViewProps["handleClipLongPress"];
+  handleClipMouseDown: TimelineTracksViewProps["handleClipMouseDown"];
+  handleClipTouchStart: (e: any, clip: any, trackIdx: number) => void;
+  handleClipTouchMove: (e: any) => void;
+  handleClipTouchEnd: (e: any) => void;
+  handleClipTouchCancel: () => void;
+  leftTrimPanResponder: any;
+  rightTrimPanResponder: any;
+  clipMovePanResponder: any;
+  handleLeftTrimStart: TimelineTracksViewProps["handleLeftTrimStart"];
+  handleRightTrimStart: TimelineTracksViewProps["handleRightTrimStart"];
+  onOpenEditModal?: (clipId: string, clipType: string) => void;
+}
+
+const TimelineRowClipCard = React.memo(function TimelineRowClipCard({
+  clip,
+  nextClip,
+  trackIdx,
+  pxPerSec,
+  effectiveRowHeight,
+  isSelected,
+  isMobile,
+  dragInfo,
+  trimInfo,
+  trimSide,
+  beatMarkers,
+  clipTouchStartRef,
+  clipTouchMovedRef,
+  lastDragEndTimeRef,
+  isTimelineRecentlyScrolled,
+  onSelectClip,
+  onOpenTransitions,
+  handleClipPress,
+  handleClipLongPress,
+  handleClipMouseDown,
+  handleClipTouchStart,
+  handleClipTouchMove,
+  handleClipTouchEnd,
+  handleClipTouchCancel,
+  leftTrimPanResponder,
+  rightTrimPanResponder,
+  clipMovePanResponder,
+  handleLeftTrimStart,
+  handleRightTrimStart,
+  onOpenEditModal,
+}: TimelineRowClipCardProps) {
+  const isThisTrimmed = Boolean(trimInfo);
+  const isBeingDragged = Boolean(dragInfo);
+  const displayStart = isThisTrimmed
+    ? trimInfo.startTime
+    : isBeingDragged
+      ? dragInfo.currentStart
+      : clip.startTime;
+  const displayDuration = isThisTrimmed ? trimInfo.duration : clip.duration;
+  const left = displayStart * pxPerSec;
+  const width = Math.max(24, displayDuration * pxPerSec);
+  const visualOffsetY = isBeingDragged
+    ? (dragInfo.dragOffsetY ?? (trackIdx - dragInfo.currentTrack) * effectiveRowHeight)
+    : 0;
+
+  return (
+    <React.Fragment>
+      {/* Draggable Clip Card across tracks & time */}
+      <Pressable
+        {...(isMobile
+          ? {
+              delayLongPress: 380,
+              onLongPress: (e: any) => {
+                if (e?.stopPropagation) e.stopPropagation();
+                if (isBeingDragged) return;
+                if (clipTouchMovedRef.current) return;
+                if (isTimelineRecentlyScrolled?.()) return;
+                handleClipLongPress(
+                  clip.id,
+                  clip.type,
+                  clip.startTime,
+                  trackIdx,
+                  clip.duration,
+                );
+              },
+              onTouchStart: (e: any) => {
+                const touch = e.nativeEvent?.touches?.[0] || e.nativeEvent;
+                if (touch) {
+                  clipTouchStartRef.current = {
+                    id: clip.id,
+                    x: touch.clientX ?? touch.pageX ?? 0,
+                    y: touch.clientY ?? touch.pageY ?? 0,
+                    time: Date.now(),
+                  };
+                  clipTouchMovedRef.current = false;
+                }
+                if (Platform.OS !== "web") {
+                  handleClipTouchStart(e, clip, trackIdx);
+                }
+              },
+              onTouchMove: (e: any) => {
+                const touch = e.nativeEvent?.touches?.[0] || e.nativeEvent;
+                if (touch && clipTouchStartRef.current?.id === clip.id) {
+                  const curX = touch.clientX ?? touch.pageX ?? 0;
+                  const curY = touch.clientY ?? touch.pageY ?? 0;
+                  const dist = Math.hypot(
+                    curX - clipTouchStartRef.current.x,
+                    curY - clipTouchStartRef.current.y,
+                  );
+                  if (dist > 8) {
+                    clipTouchMovedRef.current = true;
+                  }
+                }
+                if (Platform.OS !== "web") {
+                  handleClipTouchMove(e);
+                }
+              },
+              onTouchEnd: (e: any) => {
+                if (Platform.OS !== "web") {
+                  handleClipTouchEnd(e);
+                }
+                setTimeout(() => {
+                  if (clipTouchStartRef.current?.id === clip.id) {
+                    clipTouchStartRef.current = null;
+                    clipTouchMovedRef.current = false;
+                  }
+                }, 120);
+              },
+              onTouchCancel: () => {
+                if (Platform.OS !== "web") {
+                  handleClipTouchCancel();
+                }
+                clipTouchStartRef.current = null;
+                clipTouchMovedRef.current = false;
+              },
+            }
+          : {})}
+        onPress={(e: any) => {
+          if (e?.stopPropagation) e.stopPropagation();
+          if (isBeingDragged) return;
+          if (isMobile && clipTouchMovedRef.current) return;
+          if (Date.now() - (lastDragEndTimeRef?.current ?? 0) < 350) return;
+          if (isMobile && isTimelineRecentlyScrolled?.()) return;
+          handleClipPress(clip.id, clip.type);
+        }}
+        {...(Platform.OS === "web" && !isMobile
+          ? {
+              className: "clip-draggable-container",
+              onMouseDown: (e: any) => {
+                if (e?.button !== 0) return;
+                if (e?.nativeEvent?.pointerType === "touch" || e?.pointerType === "touch") return;
+                handleClipMouseDown(
+                  e,
+                  clip.id,
+                  clip.type,
+                  clip.startTime,
+                  trackIdx,
+                  clip.duration,
+                );
+              },
+              onDoubleClick: (e: any) => {
+                if (e?.stopPropagation) e.stopPropagation();
+                onSelectClip(clip.id, clip.type);
+                onOpenEditModal?.(clip.id, clip.type);
+              },
+            }
+          : {})}
+        style={[
+          {
+            position: "absolute",
+            left,
+            width,
+            top: 2,
+            bottom: 2,
+            transform: [
+              { translateY: visualOffsetY },
+              { scale: isBeingDragged ? 1.03 : 1 },
+            ],
+            cursor: isBeingDragged ? "grabbing" : "grab",
+            zIndex: isBeingDragged ? 99999 : isSelected ? 20 : 6,
+            display: "flex",
+            opacity: isBeingDragged ? 0.95 : 1,
+            shadowColor: isBeingDragged ? clip.accentColor : "#000000",
+            shadowOffset: {
+              width: 0,
+              height: isBeingDragged ? 6 : 1,
+            },
+            shadowOpacity: isBeingDragged ? 0.45 : 0.2,
+            shadowRadius: isBeingDragged ? 10 : 2,
+            elevation: isBeingDragged ? 99 : 2,
+            touchAction: isBeingDragged ? "none" : ("pan-x pan-y" as any),
+            userSelect: "none",
+            WebkitUserSelect: "none",
+          } as any,
+        ]}
+      >
+        <View
+          style={[
+            styles.universalClipCard,
+            {
+              borderColor:
+                isBeingDragged && dragInfo?.isInsertingNewTrack
+                  ? "#FFFFFF"
+                  : isSelected || isBeingDragged
+                    ? clip.accentColor
+                    : "rgba(255, 255, 255, 0.08)",
+              borderWidth: isSelected || isBeingDragged ? 1.5 : 0.5,
+              backgroundColor: clip.bgColor,
+            },
+            (isSelected || isBeingDragged) && [
+              styles.clipSelectedUniversal,
+              {
+                borderColor:
+                  isBeingDragged && dragInfo?.isInsertingNewTrack
+                    ? "#FFFFFF"
+                    : clip.accentColor,
+                shadowColor:
+                  isBeingDragged && dragInfo?.isInsertingNewTrack
+                    ? "#FFFFFF"
+                    : clip.accentColor,
+              },
+            ],
+          ]}
+        >
+          {/* Left Trim Handle */}
+          {isSelected && (
+            <View
+              {...leftTrimPanResponder.panHandlers}
+              {...(Platform.OS === "web"
+                ? {
+                    className: "trim-handle-box",
+                    onMouseDown: (e: any) => {
+                      e.stopPropagation?.();
+                      e.nativeEvent?.stopPropagation?.();
+                      handleLeftTrimStart(
+                        e,
+                        clip.id,
+                        clip.startTime,
+                        clip.duration,
+                        clip.rawClip?.trimIn || 0,
+                        trackIdx,
+                      );
+                    },
+                  }
+                : {})}
+              hitSlop={{ top: 18, bottom: 18, left: 18, right: 18 }}
+              style={[
+                styles.trimHandleBoxLeft,
+                trimSide === "left" && styles.trimHandleBoxActive,
+              ]}
+            >
+              <View
+                style={[
+                  styles.universalTrimHandle,
+                  styles.universalTrimHandleLeft,
+                  { backgroundColor: clip.accentColor },
+                  trimSide === "left" && styles.universalTrimHandleActive,
+                ]}
+              >
+                <View style={styles.trimGripBar} />
+                <View style={[styles.trimGripBar, { marginLeft: 2 }]} />
+              </View>
+            </View>
+          )}
+
+          {/* Center Move Grip Bar */}
+          {isSelected && (
+            <View
+              {...clipMovePanResponder.panHandlers}
+              style={[styles.clipMoveGripBox, width < 64 && { left: 8, right: 8 }]}
+              hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+            >
+              <View style={[styles.clipMoveGripPill, { backgroundColor: clip.accentColor }]}>
+                <Ionicons name="reorder-two-outline" size={9} color="#000000" />
+              </View>
+            </View>
+          )}
+
+          {/* Video & Image Thumbnail Filmstrip Preview */}
+          <TimelineClipPreview clip={clip} width={width} />
+
+          {/* Audio Waveform visualization */}
+          {(clip.type === "video" || clip.type === "audio") && (
+            <TimelineClipWaveform
+              clip={clip}
+              width={width}
+              isSelected={isSelected || isBeingDragged}
+            />
+          )}
+
+          {/* Inner Content by Clip Type */}
+          <View style={[styles.universalClipInner, isSelected && { paddingHorizontal: 22 }]}>
+            <View
+              style={[
+                styles.clipIconBadge,
+                clip.type === "video"
+                  ? {
+                      backgroundColor: "rgba(0, 0, 0, 0.65)",
+                      borderWidth: 1,
+                      borderColor: "rgba(255, 255, 255, 0.2)",
+                    }
+                  : { backgroundColor: clip.accentColor },
+              ]}
+            >
+              <Ionicons name={clip.iconName} size={11} color="#FFFFFF" />
+            </View>
+
+            <View style={{ flex: 1, paddingHorizontal: 4, justifyContent: "center" }}>
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <Text style={styles.clipTitleText} numberOfLines={1}>
+                  {clip.title}
+                </Text>
+                {clip.type === "video" &&
+                  mediaHasAudioTrack(clip) &&
+                  (clip.rawClip?.volume === 0 || clip.rawClip?.muted ? (
+                    <Ionicons
+                      name="volume-mute-outline"
+                      size={10}
+                      color="#F87171"
+                      style={{ marginLeft: 3 }}
+                    />
+                  ) : (
+                    <Ionicons
+                      name="volume-medium-outline"
+                      size={10}
+                      color="#A1A1AA"
+                      style={{ marginLeft: 3 }}
+                    />
+                  ))}
+              </View>
+              <Text style={styles.clipDurationSubtext} numberOfLines={1}>
+                {displayDuration.toFixed(2)}s
+                {clip.rawClip?.speed && clip.rawClip.speed !== 1
+                  ? ` • ${clip.rawClip.speed}x`
+                  : ""}
+              </Text>
+            </View>
+
+            {(clip.type === "video" || clip.type === "photo") &&
+              clip.rawClip?.filter &&
+              clip.rawClip?.filter !== "normal" && (
+                <View style={styles.filterTag}>
+                  <Text style={styles.filterTagText}>FILTER</Text>
+                </View>
+              )}
+          </View>
+
+          {/* Keyframe Diamond Markers */}
+          {clip.rawClip?.keyframes && clip.rawClip.keyframes.length > 0 && (
+            <View style={[StyleSheet.absoluteFill, { zIndex: 60 }]} pointerEvents="none">
+              {clip.rawClip.keyframes.map((kf: any, kfIdx: number) => {
+                const kfPos = kf.time * pxPerSec;
+                if (kfPos < 0 || kfPos > width) return null;
+                return (
+                  <View
+                    key={`kf-${kfIdx}`}
+                    style={[
+                      styles.timelineKfMarker,
+                      { left: Math.max(2, Math.min(width - 16, kfPos - 7)) },
+                      isSelected && styles.timelineKfMarkerActive,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.timelineKfMarkerInner,
+                        isSelected && { backgroundColor: "#FFFFFF" },
+                      ]}
+                    />
+                  </View>
+                );
+              })}
+            </View>
+          )}
+
+          {/* Audio Fade In/Out Visual Overlays */}
+          {clip.type === "audio" && (
+            <View style={[StyleSheet.absoluteFill, { zIndex: 55 }]} pointerEvents="none">
+              {clip.rawClip?.fadeIn && clip.rawClip.fadeIn > 0 ? (
+                <View
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: Math.min(width * 0.5, clip.rawClip.fadeIn * pxPerSec),
+                    backgroundColor: "rgba(255, 255, 255, 0.12)",
+                    borderRightWidth: 1.5,
+                    borderRightColor: "rgba(255, 255, 255, 0.6)",
+                    borderStyle: "dashed",
+                    justifyContent: "flex-end",
+                    paddingLeft: 2,
+                    paddingBottom: 2,
+                  }}
+                >
+                  <Text style={{ color: "rgba(255, 255, 255, 0.7)", fontSize: 8, fontWeight: "700" }}>
+                    ▲ {clip.rawClip.fadeIn}s
+                  </Text>
+                </View>
+              ) : null}
+              {clip.rawClip?.fadeOut && clip.rawClip.fadeOut > 0 ? (
+                <View
+                  style={{
+                    position: "absolute",
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: Math.min(width * 0.5, clip.rawClip.fadeOut * pxPerSec),
+                    backgroundColor: "rgba(255, 255, 255, 0.12)",
+                    borderLeftWidth: 1.5,
+                    borderLeftColor: "rgba(255, 255, 255, 0.6)",
+                    borderStyle: "dashed",
+                    alignItems: "flex-end",
+                    justifyContent: "flex-end",
+                    paddingRight: 2,
+                    paddingBottom: 2,
+                  }}
+                >
+                  <Text style={{ color: "rgba(255, 255, 255, 0.7)", fontSize: 8, fontWeight: "700" }}>
+                    ▼ {clip.rawClip.fadeOut}s
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          )}
+
+          {/* CapCut Yellow Beat Markers */}
+          {beatMarkers &&
+            beatMarkers.length > 0 &&
+            (clip.type === "audio" ||
+              (clip.type === "video" && mediaHasAudioTrack(clip))) && (
+              <View style={[StyleSheet.absoluteFill, { zIndex: 65 }]} pointerEvents="none">
+                {beatMarkers.map((beatTime, bIdx) => {
+                  if (
+                    beatTime < clip.startTime - 0.05 ||
+                    beatTime > clip.startTime + clip.duration + 0.05
+                  ) {
+                    return null;
+                  }
+                  const beatPos = (beatTime - clip.startTime) * pxPerSec;
+                  if (beatPos < 0 || beatPos > width) return null;
+                  return (
+                    <View
+                      key={`beat-${bIdx}`}
+                      style={{
+                        position: "absolute",
+                        left: Math.max(0, Math.min(width - 8, beatPos - 4)),
+                        bottom: 3,
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: "#FFE600",
+                        borderWidth: 1,
+                        borderColor: "#000000",
+                        shadowColor: "#FFE600",
+                        shadowOffset: { width: 0, height: 0 },
+                        shadowOpacity: 0.9,
+                        shadowRadius: 3,
+                        elevation: 4,
+                      }}
+                    />
+                  );
+                })}
+              </View>
+            )}
+
+          {/* Right Trim Handle */}
+          {isSelected && (
+            <View
+              {...rightTrimPanResponder.panHandlers}
+              {...(Platform.OS === "web"
+                ? {
+                    className: "trim-handle-box",
+                    onMouseDown: (e: any) => {
+                      e.stopPropagation?.();
+                      e.nativeEvent?.stopPropagation?.();
+                      handleRightTrimStart(
+                        e,
+                        clip.id,
+                        clip.startTime,
+                        clip.duration,
+                        clip.rawClip?.trimOut || clip.duration,
+                        trackIdx,
+                      );
+                    },
+                  }
+                : {})}
+              hitSlop={{ top: 18, bottom: 18, left: 18, right: 18 }}
+              style={[
+                styles.trimHandleBoxRight,
+                trimSide === "right" && styles.trimHandleBoxActive,
+              ]}
+            >
+              <View
+                style={[
+                  styles.universalTrimHandle,
+                  styles.universalTrimHandleRight,
+                  { backgroundColor: clip.accentColor },
+                  trimSide === "right" && styles.universalTrimHandleActive,
+                ]}
+              >
+                <View style={styles.trimGripBar} />
+                <View style={[styles.trimGripBar, { marginLeft: 2 }]} />
+              </View>
+            </View>
+          )}
+        </View>
+      </Pressable>
+
+      {/* Transition Cut Button between adjacent video clips on same track */}
+      {clip.type === "video" &&
+        nextClip &&
+        nextClip.type === "video" &&
+        Math.abs(nextClip.startTime - (clip.startTime + clip.duration)) < 0.25 && (
+          <TouchableOpacity
+            style={[
+              styles.transitionButton,
+              { left: (clip.startTime + clip.duration) * pxPerSec - 11 },
+              Boolean(
+                clip.rawClip?.transition?.type &&
+                  clip.rawClip?.transition?.type !== "none",
+              ) && styles.transitionButtonActive,
+            ]}
+            onPress={() => onOpenTransitions(clip.id)}
+            activeOpacity={0.8}
+            accessibilityLabel="Transition between clips"
+          >
+            <Ionicons
+              name={
+                clip.rawClip?.transition?.type &&
+                clip.rawClip?.transition?.type !== "none"
+                  ? "flash"
+                  : "swap-horizontal"
+              }
+              size={11}
+              color={
+                clip.rawClip?.transition?.type &&
+                clip.rawClip?.transition?.type !== "none"
+                  ? "#FFFFFF"
+                  : "#71717A"
+              }
+            />
+          </TouchableOpacity>
+        )}
+    </React.Fragment>
+  );
+});
+
 const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
   hiddenTracks,
   beatMarkers,
@@ -192,9 +753,9 @@ const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
               {
                 height: effectiveRowHeight,
                 borderStyle: "dashed",
-                borderColor: "#00F2FE",
+                borderColor: "#FFFFFF",
                 borderWidth: 1.5,
-                backgroundColor: "rgba(0, 242, 254, 0.12)",
+                backgroundColor: "rgba(255, 255, 255, 0.12)",
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
@@ -217,8 +778,8 @@ const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
                 borderRadius: 4,
                 borderWidth: 1.5,
                 borderStyle: "dashed",
-                borderColor: "#00F2FE",
-                backgroundColor: "rgba(0, 242, 254, 0.18)",
+                borderColor: "#FFFFFF",
+                backgroundColor: "rgba(255, 255, 255, 0.18)",
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
@@ -228,7 +789,7 @@ const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
               <Ionicons
                 name="add-circle"
                 size={13}
-                color="#00F2FE"
+                color="#FFFFFF"
                 style={{ marginRight: 4 }}
               />
               <Text
@@ -312,14 +873,14 @@ const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
                         left: 0,
                         right: 0,
                         height: 4,
-                        backgroundColor: "#00F2FE",
+                        backgroundColor: "#FFFFFF",
                         zIndex: 99999,
                         flexDirection: "row",
                         alignItems: "center",
                         ...(Platform.OS === "web"
                           ? {
                               boxShadow:
-                                "0 0 12px rgba(0, 242, 254, 0.8), 0 0 4px #FFFFFF",
+                                "0 0 12px rgba(255, 255, 255, 0.8), 0 0 4px #FFFFFF",
                             }
                           : {}),
                       }}
@@ -394,10 +955,10 @@ const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
                       borderWidth: 1.5,
                       borderStyle: "dashed",
                       borderColor: dragState.isInsertingNewTrack
-                        ? "#00F2FE"
+                        ? "#FFFFFF"
                         : "#FFFFFF",
                       backgroundColor: dragState.isInsertingNewTrack
-                        ? "rgba(0, 242, 254, 0.18)"
+                        ? "rgba(255, 255, 255, 0.18)"
                         : "rgba(255, 255, 255, 0.10)",
                       zIndex: 10,
                       flexDirection: "row",
@@ -414,7 +975,7 @@ const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
                       }
                       size={12}
                       color={
-                        dragState.isInsertingNewTrack ? "#00F2FE" : "#FFFFFF"
+                        dragState.isInsertingNewTrack ? "#FFFFFF" : "#FFFFFF"
                       }
                       style={{ marginRight: 4 }}
                     />
@@ -481,627 +1042,50 @@ const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
                 </View>
               )}
 
-              {/* Render all clips in this track */}
-              {visibleRowClips.map((clip, clipIndexInRow) => {
-                const isThisTrimmed =
-                  activeTrimDelta && activeTrimDelta.clipId === clip.id;
-                const isBeingDragged =
-                  dragState && dragState.clipId === clip.id;
-                const displayStart = isThisTrimmed
-                  ? activeTrimDelta.startTime
-                  : isBeingDragged
-                    ? dragState.currentStart
-                    : clip.startTime;
-                const displayDuration = isThisTrimmed
-                  ? activeTrimDelta.duration
-                  : clip.duration;
-                const left = displayStart * pxPerSec;
-                const width = Math.max(24, displayDuration * pxPerSec);
-                const isSelected = selectedClipId === clip.id;
-
-                const visualOffsetY = isBeingDragged
-                  ? (dragState.dragOffsetY ??
-                    (trackIdx - dragState.currentTrack) * effectiveRowHeight)
-                  : 0;
-
-                return (
-                  <React.Fragment key={clip.id}>
-                    {/* Draggable Clip Card across tracks & time */}
-                    <Pressable
-                      {...(isMobile
-                        ? {
-                            delayLongPress: 380,
-                            onLongPress: (e: any) => {
-                              if (e?.stopPropagation) e.stopPropagation();
-                              if (isBeingDragged) return;
-                              if (clipTouchMovedRef.current) return;
-                              if (isTimelineRecentlyScrolled?.()) return;
-                              handleClipLongPress(
-                                clip.id,
-                                clip.type,
-                                clip.startTime,
-                                trackIdx,
-                                clip.duration,
-                              );
-                            },
-                            onTouchStart: (e: any) => {
-                              const touch = e.nativeEvent?.touches?.[0] || e.nativeEvent;
-                              if (touch) {
-                                clipTouchStartRef.current = {
-                                  id: clip.id,
-                                  x: touch.clientX ?? touch.pageX ?? 0,
-                                  y: touch.clientY ?? touch.pageY ?? 0,
-                                  time: Date.now(),
-                                };
-                                clipTouchMovedRef.current = false;
-                              }
-                              if (Platform.OS !== "web") {
-                                handleClipTouchStart(e, clip, trackIdx);
-                              }
-                            },
-                            onTouchMove: (e: any) => {
-                              const touch = e.nativeEvent?.touches?.[0] || e.nativeEvent;
-                              if (touch && clipTouchStartRef.current?.id === clip.id) {
-                                const curX = touch.clientX ?? touch.pageX ?? 0;
-                                const curY = touch.clientY ?? touch.pageY ?? 0;
-                                const dist = Math.hypot(
-                                  curX - clipTouchStartRef.current.x,
-                                  curY - clipTouchStartRef.current.y,
-                                );
-                                if (dist > 8) {
-                                  clipTouchMovedRef.current = true;
-                                }
-                              }
-                              if (Platform.OS !== "web") {
-                                handleClipTouchMove(e);
-                              }
-                            },
-                            onTouchEnd: (e: any) => {
-                              if (Platform.OS !== "web") {
-                                handleClipTouchEnd(e);
-                              }
-                              setTimeout(() => {
-                                if (clipTouchStartRef.current?.id === clip.id) {
-                                  clipTouchStartRef.current = null;
-                                  clipTouchMovedRef.current = false;
-                                }
-                              }, 120);
-                            },
-                            onTouchCancel: () => {
-                              if (Platform.OS !== "web") {
-                                handleClipTouchCancel();
-                              }
-                              clipTouchStartRef.current = null;
-                              clipTouchMovedRef.current = false;
-                            },
-                          }
-                        : {})}
-                      onPress={(e: any) => {
-                        if (e?.stopPropagation) e.stopPropagation();
-                        if (isBeingDragged) return;
-                        if (isMobile && clipTouchMovedRef.current) return;
-                        if (Date.now() - (lastDragEndTimeRef?.current ?? 0) < 350) return;
-                        if (isMobile && isTimelineRecentlyScrolled?.()) return;
-                        handleClipPress(clip.id, clip.type);
-                      }}
-                      {...(Platform.OS === "web" && !isMobile
-                        ? {
-                            className: "clip-draggable-container",
-                            onMouseDown: (e: any) => {
-                              if (e?.button !== 0) return;
-                              if (e?.nativeEvent?.pointerType === "touch" || e?.pointerType === "touch") return;
-                              handleClipMouseDown(
-                                e,
-                                clip.id,
-                                clip.type,
-                                clip.startTime,
-                                trackIdx,
-                                clip.duration,
-                              );
-                            },
-                            onDoubleClick: (e: any) => {
-                              if (e?.stopPropagation) e.stopPropagation();
-                              onSelectClip(clip.id, clip.type);
-                              onOpenEditModal?.(clip.id, clip.type);
-                            },
-                          }
-                        : {})}
-                      style={[
-                        {
-                          position: "absolute",
-                          left,
-                          width,
-                          top: 2,
-                          bottom: 2,
-                          transform: [
-                            { translateY: visualOffsetY },
-                            { scale: isBeingDragged ? 1.03 : 1 },
-                          ],
-                          cursor: isBeingDragged ? "grabbing" : "grab",
-                          zIndex: isBeingDragged ? 99999 : isSelected ? 20 : 6,
-                          display: "flex",
-                          opacity: isBeingDragged ? 0.95 : 1,
-                          shadowColor: isBeingDragged
-                            ? clip.accentColor
-                            : "#000000",
-                          shadowOffset: {
-                            width: 0,
-                            height: isBeingDragged ? 6 : 1,
-                          },
-                          shadowOpacity: isBeingDragged ? 0.45 : 0.2,
-                          shadowRadius: isBeingDragged ? 10 : 2,
-                          elevation: isBeingDragged ? 99 : 2,
-                          touchAction: isBeingDragged
-                            ? "none"
-                            : ("pan-x pan-y" as any),
-                          userSelect: "none",
-                          WebkitUserSelect: "none",
-                        } as any,
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.universalClipCard,
-                          {
-                            borderColor:
-                              isBeingDragged && dragState?.isInsertingNewTrack
-                                ? "#FFFFFF"
-                                : isSelected || isBeingDragged
-                                  ? clip.accentColor
-                                  : "rgba(255, 255, 255, 0.08)",
-                            borderWidth:
-                              isSelected || isBeingDragged ? 1.5 : 0.5,
-                            backgroundColor: clip.bgColor,
-                          },
-                          (isSelected || isBeingDragged) && [
-                            styles.clipSelectedUniversal,
-                            {
-                              borderColor:
-                                isBeingDragged && dragState?.isInsertingNewTrack
-                                  ? "#FFFFFF"
-                                  : clip.accentColor,
-                              shadowColor:
-                                isBeingDragged && dragState?.isInsertingNewTrack
-                                  ? "#FFFFFF"
-                                  : clip.accentColor,
-                            },
-                          ],
-                        ]}
-                      >
-                        {/* Left Trim Handle */}
-                        {isSelected && (
-                          <View
-                            {...leftTrimPanResponder.panHandlers}
-                            {...(Platform.OS === "web"
-                              ? {
-                                  className: "trim-handle-box",
-                                  onMouseDown: (e: any) => {
-                                    e.stopPropagation?.();
-                                    e.nativeEvent?.stopPropagation?.();
-                                    handleLeftTrimStart(
-                                      e,
-                                      clip.id,
-                                      clip.startTime,
-                                      clip.duration,
-                                      clip.rawClip?.trimIn || 0,
-                                      trackIdx,
-                                    );
-                                  },
-                                }
-                              : {})}
-                            hitSlop={{
-                              top: 18,
-                              bottom: 18,
-                              left: 18,
-                              right: 18,
-                            }}
-                            style={[
-                              styles.trimHandleBoxLeft,
-                              activeTrimming?.clipId === clip.id &&
-                                activeTrimming?.side === "left" &&
-                                styles.trimHandleBoxActive,
-                            ]}
-                          >
-                            <View
-                              style={[
-                                styles.universalTrimHandle,
-                                styles.universalTrimHandleLeft,
-                                { backgroundColor: clip.accentColor },
-                                activeTrimming?.clipId === clip.id &&
-                                  activeTrimming?.side === "left" &&
-                                  styles.universalTrimHandleActive,
-                              ]}
-                            >
-                              <View style={styles.trimGripBar} />
-                              <View
-                                style={[styles.trimGripBar, { marginLeft: 2 }]}
-                              />
-                            </View>
-                          </View>
-                        )}
-
-                        {/* Center Move Grip Bar */}
-                        {isSelected && (
-                          <View
-                            {...clipMovePanResponder.panHandlers}
-                            style={[
-                              styles.clipMoveGripBox,
-                              width < 64 && { left: 8, right: 8 },
-                            ]}
-                            hitSlop={{
-                              top: 12,
-                              bottom: 12,
-                              left: 16,
-                              right: 16,
-                            }}
-                          >
-                            <View
-                              style={[
-                                styles.clipMoveGripPill,
-                                { backgroundColor: clip.accentColor },
-                              ]}
-                            >
-                              <Ionicons
-                                name="reorder-two-outline"
-                                size={9}
-                                color="#000000"
-                              />
-                            </View>
-                          </View>
-                        )}
-
-                        {/* Video & Image Thumbnail Filmstrip Preview */}
-                        <TimelineClipPreview clip={clip} width={width} />
-
-                        {/* Audio Waveform visualization (renders in audio clips & video clips with audio) */}
-                        {(clip.type === "video" || clip.type === "audio") && (
-                          <TimelineClipWaveform
-                            clip={clip}
-                            width={width}
-                            isSelected={isSelected || isBeingDragged}
-                          />
-                        )}
-
-                        {/* Inner Content by Clip Type */}
-                        <View
-                          style={[
-                            styles.universalClipInner,
-                            isSelected && { paddingHorizontal: 22 },
-                          ]}
-                        >
-                          {/* Type Icon Badge */}
-                          <View
-                            style={[
-                              styles.clipIconBadge,
-                              clip.type === "video"
-                                ? {
-                                    backgroundColor: "rgba(0, 0, 0, 0.65)",
-                                    borderWidth: 1,
-                                    borderColor: "rgba(255, 255, 255, 0.2)",
-                                  }
-                                : { backgroundColor: clip.accentColor },
-                            ]}
-                          >
-                            <Ionicons
-                              name={clip.iconName}
-                              size={11}
-                              color="#FFFFFF"
-                            />
-                          </View>
-
-                          {/* Title and Duration */}
-                          <View
-                            style={{
-                              flex: 1,
-                              paddingHorizontal: 4,
-                              justifyContent: "center",
-                            }}
-                          >
-                            <View
-                              style={{
-                                flexDirection: "row",
-                                alignItems: "center",
-                              }}
-                            >
-                              <Text
-                                style={styles.clipTitleText}
-                                numberOfLines={1}
-                              >
-                                {clip.title}
-                              </Text>
-                              {clip.type === "video" &&
-                                mediaHasAudioTrack(clip) &&
-                                (clip.rawClip?.volume === 0 ||
-                                clip.rawClip?.muted ? (
-                                  <Ionicons
-                                    name="volume-mute-outline"
-                                    size={10}
-                                    color="#F87171"
-                                    style={{ marginLeft: 3 }}
-                                  />
-                                ) : (
-                                  <Ionicons
-                                    name="volume-medium-outline"
-                                    size={10}
-                                    color="#A1A1AA"
-                                    style={{ marginLeft: 3 }}
-                                  />
-                                ))}
-                            </View>
-                            <Text
-                              style={styles.clipDurationSubtext}
-                              numberOfLines={1}
-                            >
-                              {displayDuration.toFixed(2)}s
-                              {clip.rawClip?.speed && clip.rawClip.speed !== 1
-                                ? ` • ${clip.rawClip.speed}x`
-                                : ""}
-                            </Text>
-                          </View>
-
-                          {/* Filter indicator */}
-                          {(clip.type === "video" || clip.type === "photo") &&
-                            clip.rawClip?.filter &&
-                            clip.rawClip?.filter !== "normal" && (
-                              <View style={styles.filterTag}>
-                                <Text style={styles.filterTagText}>FILTER</Text>
-                              </View>
-                            )}
-                        </View>
-
-                        {/* Keyframe Diamond Markers */}
-                        {clip.rawClip?.keyframes &&
-                          clip.rawClip.keyframes.length > 0 && (
-                            <View
-                              style={[StyleSheet.absoluteFill, { zIndex: 60 }]}
-                              pointerEvents="none"
-                            >
-                              {clip.rawClip.keyframes.map(
-                                (kf: any, kfIdx: number) => {
-                                  const kfPos = kf.time * pxPerSec;
-                                  if (kfPos < 0 || kfPos > width) return null;
-                                  const isPlayheadNear = isSelected;
-                                  return (
-                                    <View
-                                      key={`kf-${kfIdx}`}
-                                      style={[
-                                        styles.timelineKfMarker,
-                                        {
-                                          left: Math.max(
-                                            2,
-                                            Math.min(width - 16, kfPos - 7),
-                                          ),
-                                        },
-                                        isPlayheadNear &&
-                                          styles.timelineKfMarkerActive,
-                                      ]}
-                                    >
-                                      <View
-                                        style={[
-                                          styles.timelineKfMarkerInner,
-                                          isPlayheadNear && {
-                                            backgroundColor: "#FFFFFF",
-                                          },
-                                        ]}
-                                      />
-                                    </View>
-                                  );
-                                },
-                              )}
-                            </View>
-                          )}
-
-                        {/* Audio Fade In/Out Visual Overlays */}
-                        {clip.type === "audio" && (
-                          <View
-                            style={[StyleSheet.absoluteFill, { zIndex: 55 }]}
-                            pointerEvents="none"
-                          >
-                            {/* Fade In visual indicator */}
-                            {clip.rawClip?.fadeIn && clip.rawClip.fadeIn > 0 ? (
-                              <View
-                                style={{
-                                  position: "absolute",
-                                  left: 0,
-                                  top: 0,
-                                  bottom: 0,
-                                  width: Math.min(width * 0.5, clip.rawClip.fadeIn * pxPerSec),
-                                  backgroundColor: "rgba(255, 255, 255, 0.12)",
-                                  borderRightWidth: 1.5,
-                                  borderRightColor: "rgba(255, 255, 255, 0.6)",
-                                  borderStyle: "dashed",
-                                  justifyContent: "flex-end",
-                                  paddingLeft: 2,
-                                  paddingBottom: 2,
-                                }}
-                              >
-                                <Text
-                                  style={{
-                                    color: "rgba(255, 255, 255, 0.7)",
-                                    fontSize: 8,
-                                    fontWeight: "700",
-                                  }}
-                                >
-                                  ▲ {clip.rawClip.fadeIn}s
-                                </Text>
-                              </View>
-                            ) : null}
-                            {/* Fade Out visual indicator */}
-                            {clip.rawClip?.fadeOut && clip.rawClip.fadeOut > 0 ? (
-                              <View
-                                style={{
-                                  position: "absolute",
-                                  right: 0,
-                                  top: 0,
-                                  bottom: 0,
-                                  width: Math.min(width * 0.5, clip.rawClip.fadeOut * pxPerSec),
-                                  backgroundColor: "rgba(255, 255, 255, 0.12)",
-                                  borderLeftWidth: 1.5,
-                                  borderLeftColor: "rgba(255, 255, 255, 0.6)",
-                                  borderStyle: "dashed",
-                                  alignItems: "flex-end",
-                                  justifyContent: "flex-end",
-                                  paddingRight: 2,
-                                  paddingBottom: 2,
-                                }}
-                              >
-                                <Text
-                                  style={{
-                                    color: "rgba(255, 255, 255, 0.7)",
-                                    fontSize: 8,
-                                    fontWeight: "700",
-                                  }}
-                                >
-                                  ▼ {clip.rawClip.fadeOut}s
-                                </Text>
-                              </View>
-                            ) : null}
-                          </View>
-                        )}
-
-                        {/* CapCut Yellow Beat Markers */}
-                        {beatMarkers &&
-                          beatMarkers.length > 0 &&
-                          (clip.type === "audio" ||
-                            (clip.type === "video" && mediaHasAudioTrack(clip))) && (
-                            <View
-                              style={[StyleSheet.absoluteFill, { zIndex: 65 }]}
-                              pointerEvents="none"
-                            >
-                              {beatMarkers.map((beatTime, bIdx) => {
-                                if (
-                                  beatTime < clip.startTime - 0.05 ||
-                                  beatTime > clip.startTime + clip.duration + 0.05
-                                ) {
-                                  return null;
-                                }
-                                const beatPos =
-                                  (beatTime - clip.startTime) * pxPerSec;
-                                if (beatPos < 0 || beatPos > width) return null;
-                                return (
-                                  <View
-                                    key={`beat-${bIdx}`}
-                                    style={{
-                                      position: "absolute",
-                                      left: Math.max(0, Math.min(width - 8, beatPos - 4)),
-                                      bottom: 3,
-                                      width: 8,
-                                      height: 8,
-                                      borderRadius: 4,
-                                      backgroundColor: "#FFE600",
-                                      borderWidth: 1,
-                                      borderColor: "#000000",
-                                      shadowColor: "#FFE600",
-                                      shadowOffset: { width: 0, height: 0 },
-                                      shadowOpacity: 0.9,
-                                      shadowRadius: 3,
-                                      elevation: 4,
-                                    }}
-                                  />
-                                );
-                              })}
-                            </View>
-                          )}
-
-                        {/* Right Trim Handle */}
-                        {isSelected && (
-                          <View
-                            {...rightTrimPanResponder.panHandlers}
-                            {...(Platform.OS === "web"
-                              ? {
-                                  className: "trim-handle-box",
-                                  onMouseDown: (e: any) => {
-                                    e.stopPropagation?.();
-                                    e.nativeEvent?.stopPropagation?.();
-                                    handleRightTrimStart(
-                                      e,
-                                      clip.id,
-                                      clip.startTime,
-                                      clip.duration,
-                                      clip.rawClip?.trimOut || clip.duration,
-                                      trackIdx,
-                                    );
-                                  },
-                                }
-                              : {})}
-                            hitSlop={{
-                              top: 18,
-                              bottom: 18,
-                              left: 18,
-                              right: 18,
-                            }}
-                            style={[
-                              styles.trimHandleBoxRight,
-                              activeTrimming?.clipId === clip.id &&
-                                activeTrimming?.side === "right" &&
-                                styles.trimHandleBoxActive,
-                            ]}
-                          >
-                            <View
-                              style={[
-                                styles.universalTrimHandle,
-                                styles.universalTrimHandleRight,
-                                { backgroundColor: clip.accentColor },
-                                activeTrimming?.clipId === clip.id &&
-                                  activeTrimming?.side === "right" &&
-                                  styles.universalTrimHandleActive,
-                              ]}
-                            >
-                              <View style={styles.trimGripBar} />
-                              <View
-                                style={[styles.trimGripBar, { marginLeft: 2 }]}
-                              />
-                            </View>
-                          </View>
-                        )}
-                      </View>
-                    </Pressable>
-
-                    {/* Transition Cut Button between adjacent video clips on same track */}
-                    {clip.type === "video" &&
-                      clipIndexInRow < rowClips.length - 1 &&
-                      rowClips[clipIndexInRow + 1].type === "video" &&
-                      Math.abs(
-                        rowClips[clipIndexInRow + 1].startTime -
-                          (clip.startTime + clip.duration),
-                      ) < 0.25 && (
-                        <TouchableOpacity
-                          style={[
-                            styles.transitionButton,
-                            {
-                              left:
-                                (clip.startTime + clip.duration) * pxPerSec -
-                                11,
-                            },
-                            Boolean(
-                              clip.rawClip?.transition?.type &&
-                              clip.rawClip?.transition?.type !== "none",
-                            ) && styles.transitionButtonActive,
-                          ]}
-                          onPress={() => onOpenTransitions(clip.id)}
-                          activeOpacity={0.8}
-                          accessibilityLabel="Transition between clips"
-                        >
-                          <Ionicons
-                            name={
-                              clip.rawClip?.transition?.type &&
-                              clip.rawClip?.transition?.type !== "none"
-                                ? "flash"
-                                : "swap-horizontal"
-                            }
-                            size={11}
-                            color={
-                              clip.rawClip?.transition?.type &&
-                              clip.rawClip?.transition?.type !== "none"
-                                ? "#00F2FE"
-                                : "#71717A"
-                            }
-                          />
-                        </TouchableOpacity>
-                      )}
-                  </React.Fragment>
-                );
-              })}
+              {/* Render all visible clips via memoized cards so non-active clips stay idle during drag/trim */}
+              {visibleRowClips.map((clip, clipIndexInRow) => (
+                <TimelineRowClipCard
+                  key={clip.id}
+                  clip={clip}
+                  nextClip={
+                    clipIndexInRow < visibleRowClips.length - 1
+                      ? visibleRowClips[clipIndexInRow + 1]
+                      : null
+                  }
+                  trackIdx={trackIdx}
+                  pxPerSec={pxPerSec}
+                  effectiveRowHeight={effectiveRowHeight}
+                  isSelected={selectedClipId === clip.id}
+                  isMobile={isMobile}
+                  dragInfo={dragState?.clipId === clip.id ? dragState : null}
+                  trimInfo={activeTrimDelta?.clipId === clip.id ? activeTrimDelta : null}
+                  trimSide={
+                    activeTrimming?.clipId === clip.id
+                      ? activeTrimming.side
+                      : null
+                  }
+                  beatMarkers={beatMarkers}
+                  clipTouchStartRef={clipTouchStartRef}
+                  clipTouchMovedRef={clipTouchMovedRef}
+                  lastDragEndTimeRef={lastDragEndTimeRef}
+                  isTimelineRecentlyScrolled={isTimelineRecentlyScrolled}
+                  onSelectClip={onSelectClip}
+                  onOpenTransitions={onOpenTransitions}
+                  handleClipPress={handleClipPress}
+                  handleClipLongPress={handleClipLongPress}
+                  handleClipMouseDown={handleClipMouseDown}
+                  handleClipTouchStart={handleClipTouchStart}
+                  handleClipTouchMove={handleClipTouchMove}
+                  handleClipTouchEnd={handleClipTouchEnd}
+                  handleClipTouchCancel={handleClipTouchCancel}
+                  leftTrimPanResponder={leftTrimPanResponder}
+                  rightTrimPanResponder={rightTrimPanResponder}
+                  clipMovePanResponder={clipMovePanResponder}
+                  handleLeftTrimStart={handleLeftTrimStart}
+                  handleRightTrimStart={handleRightTrimStart}
+                  onOpenEditModal={onOpenEditModal}
+                />
+              ))}
             </Pressable>
           </React.Fragment>
         );
@@ -1127,11 +1111,11 @@ const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
                 height: effectiveRowHeight,
                 borderStyle: "dashed",
                 borderColor: isBottomInsert
-                  ? "#00F2FE"
+                  ? "#FFFFFF"
                   : "rgba(255, 255, 255, 0.25)",
                 borderWidth: 1.5,
                 backgroundColor: isBottomInsert
-                  ? "rgba(0, 242, 254, 0.12)"
+                  ? "rgba(255, 255, 255, 0.12)"
                   : "rgba(255, 255, 255, 0.03)",
                 flexDirection: "row",
                 alignItems: "center",
@@ -1162,8 +1146,8 @@ const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
                   borderRadius: 4,
                   borderWidth: 1.5,
                   borderStyle: "dashed",
-                  borderColor: "#00F2FE",
-                  backgroundColor: "rgba(0, 242, 254, 0.18)",
+                  borderColor: "#FFFFFF",
+                  backgroundColor: "rgba(255, 255, 255, 0.18)",
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
@@ -1173,7 +1157,7 @@ const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
                 <Ionicons
                   name="add-circle"
                   size={13}
-                  color="#00F2FE"
+                  color="#FFFFFF"
                   style={{ marginRight: 4 }}
                 />
                 <Text
@@ -1190,10 +1174,10 @@ const TimelineTracksViewComponent: React.FC<TimelineTracksViewProps> = ({
               </View>
             ) : (
               <>
-                <Ionicons name="add-circle-outline" size={13} color="#94A3B8" />
+                <Ionicons name="add-circle-outline" size={13} color="#8E8E93" />
                 <Text
                   style={{
-                    color: "#94A3B8",
+                    color: "#8E8E93",
                     fontSize: 10.5,
                     fontWeight: "600",
                     letterSpacing: 0.3,

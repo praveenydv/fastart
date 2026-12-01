@@ -7,7 +7,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../../Common/TactileTouchable';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SpeedCurvePoint } from '../../../types/project';
 import {
   getClipWaveformPeaks,
@@ -394,7 +394,7 @@ export const SpeedCustomCurveTab: React.FC<SpeedCustomCurveTabProps> = ({
           </Text>
         </View>
         <View style={[styles.gridLine, { top: y05x, borderStyle: 'dashed' }]} pointerEvents="none">
-          <Text style={[styles.gridText, { color: '#64748B' }]}>0.5x (Slow)</Text>
+          <Text style={[styles.gridText, { color: '#636366' }]}>0.5x (Slow)</Text>
         </View>
 
         {/* 1. NATIVE MOBILE: Connected Bezier Curve Segments (100% visible on Android/iOS) */}
@@ -601,13 +601,13 @@ export const SpeedCustomCurveTab: React.FC<SpeedCustomCurveTabProps> = ({
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.graphActionBtn, { borderColor: '#00F2FE', backgroundColor: '#18181A' }]}
+            style={[styles.graphActionBtn, { borderColor: '#FFFFFF', backgroundColor: '#18181A' }]}
             onPress={handleResetCurve}
             activeOpacity={0.7}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
           >
-            <Ionicons name="refresh-outline" size={13} color="#00F2FE" />
-            <Text style={[styles.graphActionText, { color: '#00F2FE' }]}>Reset</Text>
+            <Ionicons name="refresh-outline" size={13} color="#FFFFFF" />
+            <Text style={[styles.graphActionText, { color: '#FFFFFF' }]}>Reset</Text>
           </TouchableOpacity>
         </View>
 
@@ -659,7 +659,7 @@ export const SpeedCustomCurveTab: React.FC<SpeedCustomCurveTabProps> = ({
         onPress={onApplyCustomCurve}
         activeOpacity={0.8}
       >
-        <Ionicons name="checkmark" size={16} color="#121214" />
+        <Ionicons name="checkmark" size={16} color="#0A0A0C" />
         <Text style={styles.applyCustomBtnText}>Apply Custom Curve</Text>
       </TouchableOpacity>
     </View>

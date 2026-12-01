@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { noClipStyles } from "./KeyframeNoClipStyles";
 
 interface KeyframeNoClipViewProps {

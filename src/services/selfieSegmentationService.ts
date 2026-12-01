@@ -29,6 +29,7 @@ import {
 import { cutoutWorkerBridge } from "./cutoutWorkerBridge";
 import { LruCache } from "../utils/lruCache";
 import { resolveAssetUrl } from "../utils/router";
+import { Mp4VideoDecoderSource, tryCreateMp4FrameSource } from "../utils/renderer/mp4FrameDecoder";
 
 let _cachedFS: any = null;
 let _cachedThumbnails: any = null;
@@ -300,20 +301,40 @@ function findNearestFrameIndex(
   return null;
 }
 
-// High-speed LRU canvas buffer: keeps only active frames in uncompressed canvas form
+const isMobileBrowserRuntime =
+  typeof navigator !== "undefined" &&
+  /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
+
+// High-speed LRU canvas buffer: keep GPU canvas cache bounded on mobile browsers to prevent OOM crashes
 const lruCanvasCache = new Map<string, HTMLCanvasElement>();
-const MAX_LRU_CANVASES = 1200;
+const MAX_LRU_CANVASES = isMobileBrowserRuntime ? 96 : 360;
+const MAX_CANVAS_POOL = 24;
 const canvasPool: HTMLCanvasElement[] = [];
 
 function getPooledCanvas(w = 512, h = 512): HTMLCanvasElement {
+  const reused = canvasPool.pop();
+  if (reused) {
+    if (reused.width !== w) reused.width = w;
+    if (reused.height !== h) reused.height = h;
+    const ctx = reused.getContext("2d");
+    if (ctx) ctx.clearRect(0, 0, w, h);
+    return reused;
+  }
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
   return c;
 }
 
-function recycleCanvas(_c: HTMLCanvasElement): void {
-  // Fresh canvas instantiation avoids cross-frame mask mutation
+function recycleCanvas(c: HTMLCanvasElement): void {
+  if (canvasPool.length < MAX_CANVAS_POOL) {
+    canvasPool.push(c);
+  } else {
+    try {
+      c.width = 0;
+      c.height = 0;
+    } catch {}
+  }
 }
 
 function putInLRUCache(key: string, canvas: HTMLCanvasElement): void {
@@ -394,6 +415,9 @@ function blendMasks(
   return temporalBlendCanvas;
 }
 
+let rleScratch512ImageData: ImageData | null = null;
+let rleScratchCropImageData: ImageData | null = null;
+
 function decompressRLEToCanvas(
   rle: Uint8Array,
   crop?: { dx: number; dy: number; dw: number; dh: number } | null,
@@ -425,7 +449,10 @@ function decompressRLEToCanvas(
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return null;
 
-    const imgData = ctx.createImageData(w, h);
+    if (!rleScratchCropImageData || rleScratchCropImageData.width !== w || rleScratchCropImageData.height !== h) {
+      rleScratchCropImageData = ctx.createImageData(w, h);
+    }
+    const imgData = rleScratchCropImageData;
     try {
       rustCoreBridge.unpackAlphaRLEToRGBA(rle, imgData.data);
     } catch {
@@ -448,7 +475,10 @@ function decompressRLEToCanvas(
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
 
-  const imgData = ctx.createImageData(512, 512);
+  if (!rleScratch512ImageData || rleScratch512ImageData.width !== 512 || rleScratch512ImageData.height !== 512) {
+    rleScratch512ImageData = ctx.createImageData(512, 512);
+  }
+  const imgData = rleScratch512ImageData;
   imgData.data.fill(0);
   try {
     rustCoreBridge.unpackAlphaRLEToRGBA(rle, imgData.data);
@@ -488,6 +518,9 @@ function decompressRLEToCanvas(
   return canvas;
 }
 
+// Reusable alpha scratch buffer for RLE compression so mask writes don't churn GC.
+let rlePackAlphaScratch: Uint8Array | null = null;
+
 function setMaskInCache(key: string, canvas: HTMLCanvasElement): void {
   putInLRUCache(key, canvas);
   registerKey(key);
@@ -499,7 +532,10 @@ function setMaskInCache(key: string, canvas: HTMLCanvasElement): void {
       if (ctx) {
         const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const total = canvas.width * canvas.height;
-        const alpha = new Uint8Array(total);
+        if (!rlePackAlphaScratch || rlePackAlphaScratch.length < total) {
+          rlePackAlphaScratch = new Uint8Array(total);
+        }
+        const alpha = rlePackAlphaScratch.subarray(0, total);
         for (let i = 0; i < total; i++) {
           alpha[i] = imgData.data[i * 4 + 3];
         }
@@ -1423,11 +1459,12 @@ export function initStudioNeuralEngine(forceRetry = false): Promise<boolean> {
       const workerOk = await cutoutWorkerBridge.init();
       if (workerOk) {
         isModnetReady = true;
+        const workerBackend = cutoutWorkerBridge.getBackend();
         setCutoutModelState({
           status: "ready",
           progress: 100,
           error: null,
-          backend: "web_worker",
+          backend: workerBackend ? `web_worker:${workerBackend}` : "web_worker",
           source: "web_worker",
         });
         return true;
@@ -1490,7 +1527,15 @@ async function getOrtWeb(): Promise<any> {
     script.onload = () => {
       const ort = (window as any).ort;
       if (ort) {
+        ort.env.logLevel = "error";
         ort.env.wasm.wasmPaths = resolveAssetUrl("/onnxruntime/");
+        ort.env.wasm.simd = true;
+        ort.env.wasm.proxy = false;
+        const cores = typeof navigator !== "undefined" ? (navigator.hardwareConcurrency || 2) : 2;
+        ort.env.wasm.numThreads =
+          typeof self !== "undefined" && (self as any).crossOriginIsolated
+            ? Math.min(4, Math.max(2, Math.floor(cores / 2)))
+            : 1;
       }
       resolve(ort);
     };
@@ -1506,8 +1551,8 @@ async function getDirectWebSession(): Promise<any> {
     try {
       const ort = await getOrtWeb();
       if (!ort) return null;
-      const modelUrl = resolveAssetUrl("/models/modnet.onnx");
-      const res = await fetch(modelUrl);
+      const modelUrl = resolveAssetUrl("/models/modnet.onnx?v=20");
+      const res = await fetch(modelUrl, { cache: "force-cache" });
       if (!res.ok)
         throw new Error(`Model fetch failed with status ${res.status}`);
       const buf = await res.arrayBuffer();
@@ -1832,13 +1877,6 @@ export function requestHumanSegmentation(
       lastSegmentedClipId = clipId || "";
 
       if (cutoutWorkerBridge.isSupported() && cutoutWorkerBridge.isReady()) {
-        if (!modnetLiveCanvas && typeof document !== "undefined") {
-          modnetLiveCanvas = document.createElement("canvas");
-          modnetLiveCanvas.width = 512;
-          modnetLiveCanvas.height = 512;
-          modnetLiveCtx = modnetLiveCanvas.getContext("2d", { willReadFrequently: true });
-        }
-        if (!modnetLiveCtx) return;
         try {
           const vw = mediaElement.videoWidth || 640;
           const vh = mediaElement.videoHeight || 360;
@@ -1847,53 +1885,72 @@ export function requestHumanSegmentation(
             clipCropMap.set(clipId, cropParams);
           }
 
-          modnetLiveCtx.fillStyle = "#808080";
-          modnetLiveCtx.fillRect(0, 0, 512, 512);
-          modnetLiveCtx.drawImage(
-            mediaElement,
-            0,
-            0,
-            vw,
-            vh,
-            cropParams.dx,
-            cropParams.dy,
-            cropParams.dw,
-            cropParams.dh,
-          );
-          const imgData = modnetLiveCtx.getImageData(0, 0, 512, 512);
-          liveInFlightCount++;
-          cutoutWorkerBridge
-            .runFrame(imgData.data, 0.45, 0.25, false, cropParams)
-            .then((result) => {
-              liveInFlightCount = Math.max(0, liveInFlightCount - 1);
-              if (sessionGen !== liveSessionGeneration) {
-                return; // Playback stopped or playhead scrubbed: drop late frame
-              }
-              if (result?.rle && clipId) {
-                clipMaskRLECache.set(`${clipId}_${frameIdx}`, result.rle);
-                registerClipFrameIndex(clipId, frameIdx);
-                const sourceFrameIdx = Math.max(
-                  0,
-                  Math.round(currentMediaTime * effectiveFps),
-                );
-                clipMaskRLECache.set(`${clipId}_src_${sourceFrameIdx}`, result.rle);
-                registerClipFrameIndex(`${clipId}_src`, sourceFrameIdx);
-                const canvas = decompressRLEToCanvas(result.rle, cropParams);
-                if (canvas) {
-                  putInLRUCache(`${clipId}_${frameIdx}`, canvas);
-                  putInLRUCache(`${clipId}_src_${sourceFrameIdx}`, canvas);
-                  lastSegmentedMask = canvas;
-                  lastSegmentedClipId = clipId;
-                  hasValidHumanSubject = true;
-                  if (!isCutoutProcessingActive()) {
-                    notifyMaskUpdated();
-                  }
+          const handleWorkerResult = (result: { rle?: Uint8Array | null } | null) => {
+            liveInFlightCount = Math.max(0, liveInFlightCount - 1);
+            if (sessionGen !== liveSessionGeneration) {
+              return; // Playback stopped or playhead scrubbed: drop late frame
+            }
+            if (result?.rle && clipId) {
+              clipMaskRLECache.set(`${clipId}_${frameIdx}`, result.rle);
+              registerClipFrameIndex(clipId, frameIdx);
+              const sourceFrameIdx = Math.max(
+                0,
+                Math.round(currentMediaTime * effectiveFps),
+              );
+              clipMaskRLECache.set(`${clipId}_src_${sourceFrameIdx}`, result.rle);
+              registerClipFrameIndex(`${clipId}_src`, sourceFrameIdx);
+              const canvas = decompressRLEToCanvas(result.rle, cropParams);
+              if (canvas) {
+                putInLRUCache(`${clipId}_${frameIdx}`, canvas);
+                putInLRUCache(`${clipId}_src_${sourceFrameIdx}`, canvas);
+                lastSegmentedMask = canvas;
+                lastSegmentedClipId = clipId;
+                hasValidHumanSubject = true;
+                if (!isCutoutProcessingActive()) {
+                  notifyMaskUpdated();
                 }
               }
-            })
-            .catch(() => {
-              liveInFlightCount = Math.max(0, liveInFlightCount - 1);
-            });
+            }
+          };
+
+          if (typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined") {
+            liveInFlightCount++;
+            createImageBitmap(mediaElement)
+              .then((bmp) => cutoutWorkerBridge.runBitmapFrame(bmp, 0.45, 0.25, false, cropParams))
+              .then(handleWorkerResult)
+              .catch(() => {
+                liveInFlightCount = Math.max(0, liveInFlightCount - 1);
+              });
+          } else {
+            if (!modnetLiveCanvas && typeof document !== "undefined") {
+              modnetLiveCanvas = document.createElement("canvas");
+              modnetLiveCanvas.width = 512;
+              modnetLiveCanvas.height = 512;
+              modnetLiveCtx = modnetLiveCanvas.getContext("2d", { willReadFrequently: true });
+            }
+            if (!modnetLiveCtx) return;
+            modnetLiveCtx.fillStyle = "#808080";
+            modnetLiveCtx.fillRect(0, 0, 512, 512);
+            modnetLiveCtx.drawImage(
+              mediaElement,
+              0,
+              0,
+              vw,
+              vh,
+              cropParams.dx,
+              cropParams.dy,
+              cropParams.dw,
+              cropParams.dh,
+            );
+            const imgData = modnetLiveCtx.getImageData(0, 0, 512, 512);
+            liveInFlightCount++;
+            cutoutWorkerBridge
+              .runFrame(imgData.data, 0.45, 0.25, false, cropParams)
+              .then(handleWorkerResult)
+              .catch(() => {
+                liveInFlightCount = Math.max(0, liveInFlightCount - 1);
+              });
+          }
         } catch {}
       } else {
         initStudioNeuralEngine().catch(() => {});
@@ -2354,6 +2411,10 @@ export async function processVideoFrameByFrame(
   if (sourceMediaId) clipMaskFpsMap.set(sourceMediaId, effectiveFps);
   setCutoutProcessingActive(true);
 
+  let mp4FrameSrc: Mp4VideoDecoderSource | null = !reverse
+    ? await tryCreateMp4FrameSource(videoUrl, sourceMediaId || clipId).catch(() => null)
+    : null;
+
   return new Promise<number>((resolve) => {
     const totalFrames = Math.max(
       1,
@@ -2367,7 +2428,9 @@ export async function processVideoFrameByFrame(
     const concurrency = cutoutWorkerBridge.getConcurrency();
     const maxInFlight = concurrency;
     const numDecoders =
-      totalFrames <= 1 ? 1 : Math.min(Math.max(2, concurrency), 4);
+      totalFrames <= 1 || isMobileBrowserRuntime
+        ? 1
+        : Math.min(Math.max(2, concurrency), 4);
 
     const createDecoderVideo = (): HTMLVideoElement => {
       const v = document.createElement("video");
@@ -2378,12 +2441,13 @@ export async function processVideoFrameByFrame(
       v.playsInline = true;
       v.preload = "auto";
       v.style.position = "fixed";
-      v.style.top = "-9999px";
-      v.style.left = "-9999px";
-      v.style.width = "320px";
-      v.style.height = "240px";
-      v.style.opacity = "0.01";
+      v.style.top = "0px";
+      v.style.left = "0px";
+      v.style.width = "4px";
+      v.style.height = "4px";
+      v.style.opacity = "0.05";
       v.style.pointerEvents = "none";
+      v.style.zIndex = "2147483646";
       if (typeof document !== "undefined" && document.body) {
         document.body.appendChild(v);
       }
@@ -2392,8 +2456,10 @@ export async function processVideoFrameByFrame(
     };
 
     const decoders: HTMLVideoElement[] = [];
-    for (let d = 0; d < numDecoders; d++) {
-      decoders.push(createDecoderVideo());
+    if (!mp4FrameSrc) {
+      for (let d = 0; d < numDecoders; d++) {
+        decoders.push(createDecoderVideo());
+      }
     }
 
     const sampleDecoder = decoders[0];
@@ -2413,6 +2479,12 @@ export async function processVideoFrameByFrame(
     if (sourceMediaId) clipCropMap.set(sourceMediaId, cropParams);
 
     const cleanup = () => {
+      if (mp4FrameSrc) {
+        try {
+          mp4FrameSrc.close();
+        } catch {}
+        mp4FrameSrc = null;
+      }
       for (const v of decoders) {
         try {
           v.pause();
@@ -2473,7 +2545,7 @@ export async function processVideoFrameByFrame(
     };
 
     const submitSampleInference = (
-      decoder: HTMLVideoElement,
+      sourceMedia: any,
       outputFrameIdx: number,
       sampleTime: number,
     ) => {
@@ -2495,12 +2567,29 @@ export async function processVideoFrameByFrame(
           modnetInputCanvas.height = 512;
         }
         if (modnetInputCtx) {
+          const curW =
+            sourceMedia?.videoWidth ||
+            sourceMedia?.displayWidth ||
+            sourceMedia?.codedWidth ||
+            sourceMedia?.width ||
+            sW;
+          const curH =
+            sourceMedia?.videoHeight ||
+            sourceMedia?.displayHeight ||
+            sourceMedia?.codedHeight ||
+            sourceMedia?.height ||
+            sH;
+          if (curW > 0 && curH > 0 && (curW !== sW || curH !== sH)) {
+            sW = curW;
+            sH = curH;
+            cropParams = computeLetterboxParams(sW, sH, 512);
+            clipCropMap.set(clipId, cropParams);
+            if (sourceMediaId) clipCropMap.set(sourceMediaId, cropParams);
+          }
           modnetInputCtx.fillStyle = "#808080";
           modnetInputCtx.fillRect(0, 0, 512, 512);
-          const curW = decoder.videoWidth || sW;
-          const curH = decoder.videoHeight || sH;
           modnetInputCtx.drawImage(
-            decoder,
+            sourceMedia,
             0,
             0,
             curW,
@@ -2549,8 +2638,8 @@ export async function processVideoFrameByFrame(
                   clipMaskRLECache.set(`${clipId}_src_${sourceFrameIdx}`, rle);
                   registerClipFrameIndex(`${clipId}_src`, sourceFrameIdx);
 
-                  // Pre-warm active canvas LRU cache for immediate 0ms playback
-                  if (outputFrameIdx < 400) {
+                  // Pre-warm active canvas LRU cache within mobile/desktop bounds
+                  if (outputFrameIdx < MAX_LRU_CANVASES) {
                     const prewarmed = decompressRLEToCanvas(rle, cropParams);
                     if (prewarmed) {
                       putInLRUCache(`${clipId}_src_${sourceFrameIdx}`, prewarmed);
@@ -2647,32 +2736,86 @@ export async function processVideoFrameByFrame(
       });
     };
 
-    // Hardware-accelerated multi-decoder pipelined frame extraction loop
+    const waitForDecodersReady = (targetDecoders: HTMLVideoElement[]) =>
+      Promise.all(
+        targetDecoders.map(
+          (v) =>
+            new Promise<void>((readyRes) => {
+              if (v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+                readyRes();
+                return;
+              }
+              let loaded = false;
+              const onReady = () => {
+                if (!loaded) {
+                  loaded = true;
+                  v.removeEventListener("loadeddata", onReady);
+                  v.removeEventListener("error", onReady);
+                  readyRes();
+                }
+              };
+              v.addEventListener("loadeddata", onReady, { once: true });
+              v.addEventListener("error", onReady, { once: true });
+              setTimeout(onReady, 3000);
+            }),
+        ),
+      );
+
+    // Hardware-accelerated zero-seek VideoDecoder or pipelined HTMLVideoElement extraction loop
     const runExtraction = async () => {
       try {
-        await Promise.all(
-          decoders.map(
-            (v) =>
-              new Promise<void>((readyRes) => {
-                if (v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-                  readyRes();
-                  return;
-                }
-                let loaded = false;
-                const onReady = () => {
-                  if (!loaded) {
-                    loaded = true;
-                    v.removeEventListener("loadeddata", onReady);
-                    v.removeEventListener("error", onReady);
-                    readyRes();
-                  }
-                };
-                v.addEventListener("loadeddata", onReady, { once: true });
-                v.addEventListener("error", onReady, { once: true });
-                setTimeout(onReady, 3000);
-              }),
-          ),
-        );
+        const sampleTimes: number[] = [];
+        const sampleOutputIndices: number[] = [];
+        for (let s = 0; s < totalFrames; s++) {
+          const clipFrameIdx = s;
+          const localClipTime = clipFrameIdx / effectiveFps;
+          const targetTime = reverse
+            ? Math.max(trimIn, (trimIn + sourceMediaDuration) - localClipTime * effectiveSpeed)
+            : trimIn + localClipTime * effectiveSpeed;
+          sampleTimes.push(targetTime);
+          sampleOutputIndices.push(clipFrameIdx);
+        }
+
+        if (mp4FrameSrc) {
+          for (let sampleIndex = 0; sampleIndex < totalFrames; sampleIndex++) {
+            if (signal?.aborted || finished) break;
+            if (inFlight.size >= maxInFlight) {
+              await Promise.race(inFlight);
+            }
+            if (signal?.aborted || finished) break;
+
+            const outIdx = sampleOutputIndices[sampleIndex];
+            const targetTime = sampleTimes[sampleIndex];
+            const decodedFrame = await mp4FrameSrc.getFrameAtTime(targetTime);
+            if (!decodedFrame) {
+              // Switch cleanly to HTMLVideoElement fallback if VideoDecoder fails mid-clip
+              mp4FrameSrc.close();
+              mp4FrameSrc = null;
+              for (let d = 0; d < numDecoders; d++) {
+                decoders.push(createDecoderVideo());
+              }
+              await waitForDecodersReady(decoders);
+              for (let rem = sampleIndex; rem < totalFrames; rem++) {
+                if (signal?.aborted || finished) break;
+                if (inFlight.size >= maxInFlight) await Promise.race(inFlight);
+                if (signal?.aborted || finished) break;
+                const dSlot = decoders[rem % decoders.length];
+                await seekDecoder(dSlot, sampleTimes[rem]);
+                if (signal?.aborted || finished) break;
+                submitSampleInference(dSlot, sampleOutputIndices[rem], sampleTimes[rem]);
+              }
+              break;
+            }
+            submitSampleInference(decodedFrame, outIdx, targetTime);
+            if (typeof decodedFrame.close === "function") {
+              try { decodedFrame.close(); } catch {}
+            }
+          }
+          await finish();
+          return;
+        }
+
+        await waitForDecodersReady(decoders);
 
         // Recompute exact letterbox/pillarbox cropParams once decoders have loaded metadata
         // (before loadeddata, videoWidth/videoHeight are 0 and defaulted to 640x360!).
@@ -2684,18 +2827,6 @@ export async function processVideoFrameByFrame(
           cropParams = computeLetterboxParams(sW, sH, 512);
           clipCropMap.set(clipId, cropParams);
           if (sourceMediaId) clipCropMap.set(sourceMediaId, cropParams);
-        }
-
-        const sampleTimes: number[] = [];
-        const sampleOutputIndices: number[] = [];
-        for (let s = 0; s < totalFrames; s++) {
-          const clipFrameIdx = s;
-          const localClipTime = clipFrameIdx / effectiveFps;
-          const targetTime = reverse
-            ? Math.max(trimIn, (trimIn + sourceMediaDuration) - localClipTime * effectiveSpeed)
-            : trimIn + localClipTime * effectiveSpeed;
-          sampleTimes.push(targetTime);
-          sampleOutputIndices.push(clipFrameIdx);
         }
 
         const activeSeekPromises: Promise<void>[] = [];
@@ -3882,8 +4013,11 @@ registerMaskProvider({
   getClipProcessedCount,
 });
 
-// Auto-initialize when in browser environment
-if (typeof window !== "undefined") {
-  initStudioNeuralEngine().catch(() => {});
-  initSelfieSegmentation().catch(() => {});
+// Auto-initialize lazily: skip eager AI worker/ONNX startup on mobile browsers so home screen & editor load fast,
+// and defer idle prewarm on desktop browsers until initial UI paint settles.
+if (typeof window !== "undefined" && !isMobileBrowserRuntime) {
+  setTimeout(() => {
+    initStudioNeuralEngine().catch(() => {});
+    initSelfieSegmentation().catch(() => {});
+  }, 1500);
 }

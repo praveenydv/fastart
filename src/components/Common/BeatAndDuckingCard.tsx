@@ -3,11 +3,11 @@ import {
   View,
   Text,
   ActivityIndicator,
-  Alert,
   StyleSheet,
 } from 'react-native';
+import { showAlert } from '../../utils/platformAlert';
 import { TactileTouchable as TouchableOpacity } from './TactileTouchable';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { FastArtProject } from '../../types/project';
 import { detectBeatsFromPeaks } from '../../services/beatDetectionEngine';
 import { extractRealMediaAudioPeaks, mediaHasAudioTrack } from '../../utils/mediaAudioDetector';
@@ -67,7 +67,7 @@ export const BeatAndDuckingCard: React.FC<BeatAndDuckingCardProps> = ({
     }
 
     if (!targetMediaUrl || !targetMediaId) {
-      Alert.alert(
+      showAlert(
         'No Audio Found',
         'Please select a clip with sound or add audio to detect rhythm beats.'
       );
@@ -86,7 +86,7 @@ export const BeatAndDuckingCard: React.FC<BeatAndDuckingCardProps> = ({
           onUpdateProject({ beatMarkers: beats });
         }
       } else {
-        Alert.alert(
+        showAlert(
           'Beat Detection',
           'Could not detect distinct musical transients in this audio stream.'
         );
@@ -117,7 +117,7 @@ export const BeatAndDuckingCard: React.FC<BeatAndDuckingCardProps> = ({
   const handleMatchCutToBeats = () => {
     if (!project || !onUpdateProject) return;
     if (!existingBeats || existingBeats.length === 0) {
-      Alert.alert(
+      showAlert(
         'No Beats Detected',
         'Detect beats first with Beat 1 or Beat 2, or tap + Beat.'
       );
@@ -132,12 +132,12 @@ export const BeatAndDuckingCard: React.FC<BeatAndDuckingCardProps> = ({
           video: newVideo,
         },
       });
-      Alert.alert(
+      showAlert(
         'Match Cut Complete',
         `Split video into ${newVideo.length} cuts matched to music beats!`
       );
     } else {
-      Alert.alert(
+      showAlert(
         'Match Cut',
         'Video clips already align with detected beats.'
       );
@@ -165,7 +165,7 @@ export const BeatAndDuckingCard: React.FC<BeatAndDuckingCardProps> = ({
           <Ionicons
             name="volume-low-outline"
             size={15}
-            color={isDucking ? '#00F2FE' : '#94A3B8'}
+            color={isDucking ? '#FFFFFF' : '#8E8E93'}
           />
           <Text style={styles.compactTitle}>Auto Ducking</Text>
           {isDucking && (
@@ -183,7 +183,7 @@ export const BeatAndDuckingCard: React.FC<BeatAndDuckingCardProps> = ({
           }}
           style={[
             styles.togglePill,
-            { backgroundColor: isDucking ? '#00F2FE' : '#27272A' },
+            { backgroundColor: isDucking ? '#FFFFFF' : '#27272A' },
           ]}
           activeOpacity={0.8}
         >
@@ -317,8 +317,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   duckingActive: {
-    backgroundColor: 'rgba(0, 242, 254, 0.08)',
-    borderColor: 'rgba(0, 242, 254, 0.35)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.35)',
   },
   duckingInactive: {
     backgroundColor: '#18181A',
@@ -338,10 +338,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 3,
-    backgroundColor: 'rgba(0, 242, 254, 0.15)',
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
   },
   miniBadgeText: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontSize: 8.5,
     fontWeight: '700',
   },

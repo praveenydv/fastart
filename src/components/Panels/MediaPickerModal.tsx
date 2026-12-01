@@ -7,12 +7,12 @@ import {
   ScrollView,
   Platform,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
+import { showAlert } from '../../utils/platformAlert';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
 import { ModalHeader } from '../Common';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { addNotification } from '../../utils/storage';
 import {
@@ -113,7 +113,7 @@ export default function MediaPickerModal({ visible, onClose, onAddMedia, project
       } else {
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== 'granted') {
-          Alert.alert(
+          showAlert(
             'Permission Required',
             'FastArt needs media library access to import photos and videos into your project.'
           );
@@ -209,7 +209,7 @@ export default function MediaPickerModal({ visible, onClose, onAddMedia, project
       }
     } catch (err: any) {
       console.warn('Error picking media from device:', err);
-      Alert.alert(
+      showAlert(
         'Import Failed',
         err?.message || 'Unable to import selected media from your device. Please try again.'
       );
@@ -238,6 +238,7 @@ export default function MediaPickerModal({ visible, onClose, onAddMedia, project
         style={styles.sheetBody}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Full-Width Import Action Button */}
         <TouchableOpacity
@@ -265,7 +266,7 @@ export default function MediaPickerModal({ visible, onClose, onAddMedia, project
 
           {importedAssets.length === 0 ? (
             <View style={styles.emptyStateBox}>
-              <Ionicons name="film-outline" size={24} color="#64748B" />
+              <Ionicons name="film-outline" size={24} color="#636366" />
               <Text style={styles.emptyStateTitle}>No media imported yet</Text>
               <Text style={styles.emptyStateSubtitle}>Click + Import above to add video or photos</Text>
             </View>
@@ -354,7 +355,7 @@ export default function MediaPickerModal({ visible, onClose, onAddMedia, project
                           activeOpacity={0.7}
                           accessibilityLabel="Add to timeline"
                         >
-                          <Ionicons name="add" size={13} color="#08090E" />
+                          <Ionicons name="add" size={13} color="#000000" />
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -386,7 +387,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   inlineSheetContainer: {
     flex: 1,
@@ -404,7 +405,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     maxHeight: '80%',
@@ -487,13 +488,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   emptyStateTitle: {
-    color: '#94A3B8',
+    color: '#8E8E93',
     fontSize: 12,
     fontWeight: '600',
     marginTop: 4,
   },
   emptyStateSubtitle: {
-    color: '#64748B',
+    color: '#636366',
     fontSize: 10.5,
   },
   importedSection: {
@@ -506,7 +507,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   importedSectionTitle: {
-    color: '#94A3B8',
+    color: '#8E8E93',
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.5,
@@ -578,7 +579,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   importedTypeTag: {
-    color: '#64748B',
+    color: '#636366',
     fontSize: 9,
     fontWeight: '700',
     letterSpacing: 0.5,
@@ -597,7 +598,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },

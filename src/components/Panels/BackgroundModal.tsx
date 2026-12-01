@@ -10,11 +10,12 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { FastArtProject } from '../../types/project';
 import { getLivePlayerCanvasSnapshot } from '../../utils/videoRenderer';
 import { getMediaThumbnail } from '../../utils/mediaThumbnailGenerator';
+import { pickWebMedia, persistLargeMedia } from '../../utils/largeMediaStorage';
 import { CustomColorPickerButton } from '../Common/CustomColorPickerButton';
 import { ModalHeader } from '../Common';
 
@@ -206,26 +207,23 @@ function BackgroundModalContent({
   const handlePickCustomImage = async () => {
     try {
       if (Platform.OS === 'web') {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = 'image/*';
-        input.onchange = (e: any) => {
-          const file = e.target?.files?.[0];
-          if (file) {
-            setIsUploading(true);
-            const reader = new FileReader();
-            reader.onload = (event) => {
-              const dataUrl = event.target?.result as string;
-              if (dataUrl) {
-                onUpdateProject({ canvasBackground: `image:${dataUrl}` });
-              }
-              setIsUploading(false);
-            };
-            reader.onerror = () => setIsUploading(false);
-            reader.readAsDataURL(file);
-          }
-        };
-        input.click();
+        const picked = await pickWebMedia('photo');
+        if (!picked) return;
+        setIsUploading(true);
+        try {
+          const bgId = `bg-${Date.now()}`;
+          const title = picked.file.name.replace(/\.[^/.]+$/, '') || 'Background';
+          const saved = await persistLargeMedia(picked.file, bgId, title, 'photo', {
+            handle: picked.handle,
+            isLinked: picked.isLinked,
+          });
+          onUpdateProject({
+            canvasBackground: `image:${saved.url}`,
+            canvasBackgroundMediaId: saved.id || bgId,
+          } as any);
+        } finally {
+          setIsUploading(false);
+        }
       } else {
         const result = await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ['images'],
@@ -269,12 +267,12 @@ function BackgroundModalContent({
               <Ionicons
                 name="color-palette-outline"
                 size={12}
-                color={activeTab === 'color' ? '#00F2FE' : '#8E8E93'}
+                color={activeTab === 'color' ? '#FFFFFF' : '#8E8E93'}
               />
               <Text
                 style={[
                   styles.tabText,
-                  activeTab === 'color' && { color: '#00F2FE', fontWeight: '500' },
+                  activeTab === 'color' && { color: '#FFFFFF', fontWeight: '500' },
                 ]}
               >
                 Color
@@ -291,12 +289,12 @@ function BackgroundModalContent({
               <Ionicons
                 name="image-outline"
                 size={12}
-                color={activeTab === 'image' ? '#00F2FE' : '#8E8E93'}
+                color={activeTab === 'image' ? '#FFFFFF' : '#8E8E93'}
               />
               <Text
                 style={[
                   styles.tabText,
-                  activeTab === 'image' && { color: '#00F2FE', fontWeight: '500' },
+                  activeTab === 'image' && { color: '#FFFFFF', fontWeight: '500' },
                 ]}
               >
                 Image
@@ -313,12 +311,12 @@ function BackgroundModalContent({
               <Ionicons
                 name="water-outline"
                 size={12}
-                color={activeTab === 'blur' ? '#00F2FE' : '#8E8E93'}
+                color={activeTab === 'blur' ? '#FFFFFF' : '#8E8E93'}
               />
               <Text
                 style={[
                   styles.tabText,
-                  activeTab === 'blur' && { color: '#00F2FE', fontWeight: '500' },
+                  activeTab === 'blur' && { color: '#FFFFFF', fontWeight: '500' },
                 ]}
               >
                 Blur
@@ -509,7 +507,7 @@ function BackgroundModalContent({
                       </View>
                       {rawBg === `image:${livePreviewUri}` ? (
                         <View style={styles.liveSelectedBadge}>
-                          <Ionicons name="checkmark" size={9} color="#08090E" />
+                          <Ionicons name="checkmark" size={9} color="#000000" />
                         </View>
                       ) : (
                         <Ionicons name="add-circle-outline" size={16} color="#8E8E93" />
@@ -549,7 +547,7 @@ function BackgroundModalContent({
                           </Text>
                           {isSelected && (
                             <View style={styles.wallpaperCheckBadge}>
-                              <Ionicons name="checkmark" size={8} color="#08090E" />
+                              <Ionicons name="checkmark" size={8} color="#000000" />
                             </View>
                           )}
                         </View>
@@ -608,7 +606,7 @@ function BackgroundModalContent({
                           )}
                           {isSelected && (
                             <View style={styles.blurSelectedCheckBadge}>
-                              <Ionicons name="checkmark" size={8} color="#08090E" />
+                              <Ionicons name="checkmark" size={8} color="#000000" />
                             </View>
                           )}
                         </View>
@@ -639,7 +637,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   inlineSheetContainer: {
     flex: 1,
@@ -657,13 +655,13 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     maxHeight: Platform.OS === 'web' ? '70%' : '80%',
     paddingBottom: Platform.OS === 'ios' ? 24 : 12,
     borderTopWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: '#1C1C1E',
   },
   sheetHandle: {
     width: 28,
@@ -680,7 +678,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
   },
   headerCloseBtn: {
     width: 24,
@@ -708,12 +706,12 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
   },
   resetText: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontSize: 9,
     fontWeight: '600',
   },
@@ -750,7 +748,7 @@ const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   tabText: {
     fontSize: 9.5,
@@ -768,7 +766,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sectionTitle: {
-    color: '#CBD5E1',
+    color: '#E4E4E7',
     fontSize: 8.5,
     fontWeight: '400',
     letterSpacing: 0.5,
@@ -802,7 +800,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   colorLabelActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   hexInputRow: {
@@ -885,7 +883,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   liveFrameCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#18181A',
   },
   liveFrameThumb: {
@@ -898,7 +896,7 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
   },
   liveFrameTitle: {
     color: '#EDEDED',
@@ -914,7 +912,7 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -953,7 +951,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   wallpaperCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   wallpaperCardImage: {
     width: '100%',
@@ -981,7 +979,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1017,7 +1015,7 @@ const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   blurPresetCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#18181A',
   },
   blurThumbnailContainer: {
@@ -1047,7 +1045,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1057,7 +1055,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   blurCardTitleActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   blurCardDesc: {
@@ -1069,7 +1067,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 5,
@@ -1078,7 +1076,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#10B981',
   },
   inlineApplyText: {
-    color: '#08090E',
+    color: '#000000',
     fontSize: 9.5,
     fontWeight: '500',
   },

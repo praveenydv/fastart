@@ -438,5 +438,55 @@ mod tests {
         // Blue (px 2) desaturated: red and green should rise towards gray
         assert!(pixels[8] > 50 && pixels[9] > 50, "Desaturated blue should have neutral components, got R:{} G:{}", pixels[8], pixels[9]);
     }
+
+    #[test]
+    fn test_pro_color_grading() {
+        let mut pixels = vec![
+            40, 40, 40, 255,     // Shadow pixel
+            128, 128, 128, 255,  // Midtone pixel
+            220, 220, 220, 255,  // Highlight pixel
+        ];
+        let params = ColorGradingParams {
+            contrast: 1.0,
+            saturation: 1.0,
+            temperature: 0.5, // Warm shift (+R, -B)
+            fade: 0.4,        // Lifted blacks
+            wheel_shadow: ColorWheelOffset { r: 0.0, g: 0.0, b: 0.15, luma: 0.0 },
+            ..Default::default()
+        };
+        apply_color_grading_raw(&mut pixels, 3, 1, &params);
+        // Midtone pixel should be warmer (R > B)
+        assert!(pixels[4] > pixels[6], "Warm temperature should raise R over B in midtones");
+        // Shadow pixel should have lifted black from fade (40 -> >45)
+        assert!(pixels[0] > 45 && pixels[2] > 45, "Fade + shadow wheel should lift shadow, got R:{} B:{}", pixels[0], pixels[2]);
+
+        // Test 256-entry RGB Tone Curve LUT (invert curve)
+        let mut inv_lut = [0u8; 768];
+        for i in 0..256 {
+            let v = (255 - i) as u8;
+            inv_lut[i * 3] = v;
+            inv_lut[i * 3 + 1] = v;
+            inv_lut[i * 3 + 2] = v;
+        }
+        let mut curve_px = vec![10, 128, 240, 255];
+        let curve_params = ColorGradingParams {
+            contrast: 1.0,
+            saturation: 1.0,
+            curve_lut: Some(inv_lut),
+            ..Default::default()
+        };
+        apply_color_grading_raw(&mut curve_px, 1, 1, &curve_params);
+        assert_eq!(&curve_px[0..3], &[245, 127, 15]);
+    }
+
+    #[test]
+    fn test_color_adjustments_preserves_blue_saturation() {
+        // Pure blue pixel [0, 0, 255, 255] under saturation boost must not read green channel into blue
+        let mut pixels = vec![0u8, 0, 255, 255];
+        crate::effects::apply_color_adjustments_raw(&mut pixels, 0.0, 1.0, 1.4);
+        assert_eq!(pixels[0], 0);
+        assert_eq!(pixels[1], 0);
+        assert!(pixels[2] > 240, "Blue channel must stay pure blue, got {}", pixels[2]);
+    }
 }
 

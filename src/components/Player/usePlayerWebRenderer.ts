@@ -16,6 +16,8 @@ interface UsePlayerWebRendererProps {
   isPlaying: boolean;
   boxWidth: number;
   canvasHeight: number;
+  canvasBufferWidth?: number;
+  canvasBufferHeight?: number;
   isResizing?: boolean;
 }
 
@@ -25,6 +27,8 @@ export function usePlayerWebRenderer({
   isPlaying,
   boxWidth,
   canvasHeight,
+  canvasBufferWidth,
+  canvasBufferHeight,
   isResizing = false,
 }: UsePlayerWebRendererProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -43,7 +47,12 @@ export function usePlayerWebRenderer({
   isPlayingRef.current = isPlaying;
   const lastRenderTimeRef = useRef<number>(0);
   const scrubSettleTimerRef = useRef<any>(null);
-  const lastDimsRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
+  const lastDimsRef = useRef<{ w: number; h: number; bw: number; bh: number }>({
+    w: 0,
+    h: 0,
+    bw: 0,
+    bh: 0,
+  });
 
   // Initialize VideoRenderer for Web
   useIsomorphicLayoutEffect(() => {
@@ -171,12 +180,23 @@ export function usePlayerWebRenderer({
       if (rendererRef.current.canvas !== canvasRef.current) {
         rendererRef.current.setCanvas(canvasRef.current);
       }
+      const effectiveBw = canvasBufferWidth ?? boxWidth;
+      const effectiveBh = canvasBufferHeight ?? canvasHeight;
       const dimsChanged =
-        lastDimsRef.current.w !== boxWidth || lastDimsRef.current.h !== canvasHeight;
-      lastDimsRef.current = { w: boxWidth, h: canvasHeight };
+        lastDimsRef.current.w !== boxWidth ||
+        lastDimsRef.current.h !== canvasHeight ||
+        lastDimsRef.current.bw !== effectiveBw ||
+        lastDimsRef.current.bh !== effectiveBh;
+      lastDimsRef.current = {
+        w: boxWidth,
+        h: canvasHeight,
+        bw: effectiveBw,
+        bh: effectiveBh,
+      };
 
       // When playing, the hardware animation loop in usePlaybackLoop renders frames at 60fps;
-      // only force a synchronous draw if the canvas dimensions just resized (e.g. fullscreen toggle).
+      // force a synchronous draw if the canvas CSS or backing buffer dimensions just changed
+      // (e.g. fullscreen toggle or mobile dynamic DPR switch) so HTML5 canvas never flashes blank.
       if (isPlaying && !dimsChanged) {
         return;
       }
@@ -222,7 +242,16 @@ export function usePlayerWebRenderer({
         }, 100);
       }
     }
-  }, [currentTime, project, isPlaying, boxWidth, canvasHeight, isResizing]);
+  }, [
+    currentTime,
+    project,
+    isPlaying,
+    boxWidth,
+    canvasHeight,
+    canvasBufferWidth,
+    canvasBufferHeight,
+    isResizing,
+  ]);
 
   return {
     canvasRef,

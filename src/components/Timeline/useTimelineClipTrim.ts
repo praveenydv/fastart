@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useCallback } from "react";
+import { useState, useRef, useMemo, useCallback, useEffect } from "react";
 import { PanResponder, Platform } from "react-native";
 import { triggerHaptic } from "../../utils/haptics";
 import { getMediaDuration, isImageClip, isExtendableClip } from "../../utils/mediaDuration";
@@ -74,6 +74,15 @@ export function useTimelineClipTrim({
   const panTrimRafRef = useRef<number | null>(null);
   const latestPanTrimUpdatesRef = useRef<any>(null);
 
+  useEffect(() => {
+    return () => {
+      if (panTrimRafRef.current !== null) {
+        cancelAnimationFrame(panTrimRafRef.current);
+        panTrimRafRef.current = null;
+      }
+    };
+  }, []);
+
   // Universal Left Trim PanResponder (Android, iOS & Web)
   const leftTrimPanResponder = useMemo(() => {
     return PanResponder.create({
@@ -123,18 +132,19 @@ export function useTimelineClipTrim({
         );
 
         latestPanTrimUpdatesRef.current = updates;
-        setActiveTrimDelta({
-          clipId: info.clipId,
-          side: "left",
-          startTime: updates.startTime,
-          duration: updates.duration,
-        });
-
         if (panTrimRafRef.current === null) {
           panTrimRafRef.current = requestAnimationFrame(() => {
             panTrimRafRef.current = null;
-            if (onTrimClipRef.current && latestPanTrimUpdatesRef.current) {
-              onTrimClipRef.current(info.clipId, latestPanTrimUpdatesRef.current, false);
+            const up = latestPanTrimUpdatesRef.current;
+            if (!up) return;
+            setActiveTrimDelta({
+              clipId: info.clipId,
+              side: "left",
+              startTime: up.startTime,
+              duration: up.duration,
+            });
+            if (onTrimClipRef.current) {
+              onTrimClipRef.current(info.clipId, up, false);
             }
           });
         }

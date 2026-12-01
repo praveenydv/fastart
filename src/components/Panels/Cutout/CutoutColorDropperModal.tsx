@@ -9,7 +9,7 @@ import {
   PanResponder,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { rustCoreBridge } from "../../../services/rustCoreBridge";
 import { CHROMA_QUICK_PRESETS } from "./CutoutConstants";
 import { getMediaThumbnail, requestMediaThumbnail } from "../../../utils/mediaThumbnailGenerator";
@@ -153,7 +153,7 @@ export const CutoutColorDropperModal: React.FC<CutoutColorDropperModalProps> = (
             <Text style={s.headerTitle}>Color Dropper</Text>
           </View>
           <TouchableOpacity onPress={handleApply} style={s.applyHeaderBtn} activeOpacity={0.8}>
-            <Ionicons name="checkmark" size={16} color="#121214" />
+            <Ionicons name="checkmark" size={16} color="#0A0A0C" />
             <Text style={s.applyHeaderBtnText}>Done</Text>
           </TouchableOpacity>
         </View>
@@ -271,7 +271,7 @@ export const CutoutColorDropperModal: React.FC<CutoutColorDropperModalProps> = (
           <TouchableOpacity style={s.setButton} onPress={handleApply} activeOpacity={0.85}>
             <View style={[s.btnColorPreview, { backgroundColor: sampledColor }]} />
             <Text style={s.setButtonText}>Set Chroma Color ({sampledColor.toUpperCase()})</Text>
-            <Ionicons name="checkmark-circle" size={18} color="#121214" />
+            <Ionicons name="checkmark-circle" size={18} color="#0A0A0C" />
           </TouchableOpacity>
         </View>
       </View>
@@ -282,7 +282,7 @@ export const CutoutColorDropperModal: React.FC<CutoutColorDropperModalProps> = (
 const s = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   header: {
     flexDirection: "row",
@@ -291,9 +291,9 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 50,
     paddingBottom: 12,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
   },
   headerBtn: {
     width: 32,
@@ -327,14 +327,14 @@ const s = StyleSheet.create({
   applyHeaderBtnText: {
     fontSize: 11.5,
     fontWeight: "500",
-    color: "#121214",
+    color: "#0A0A0C",
   },
   guidanceBanner: {
     backgroundColor: "#18181A",
     paddingVertical: 6,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
   },
   guidanceText: {
     fontSize: 10.5,
@@ -359,7 +359,7 @@ const s = StyleSheet.create({
   },
   placeholderText: {
     fontSize: 12,
-    color: "#64748B",
+    color: "#636366",
   },
   touchPoint: {
     position: "absolute",
@@ -512,11 +512,11 @@ const s = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     borderWidth: 1.5,
-    borderColor: "#121214",
+    borderColor: "#0A0A0C",
   },
   setButtonText: {
     fontSize: 12,
     fontWeight: "500",
-    color: "#121214",
+    color: "#0A0A0C",
   },
 });

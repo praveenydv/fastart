@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from './TactileTouchable';
 import Slider from '@react-native-community/slider';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const styleId = 'capcut-slider-styles';
@@ -27,6 +27,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
       appearance: none;
       width: 100%;
       height: 18px;
+      touch-action: pan-x;
       background-color: transparent !important;
       background-repeat: no-repeat !important;
       background-size: 100% 2px !important;
@@ -35,6 +36,20 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
       margin: 0;
       padding: 0;
       cursor: pointer;
+    }
+    @media (pointer: coarse) {
+      .capcut-thin-slider {
+        height: 28px;
+      }
+      .capcut-thin-slider::-webkit-slider-thumb {
+        width: 16px !important;
+        height: 16px !important;
+        margin-top: -7px !important;
+      }
+      .capcut-thin-slider::-moz-range-thumb {
+        width: 16px !important;
+        height: 16px !important;
+      }
     }
     .capcut-thin-slider:focus,
     .capcut-thin-slider:active {
@@ -457,8 +472,8 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
           style={
             {
               width: "100%",
-              height: 18,
               cursor: disabled ? "not-allowed" : "pointer",
+              touchAction: "pan-x",
               backgroundImage: `linear-gradient(to right, ${fillColor} 0%, ${fillColor} ${rangePercent}%, #27272A ${rangePercent}%, #27272A 100%)`,
               backgroundRepeat: "no-repeat",
               backgroundSize: "100% 2px",
@@ -518,7 +533,7 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel="Decrease"
         >
-          <Ionicons name="remove" size={12} color="#CBD5E1" />
+          <Ionicons name="remove" size={12} color="#E4E4E7" />
         </TouchableOpacity>
 
         <View style={{ flex: 1, marginHorizontal: 2 }}>{renderSliderTrack()}</View>
@@ -531,7 +546,7 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel="Increase"
         >
-          <Ionicons name="add" size={12} color="#CBD5E1" />
+          <Ionicons name="add" size={12} color="#E4E4E7" />
         </TouchableOpacity>
       </View>
     );
@@ -573,7 +588,7 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               accessibilityLabel="Reset"
             >
-              <Ionicons name="refresh" size={11} color="#00F2FE" />
+              <Ionicons name="refresh" size={11} color="#FFFFFF" />
             </TouchableOpacity>
           ) : null}
           {renderSmallInput()}
@@ -602,7 +617,7 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               accessibilityLabel="Reset to default"
             >
-              <Ionicons name="refresh" size={10} color="#00F2FE" />
+              <Ionicons name="refresh" size={10} color="#FFFFFF" />
               <Text style={styles.resetBadgeText}>Reset</Text>
             </TouchableOpacity>
           ) : null}
@@ -658,7 +673,7 @@ const styles = StyleSheet.create({
     marginRight: 2,
   },
   labelTitle: {
-    color: '#94A3B8',
+    color: '#8E8E93',
     fontSize: 10.5,
     fontWeight: '500',
     letterSpacing: 0.1,
@@ -745,7 +760,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   resetBadgeBtn: {
     flexDirection: 'row',
@@ -756,15 +771,15 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   resetBadgeText: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontSize: 8.5,
     fontWeight: '600',
   },
   hintText: {
-    color: '#64748B',
+    color: '#636366',
     fontSize: 8.5,
     marginTop: 1,
   },

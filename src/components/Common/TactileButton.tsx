@@ -19,7 +19,7 @@ export interface TactileButtonProps extends Omit<PressableProps, "style"> {
   activeOpacity?: number;
   /** Active scale multiplier on press (default: 0.95 for snappy micro-press feel; set 1.0 to disable scale) */
   activeScale?: number;
-  /** Android material ripple color (default: 'rgba(0, 242, 254, 0.22)') */
+  /** Android material ripple color (default: 'rgba(255, 255, 255, 0.22)') */
   rippleColor?: string;
   /** Whether the ripple expands beyond bounds (true for circular icon buttons) */
   rippleBorderless?: boolean;
@@ -33,7 +33,7 @@ export interface TactileButtonProps extends Omit<PressableProps, "style"> {
     | ((state: { pressed: boolean }) => React.ReactNode);
 }
 
-const DEFAULT_RIPPLE_COLOR = "rgba(0, 242, 254, 0.22)";
+const DEFAULT_RIPPLE_COLOR = "rgba(255, 255, 255, 0.22)";
 const DEFAULT_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 const DEFAULT_PRESS_RETENTION = { top: 20, bottom: 20, left: 20, right: 20 };
 
@@ -41,7 +41,28 @@ const DEFAULT_PRESS_RETENTION = { top: 20, bottom: 20, left: 20, right: 20 };
  * TactileButton: High-performance, tactile pressable with native Android ripple,
  * zero-delay visual response, micro-scale spring bounce, and instant mechanical haptics.
  */
-export const TactileButton = React.forwardRef<any, TactileButtonProps>(
+function normalizeTactileBaseStyle(resolvedStyle: any, disabled?: boolean | null): ViewStyle {
+  const flatStyle: any = {
+    ...((StyleSheet.flatten(resolvedStyle) || {}) as ViewStyle),
+  };
+  if (Platform.OS === "web") {
+    flatStyle.cursor = disabled ? "default" : "pointer";
+    flatStyle.touchAction = "manipulation";
+    flatStyle.userSelect = "none";
+    flatStyle.WebkitTapHighlightColor = "transparent";
+  }
+  if (flatStyle.transform === null || flatStyle.transform === undefined) {
+    delete flatStyle.transform;
+  } else if (Array.isArray(flatStyle.transform)) {
+    flatStyle.transform = flatStyle.transform.filter(Boolean);
+    if (flatStyle.transform.length === 0) {
+      delete flatStyle.transform;
+    }
+  }
+  return flatStyle as ViewStyle;
+}
+
+const TactileButtonBase = React.forwardRef<any, TactileButtonProps>(
   (
     {
       style,
@@ -60,19 +81,78 @@ export const TactileButton = React.forwardRef<any, TactileButtonProps>(
     },
     ref,
   ) => {
-    const handlePressIn = (e: GestureResponderEvent) => {
-      onPressIn?.(e);
-    };
+    const handlePressIn = React.useCallback(
+      (e: GestureResponderEvent) => {
+        onPressIn?.(e);
+      },
+      [onPressIn],
+    );
 
-    const handlePress = (e: GestureResponderEvent) => {
-      if (!disabled) {
-        if (haptic !== false) {
+    const handlePress = React.useCallback(
+      (e: GestureResponderEvent) => {
+        if (!disabled && haptic !== false) {
           const hapticType = typeof haptic === "string" ? haptic : "selection";
           triggerHaptic(hapticType);
         }
-      }
-      onPress?.(e);
-    };
+        onPress?.(e);
+      },
+      [disabled, haptic, onPress],
+    );
+
+    const staticBaseStyle = React.useMemo(() => {
+      if (typeof style === "function") return null;
+      return normalizeTactileBaseStyle(style, disabled);
+    }, [style, disabled]);
+
+    const androidRippleConfig = React.useMemo(
+      () =>
+        disabled
+          ? null
+          : {
+              color: rippleColor,
+              borderless: rippleBorderless,
+              foreground: Platform.OS === "android",
+            },
+      [disabled, rippleColor, rippleBorderless],
+    );
+
+    const resolveStyle = React.useCallback(
+      (state: { pressed: boolean }) => {
+        const flatStyle =
+          staticBaseStyle ||
+          normalizeTactileBaseStyle(
+            typeof style === "function" ? style(state) : style,
+            disabled,
+          );
+
+        if (disabled) {
+          return [flatStyle, { opacity: (flatStyle.opacity ?? 1) * 0.45 }];
+        }
+
+        if (state.pressed) {
+          const existingTransforms = Array.isArray(flatStyle.transform)
+            ? flatStyle.transform
+            : [];
+          const hasScale = activeScale !== 1;
+          const combinedTransforms = hasScale
+            ? [...existingTransforms, { scale: activeScale }]
+            : existingTransforms;
+
+          return [
+            flatStyle,
+            {
+              opacity: (flatStyle.opacity ?? 1) * activeOpacity,
+              ...(combinedTransforms.length > 0
+                ? { transform: combinedTransforms }
+                : {}),
+            },
+          ];
+        }
+
+        return flatStyle;
+      },
+      [staticBaseStyle, style, disabled, activeScale, activeOpacity],
+    );
 
     return (
       <Pressable
@@ -81,73 +161,11 @@ export const TactileButton = React.forwardRef<any, TactileButtonProps>(
         hitSlop={hitSlop}
         pressRetentionOffset={DEFAULT_PRESS_RETENTION}
         unstable_pressDelay={0}
-        android_ripple={
-          disabled
-            ? null
-            : {
-                color: rippleColor,
-                borderless: rippleBorderless,
-                foreground: Platform.OS === "android",
-              }
-        }
+        android_ripple={androidRippleConfig}
         onPressIn={handlePressIn}
         onPressOut={onPressOut}
         onPress={handlePress}
-        style={
-          ((state: { pressed: boolean }) => {
-            const resolvedStyle =
-              typeof style === "function" ? style(state) : style;
-            const flatStyle = {
-              ...((StyleSheet.flatten(resolvedStyle) || {}) as ViewStyle),
-            };
-
-            if (Platform.OS === "web") {
-              (flatStyle as any).cursor = disabled ? "default" : "pointer";
-              (flatStyle as any).touchAction = "manipulation";
-              (flatStyle as any).userSelect = "none";
-              (flatStyle as any).WebkitTapHighlightColor = "transparent";
-            }
-
-            // Critical defensive safeguard: remove null/undefined transform to prevent React Native processTransform crash
-            if (
-              flatStyle.transform === null ||
-              flatStyle.transform === undefined
-            ) {
-              delete flatStyle.transform;
-            } else if (Array.isArray(flatStyle.transform)) {
-              flatStyle.transform = flatStyle.transform.filter(Boolean);
-              if (flatStyle.transform.length === 0) {
-                delete flatStyle.transform;
-              }
-            }
-
-            if (disabled) {
-              return [flatStyle, { opacity: (flatStyle.opacity ?? 1) * 0.45 }];
-            }
-
-            if (state.pressed) {
-              const existingTransforms = Array.isArray(flatStyle.transform)
-                ? flatStyle.transform
-                : [];
-              const hasScale = activeScale !== 1;
-              const combinedTransforms = hasScale
-                ? [...existingTransforms, { scale: activeScale }]
-                : existingTransforms;
-
-              return [
-                flatStyle,
-                {
-                  opacity: (flatStyle.opacity ?? 1) * activeOpacity,
-                  ...(combinedTransforms.length > 0
-                    ? { transform: combinedTransforms }
-                    : {}),
-                },
-              ];
-            }
-
-            return flatStyle;
-          }) as any
-        }
+        style={resolveStyle as any}
         {...restProps}
       >
         {typeof children === "function" ? (state) => children(state) : children}
@@ -156,6 +174,8 @@ export const TactileButton = React.forwardRef<any, TactileButtonProps>(
   },
 );
 
-TactileButton.displayName = "TactileButton";
+TactileButtonBase.displayName = "TactileButton";
+
+export const TactileButton = React.memo(TactileButtonBase);
 
 export default TactileButton;

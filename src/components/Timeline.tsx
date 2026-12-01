@@ -13,7 +13,7 @@ import {
   Platform,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "./Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   TimelineProps,
   MAX_TRACKS,
@@ -37,6 +37,7 @@ import TimelinePlayhead, {
 } from "./Timeline/TimelinePlayhead";
 import { THEME_COLORS } from "../constants/designConstants";
 import { getPlaybackTime } from "../utils/playbackTimeStore";
+import { playheadCoordinator } from "../utils/playheadCoordinator";
 
 // Re-export constants and helpers for backwards-compatibility
 export {
@@ -287,8 +288,10 @@ const TimelineComponent: React.FC<TimelineProps> = ({
       lastTimelineScrollTimeRef.current = Date.now();
       if (isSyncing) return;
       isSyncing = true;
-      currentScrollXRef.current = trackDom.scrollLeft;
-      rulerDom.scrollLeft = trackDom.scrollLeft;
+      const sx = trackDom.scrollLeft;
+      currentScrollXRef.current = sx;
+      updateVisibleWindow(sx);
+      rulerDom.scrollLeft = sx;
       requestAnimationFrame(() => {
         isSyncing = false;
       });
@@ -298,8 +301,10 @@ const TimelineComponent: React.FC<TimelineProps> = ({
       lastTimelineScrollTimeRef.current = Date.now();
       if (isSyncing) return;
       isSyncing = true;
-      currentScrollXRef.current = rulerDom.scrollLeft;
-      trackDom.scrollLeft = rulerDom.scrollLeft;
+      const sx = rulerDom.scrollLeft;
+      currentScrollXRef.current = sx;
+      updateVisibleWindow(sx);
+      trackDom.scrollLeft = sx;
       requestAnimationFrame(() => {
         isSyncing = false;
       });
@@ -312,47 +317,72 @@ const TimelineComponent: React.FC<TimelineProps> = ({
       trackDom.removeEventListener("scroll", onTrackDomScroll);
       rulerDom.removeEventListener("scroll", onRulerDomScroll);
     };
-  }, []);
+  }, [updateVisibleWindow]);
 
-  // Auto-scroll when playing (only scroll when playhead approaches screen edge to avoid 60fps stutter)
+  // Auto-scroll when playing (event-driven via playheadCoordinator instead of polling DOM clientWidth at 10Hz)
   useEffect(() => {
     if (!isPlaying && !project?.isPlaying) return;
     const el = scrollRef.current;
     const elRuler = rulerScrollRef.current;
-    const timer = setInterval(() => {
-      const playheadX = getPlaybackTime() * pxPerSec;
+    const domNode = Platform.OS === "web" ? ((el as any)?._inputRef || (el as any)) : null;
+    const domRuler = Platform.OS === "web" ? ((elRuler as any)?._inputRef || (elRuler as any)) : null;
+    const fallbackViewW = Math.max(120, screenWidth - (isMobile ? 55 : 80));
+    const viewW =
+      Platform.OS === "web" && domNode && typeof domNode.clientWidth === "number" && domNode.clientWidth > 0
+        ? domNode.clientWidth
+        : fallbackViewW;
+
+    let lastCheckMs = 0;
+    return playheadCoordinator.subscribe((time) => {
+      const now = Date.now();
+      if (now - lastCheckMs < 95) return;
+      lastCheckMs = now;
+
+      const playheadX = time * pxPerSec;
+      const edgePad = Platform.OS === "web" ? 120 : 100;
+      const sLeft =
+        Platform.OS === "web" && domNode && typeof domNode.scrollLeft === "number"
+          ? domNode.scrollLeft
+          : currentScrollXRef.current;
+
+      if (playheadX <= sLeft + viewW - edgePad && playheadX >= sLeft) {
+        return;
+      }
+
+      const target = Math.max(0, playheadX - 60);
+      currentScrollXRef.current = target;
+      updateVisibleWindow(target);
+
       if (Platform.OS === "web") {
-        const domNode = (el as any)?._inputRef || (el as any);
-        const domRuler = (elRuler as any)?._inputRef || (elRuler as any);
         if (domNode && domNode.scrollLeft !== undefined) {
-          const viewW = domNode.clientWidth || screenWidth;
-          const sLeft = domNode.scrollLeft;
-          if (playheadX > sLeft + viewW - 120 || playheadX < sLeft) {
-            const target = Math.max(0, playheadX - 60);
-            domNode.scrollLeft = target;
-            if (domRuler) domRuler.scrollLeft = target;
-          }
+          domNode.scrollLeft = target;
+          if (domRuler) domRuler.scrollLeft = target;
         }
       } else if (el && typeof el.scrollTo === "function") {
-        const sLeft = currentScrollXRef.current;
-        const viewW = screenWidth - (isMobile ? 55 : 80);
-        if (playheadX > sLeft + viewW - 100 || playheadX < sLeft) {
-          const target = Math.max(0, playheadX - 60);
-          el.scrollTo({ x: target, animated: false });
-          if (elRuler?.scrollTo) {
-            elRuler.scrollTo({ x: target, animated: false });
-          }
+        el.scrollTo({ x: target, animated: false });
+        if (elRuler?.scrollTo) {
+          elRuler.scrollTo({ x: target, animated: false });
         }
       }
-    }, 100);
-    return () => clearInterval(timer);
-  }, [isPlaying, project?.isPlaying, pxPerSec, screenWidth, isMobile]);
+    });
+  }, [isPlaying, project?.isPlaying, pxPerSec, screenWidth, isMobile, updateVisibleWindow]);
 
   // Touch pinch-to-zoom
   const [isPinching, setIsPinching] = useState(false);
   const pinchStartDist = useRef<number | null>(null);
   const pinchStartZoom = useRef<number>(pxPerSec);
   const lastZoomRef = useRef(pxPerSec);
+  const pinchRafRef = useRef<number | null>(null);
+  const pinchLatestZoomRef = useRef<number>(pxPerSec);
+
+  useEffect(() => {
+    return () => {
+      if (pinchRafRef.current !== null) {
+        cancelAnimationFrame(pinchRafRef.current);
+        pinchRafRef.current = null;
+      }
+    };
+  }, []);
 
   // Unified Zoom Change with Playhead (Tracker Line) Anchoring
   const handleZoomChangeWithAnchor = useCallback(
@@ -456,6 +486,9 @@ const TimelineComponent: React.FC<TimelineProps> = ({
     }
   }, [pxPerSec, screenWidth, isMobile, updateVisibleWindow]);
 
+  const handleZoomChangeRef = useRef(handleZoomChangeWithAnchor);
+  handleZoomChangeRef.current = handleZoomChangeWithAnchor;
+
   const handleTouchStart = (e: any) => {
     const touches = e.nativeEvent?.touches;
     if (touches && touches.length === 2) {
@@ -463,6 +496,7 @@ const TimelineComponent: React.FC<TimelineProps> = ({
       const dy = touches[0].pageY - touches[1].pageY;
       pinchStartDist.current = Math.hypot(dx, dy);
       pinchStartZoom.current = pxPerSec;
+      pinchLatestZoomRef.current = pxPerSec;
       setIsPinching(true);
     }
   };
@@ -479,11 +513,23 @@ const TimelineComponent: React.FC<TimelineProps> = ({
         1,
         Math.min(1000, Math.round(pinchStartZoom.current * ratio)),
       );
-      handleZoomChangeWithAnchor(newZoom);
+      if (newZoom === pinchLatestZoomRef.current) return;
+      pinchLatestZoomRef.current = newZoom;
+      if (pinchRafRef.current === null) {
+        pinchRafRef.current = requestAnimationFrame(() => {
+          pinchRafRef.current = null;
+          handleZoomChangeRef.current(pinchLatestZoomRef.current);
+        });
+      }
     }
   };
 
   const handleTouchEnd = () => {
+    if (pinchRafRef.current !== null) {
+      cancelAnimationFrame(pinchRafRef.current);
+      pinchRafRef.current = null;
+      handleZoomChangeRef.current(pinchLatestZoomRef.current);
+    }
     pinchStartDist.current = null;
     setIsPinching(false);
   };

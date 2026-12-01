@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { EFFECT_PRESETS, PRESET_PREVIEW_IMAGE } from '../../constants/sampleMedia';
 import { EffectClip } from '../../types/project';
 import { CompactSliderInput } from '../Common/CompactSliderInput';
@@ -296,7 +296,7 @@ export default function EffectsModal({
       }
       @keyframes fastartNeonEdgePulse {
         0%, 100% { opacity: 0.7; }
-        50% { opacity: 1; filter: drop-shadow(0 0 6px #00f2fe); }
+        50% { opacity: 1; filter: drop-shadow(0 0 6px #FFFFFF); }
       }
       @keyframes fastartShakeAnim {
         0%, 100% { transform: translate(0); }
@@ -444,7 +444,7 @@ export default function EffectsModal({
                   style={[
                     styles.categoryPill,
                     {
-                      borderColor: '#00F2FE',
+                      borderColor: '#FFFFFF',
                       backgroundColor: '#18181A',
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -453,11 +453,11 @@ export default function EffectsModal({
                   onPress={handleClear}
                   activeOpacity={0.7}
                 >
-                  <Ionicons name="refresh-outline" size={11} color="#00F2FE" style={{ marginRight: 4 }} />
+                  <Ionicons name="refresh-outline" size={11} color="#FFFFFF" style={{ marginRight: 4 }} />
                   <Text
                     style={[
                       styles.categoryPillText,
-                      { color: '#00F2FE', fontWeight: '500', flexShrink: 0 },
+                      { color: '#FFFFFF', fontWeight: '500', flexShrink: 0 },
                       Platform.OS === 'web' ? ({ whiteSpace: 'nowrap' } as any) : null,
                     ]}
                     numberOfLines={1}
@@ -576,7 +576,7 @@ export default function EffectsModal({
                     <View style={styles.previewBox}>
                       {isItemNone ? (
                         <View style={styles.nonePreviewBox}>
-                          <Ionicons name="close-circle-outline" size={24} color="#64748B" />
+                          <Ionicons name="close-circle-outline" size={24} color="#636366" />
                           <Text style={styles.nonePreviewText}>None</Text>
                         </View>
                       ) : (
@@ -587,7 +587,7 @@ export default function EffectsModal({
                           </View>
                           {isCurrentActive && (
                             <View style={styles.activeCheckBadge}>
-                              <Ionicons name="checkmark" size={9} color="#08090E" />
+                              <Ionicons name="checkmark" size={9} color="#000000" />
                             </View>
                           )}
                         </>
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   inlineSheetContainer: {
     flex: 1,
@@ -640,13 +640,13 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     maxHeight: Platform.OS === 'web' ? '72%' : '80%',
     paddingBottom: Platform.OS === 'ios' ? 16 : 6,
     borderTopWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: '#1C1C1E',
   },
   sheetHandle: {
     width: 28,
@@ -662,9 +662,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -683,12 +683,12 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
   },
   resetText: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontSize: 9.5,
     fontWeight: '600',
   },
@@ -696,7 +696,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -704,9 +704,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 3,
     gap: 4,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
   },
   categoryScroll: {
     gap: 4,
@@ -722,7 +722,7 @@ const styles = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: '#18181A',
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   categoryPillText: {
     color: '#8E8E93',
@@ -730,7 +730,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   categoryPillTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   intensityCard: {
@@ -775,7 +775,7 @@ const styles = StyleSheet.create({
   },
   quickPresetPillActive: {
     backgroundColor: '#141416',
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   quickPresetText: {
     color: '#8E95A5',
@@ -783,7 +783,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   quickPresetTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   sheetBody: {
@@ -808,7 +808,7 @@ const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   effectCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#18181A',
   },
   previewBox: {
@@ -816,7 +816,7 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 4,
     overflow: 'hidden',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     position: 'relative',
     justifyContent: 'center',
     alignItems: 'center',
@@ -846,7 +846,7 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -1015,7 +1015,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   effectLabelActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   effectDescText: {
@@ -1025,7 +1025,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
     height: 22,
     borderRadius: 5,
@@ -1034,7 +1034,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#27272A',
   },
   inlineApplyText: {
-    color: '#08090E',
+    color: '#000000',
     fontSize: 9.5,
     fontWeight: '700',
   },

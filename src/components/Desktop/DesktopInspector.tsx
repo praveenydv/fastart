@@ -8,7 +8,7 @@ import {
   TextInput,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   FastArtProject,
   ClipTransform,
@@ -148,7 +148,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
     const frameRates: FPS[] = [24, 25, 30, 50, 60];
     const bgColors = [
       "#000000",
-      "#121214",
+      "#0A0A0C",
       "#1B1C20",
       "#25262B",
       "#FFFFFF",
@@ -415,14 +415,14 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
               onPress={onToggleCompoundClip}
               style={[
                 styles.iconBtn,
-                selectedClip?.isCompoundClip && { backgroundColor: "rgba(0, 242, 254, 0.2)" },
+                selectedClip?.isCompoundClip && { backgroundColor: "rgba(255, 255, 255, 0.2)" },
               ]}
               accessibilityLabel={selectedClip?.isCompoundClip ? "Unpack Compound Clip" : "Create Compound Clip"}
             >
               <Ionicons
                 name="layers-outline"
                 size={13}
-                color={selectedClip?.isCompoundClip ? "#00F2FE" : "#8E8E93"}
+                color={selectedClip?.isCompoundClip ? "#FFFFFF" : "#8E8E93"}
               />
             </TouchableOpacity>
           )}
@@ -601,7 +601,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                   style={[
                     styles.actionBtn,
                     {
-                      borderColor: "#00F2FE",
+                      borderColor: "#FFFFFF",
                       backgroundColor: "#18181A",
                     },
                   ]}
@@ -618,11 +618,11 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                   }}
                   activeOpacity={0.7}
                 >
-                  <Ionicons name="refresh" size={13} color="#00F2FE" />
+                  <Ionicons name="refresh" size={13} color="#FFFFFF" />
                   <Text
                     style={[
                       styles.actionBtnText,
-                      { color: "#00F2FE", fontWeight: "600" },
+                      { color: "#FFFFFF", fontWeight: "600" },
                     ]}
                   >
                     Reset
@@ -633,9 +633,9 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
 
             {/* Sticker Actions */}
             {isSticker && (
-              <View style={{ borderTopWidth: 1, borderTopColor: "#1F1F23", paddingTop: 10, marginTop: 8 }}>
+              <View style={{ borderTopWidth: 1, borderTopColor: "#1C1C1E", paddingTop: 10, marginTop: 8 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}>
-                  <Ionicons name="sparkles" size={13} color="#00F2FE" />
+                  <Ionicons name="sparkles" size={13} color="#FFFFFF" />
                   <Text style={styles.sectionTitle}>STICKER ACTIONS</Text>
                 </View>
                 <View style={{ flexDirection: "row", gap: 6 }}>
@@ -646,7 +646,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                         flex: 1,
                         height: 32,
                         backgroundColor: "#18181A",
-                        borderColor: selectedClip?.motionTrack?.enabled ? "#00F2FE" : "#27272A",
+                        borderColor: selectedClip?.motionTrack?.enabled ? "#FFFFFF" : "#27272A",
                         borderRadius: 6,
                         justifyContent: "center",
                       },
@@ -657,13 +657,13 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                     <Ionicons
                       name="scan-outline"
                       size={13}
-                      color={selectedClip?.motionTrack?.enabled ? "#00F2FE" : "#EDEDED"}
+                      color={selectedClip?.motionTrack?.enabled ? "#FFFFFF" : "#EDEDED"}
                     />
                     <Text
                       style={[
                         styles.actionBtnText,
                         {
-                          color: selectedClip?.motionTrack?.enabled ? "#00F2FE" : "#EDEDED",
+                          color: selectedClip?.motionTrack?.enabled ? "#FFFFFF" : "#EDEDED",
                           fontSize: 10,
                         },
                       ]}
@@ -719,24 +719,24 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
 
             {/* Cutout (Background Removal) Quick Action */}
             {!isSticker && (
-              <View style={{ borderTopWidth: 1, borderTopColor: "#1F1F23", paddingTop: 10, marginTop: 4 }}>
+              <View style={{ borderTopWidth: 1, borderTopColor: "#1C1C1E", paddingTop: 10, marginTop: 4 }}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <Ionicons name="sparkles" size={13} color="#00F2FE" />
+                    <Ionicons name="sparkles" size={13} color="#FFFFFF" />
                     <Text style={styles.sectionTitle}>CUTOUT & BACKGROUND</Text>
                   </View>
                   {currentCutout.enabled && currentCutout.mode !== "none" && (
                     <View
                       style={{
                         backgroundColor: "#18181A",
-                        borderColor: "#00F2FE",
+                        borderColor: "#FFFFFF",
                         borderWidth: 1,
                         borderRadius: 4,
                         paddingHorizontal: 6,
                         paddingVertical: 1,
                       }}
                     >
-                      <Text style={{ color: "#00F2FE", fontSize: 9.5, fontWeight: "600" }}>
+                      <Text style={{ color: "#FFFFFF", fontSize: 9.5, fontWeight: "600" }}>
                         {currentCutout.mode === "auto" ? "AI CUTOUT ACTIVE" : "CHROMA KEY"}
                       </Text>
                     </View>
@@ -751,7 +751,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                       backgroundColor: "#18181A",
                       borderColor:
                         currentCutout.enabled && currentCutout.mode !== "none"
-                          ? "#00F2FE"
+                          ? "#FFFFFF"
                           : "#27272A",
                       borderRadius: 6,
                       justifyContent: "center",
@@ -771,7 +771,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                     size={14}
                     color={
                       currentCutout.enabled && currentCutout.mode !== "none"
-                        ? "#00F2FE"
+                        ? "#FFFFFF"
                         : "#EDEDED"
                     }
                   />
@@ -781,7 +781,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                       {
                         color:
                           currentCutout.enabled && currentCutout.mode !== "none"
-                            ? "#00F2FE"
+                            ? "#FFFFFF"
                             : "#EDEDED",
                         fontWeight: "600",
                         fontSize: 11,
@@ -797,12 +797,12 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                 {/* Quick Pro Actions: Blend Mode, Color Adjust, Auto-Reframe */}
                 <View style={{ flexDirection: "row", gap: 6, marginTop: 8 }}>
                   <TouchableOpacity
-                    style={[styles.actionBtn, { flex: 1, height: 30, backgroundColor: "#18181A", borderColor: selectedClip.blendMode && selectedClip.blendMode !== "normal" ? "#00F2FE" : "#27272A", borderRadius: 6, justifyContent: "center" }]}
+                    style={[styles.actionBtn, { flex: 1, height: 30, backgroundColor: "#18181A", borderColor: selectedClip.blendMode && selectedClip.blendMode !== "normal" ? "#FFFFFF" : "#27272A", borderRadius: 6, justifyContent: "center" }]}
                     onPress={() => onOpenModal?.("blend")}
                     activeOpacity={0.8}
                   >
-                    <Ionicons name="layers-outline" size={13} color={selectedClip.blendMode && selectedClip.blendMode !== "normal" ? "#00F2FE" : "#EDEDED"} />
-                    <Text style={[styles.actionBtnText, { color: selectedClip.blendMode && selectedClip.blendMode !== "normal" ? "#00F2FE" : "#EDEDED", fontSize: 10 }]}>Blend</Text>
+                    <Ionicons name="layers-outline" size={13} color={selectedClip.blendMode && selectedClip.blendMode !== "normal" ? "#FFFFFF" : "#EDEDED"} />
+                    <Text style={[styles.actionBtnText, { color: selectedClip.blendMode && selectedClip.blendMode !== "normal" ? "#FFFFFF" : "#EDEDED", fontSize: 10 }]}>Blend</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -816,12 +816,12 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
 
                   {selectedClipType === "video" && (
                     <TouchableOpacity
-                      style={[styles.actionBtn, { flex: 1, height: 30, backgroundColor: "#18181A", borderColor: selectedClip.autoReframe?.enabled ? "#00F2FE" : "#27272A", borderRadius: 6, justifyContent: "center" }]}
+                      style={[styles.actionBtn, { flex: 1, height: 30, backgroundColor: "#18181A", borderColor: selectedClip.autoReframe?.enabled ? "#FFFFFF" : "#27272A", borderRadius: 6, justifyContent: "center" }]}
                       onPress={() => onOpenModal?.("reframe")}
                       activeOpacity={0.8}
                     >
-                      <Ionicons name="crop-outline" size={13} color={selectedClip.autoReframe?.enabled ? "#00F2FE" : "#EDEDED"} />
-                      <Text style={[styles.actionBtnText, { color: selectedClip.autoReframe?.enabled ? "#00F2FE" : "#EDEDED", fontSize: 10 }]}>Reframe</Text>
+                      <Ionicons name="crop-outline" size={13} color={selectedClip.autoReframe?.enabled ? "#FFFFFF" : "#EDEDED"} />
+                      <Text style={[styles.actionBtnText, { color: selectedClip.autoReframe?.enabled ? "#FFFFFF" : "#EDEDED", fontSize: 10 }]}>Reframe</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -830,9 +830,9 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
 
             {/* Video Audio & Volume Controls (when video has audio) */}
             {selectedClipType === "video" && mediaHasAudioTrack(selectedClip) && (
-              <View style={{ borderTopWidth: 1, borderTopColor: "#1F1F23", paddingTop: 10, marginTop: 10 }}>
+              <View style={{ borderTopWidth: 1, borderTopColor: "#1C1C1E", paddingTop: 10, marginTop: 10 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}>
-                  <Ionicons name="volume-medium-outline" size={14} color="#00F2FE" />
+                  <Ionicons name="volume-medium-outline" size={14} color="#FFFFFF" />
                   <Text style={styles.sectionTitle}>AUDIO & VOLUME</Text>
                 </View>
 
@@ -906,7 +906,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                     paddingVertical: 6,
                     borderRadius: 6,
                     borderWidth: 1,
-                    borderColor: selectedClip?.denoise ? "#00F2FE" : "#27272A",
+                    borderColor: selectedClip?.denoise ? "#FFFFFF" : "#27272A",
                     marginVertical: 4,
                   }}
                   onPress={() => {
@@ -929,11 +929,11 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                     <Ionicons
                       name="ear-outline"
                       size={13}
-                      color={selectedClip?.denoise ? "#00F2FE" : "#94A3B8"}
+                      color={selectedClip?.denoise ? "#FFFFFF" : "#8E8E93"}
                     />
                     <Text
                       style={{
-                        color: selectedClip?.denoise ? "#00F2FE" : "#CBD5E1",
+                        color: selectedClip?.denoise ? "#FFFFFF" : "#E4E4E7",
                         fontSize: 10,
                         fontWeight: selectedClip?.denoise ? "600" : "400",
                       }}
@@ -948,13 +948,13 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                         backgroundColor: "#141416",
                         borderWidth: 1,
                         borderColor: selectedClip?.denoise
-                          ? "#00F2FE"
+                          ? "#FFFFFF"
                           : "#27272A",
                       }}
                     >
                       <Text
                         style={{
-                          color: selectedClip?.denoise ? "#00F2FE" : "#8E8E93",
+                          color: selectedClip?.denoise ? "#FFFFFF" : "#8E8E93",
                           fontSize: 8,
                           fontWeight: selectedClip?.denoise ? "700" : "400",
                         }}
@@ -969,7 +969,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                       height: 18,
                       borderRadius: 9,
                       backgroundColor: selectedClip?.denoise
-                        ? "#00F2FE"
+                        ? "#FFFFFF"
                         : "#27272A",
                       padding: 2,
                       justifyContent: "center",
@@ -981,7 +981,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                         height: 14,
                         borderRadius: 7,
                         backgroundColor: selectedClip?.denoise
-                          ? "#08090E"
+                          ? "#000000"
                           : "#71717A",
                         alignSelf: selectedClip?.denoise
                           ? "flex-end"
@@ -1083,7 +1083,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                 paddingVertical: 6,
                 borderRadius: 6,
                 borderWidth: 1,
-                borderColor: selectedClip?.denoise ? "#00F2FE" : "#27272A",
+                borderColor: selectedClip?.denoise ? "#FFFFFF" : "#27272A",
                 marginVertical: 4,
               }}
               onPress={() => {
@@ -1106,11 +1106,11 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                 <Ionicons
                   name="ear-outline"
                   size={13}
-                  color={selectedClip?.denoise ? "#00F2FE" : "#94A3B8"}
+                  color={selectedClip?.denoise ? "#FFFFFF" : "#8E8E93"}
                 />
                 <Text
                   style={{
-                    color: selectedClip?.denoise ? "#00F2FE" : "#CBD5E1",
+                    color: selectedClip?.denoise ? "#FFFFFF" : "#E4E4E7",
                     fontSize: 10,
                     fontWeight: selectedClip?.denoise ? "600" : "400",
                   }}
@@ -1125,13 +1125,13 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                     backgroundColor: "#141416",
                     borderWidth: 1,
                     borderColor: selectedClip?.denoise
-                      ? "#00F2FE"
+                      ? "#FFFFFF"
                       : "#27272A",
                   }}
                 >
                   <Text
                     style={{
-                      color: selectedClip?.denoise ? "#00F2FE" : "#8E8E93",
+                      color: selectedClip?.denoise ? "#FFFFFF" : "#8E8E93",
                       fontSize: 8,
                       fontWeight: selectedClip?.denoise ? "700" : "400",
                     }}
@@ -1146,7 +1146,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                   height: 18,
                   borderRadius: 9,
                   backgroundColor: selectedClip?.denoise
-                    ? "#00F2FE"
+                    ? "#FFFFFF"
                     : "#27272A",
                   padding: 2,
                   justifyContent: "center",
@@ -1158,7 +1158,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
                     height: 14,
                     borderRadius: 7,
                     backgroundColor: selectedClip?.denoise
-                      ? "#08090E"
+                      ? "#000000"
                       : "#71717A",
                     alignSelf: selectedClip?.denoise
                       ? "flex-end"
@@ -1231,7 +1231,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
               onPress={() => onOpenModal?.("text")}
               activeOpacity={0.8}
             >
-              <Ionicons name="text-outline" size={14} color="#08090E" />
+              <Ionicons name="text-outline" size={14} color="#000000" />
               <Text style={styles.primaryActionBtnText}>
                 Edit Font, Styles & Animations
               </Text>
@@ -1250,7 +1250,7 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
         >
           <View style={styles.section}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}>
-              <Ionicons name="color-wand-outline" size={16} color="#00F2FE" />
+              <Ionicons name="color-wand-outline" size={16} color="#FFFFFF" />
               <Text style={styles.sectionTitle}>
                 {selectedClip?.isAdjustmentLayer || selectedClip?.type === "adjustment"
                   ? "ADJUSTMENT LAYER"
@@ -1302,12 +1302,12 @@ export const DesktopInspector: React.FC<DesktopInspectorProps> = ({
             {/* Action Buttons */}
             <View style={{ marginTop: 14, gap: 8 }}>
               <TouchableOpacity
-                style={[styles.primaryActionBtn, { backgroundColor: "#18181A", borderColor: "#00F2FE", borderWidth: 1 }]}
+                style={[styles.primaryActionBtn, { backgroundColor: "#18181A", borderColor: "#FFFFFF", borderWidth: 1 }]}
                 onPress={() => onOpenModal?.("adjust")}
                 activeOpacity={0.8}
               >
-                <Ionicons name="options-outline" size={14} color="#00F2FE" />
-                <Text style={[styles.primaryActionBtnText, { color: "#00F2FE" }]}>
+                <Ionicons name="options-outline" size={14} color="#FFFFFF" />
+                <Text style={[styles.primaryActionBtnText, { color: "#FFFFFF" }]}>
                   Edit Adjustments & Color Grading
                 </Text>
               </TouchableOpacity>
@@ -1351,18 +1351,18 @@ const webSliderStyle: any = {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderLeftWidth: 1,
-    borderLeftColor: "#1F1F23",
+    borderLeftColor: "#1C1C1E",
     height: "100%",
     flexDirection: "column",
   },
   collapsedRail: {
     width: 24,
     height: "100%",
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderLeftWidth: 1,
-    borderLeftColor: "#1F1F23",
+    borderLeftColor: "#1C1C1E",
     alignItems: "center",
     paddingTop: 8,
   },
@@ -1387,12 +1387,12 @@ const styles = StyleSheet.create({
   header: {
     height: 34,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 10,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   headerTitleRow: {
     flexDirection: "row",
@@ -1420,9 +1420,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
     paddingHorizontal: 8,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     gap: 4,
   },
   primaryTab: {
@@ -1435,7 +1435,7 @@ const styles = StyleSheet.create({
   primaryTabActive: {
     backgroundColor: "transparent",
     borderBottomWidth: 2,
-    borderBottomColor: "#00F2FE",
+    borderBottomColor: "#FFFFFF",
   },
   primaryTabText: {
     color: "#8E8E93",
@@ -1443,7 +1443,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   primaryTabTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   subTabBar: {
@@ -1453,7 +1453,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     backgroundColor: "#18181A",
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
     gap: 3,
   },
   subTab: {
@@ -1472,7 +1472,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   subTabTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   scrollArea: {
@@ -1481,10 +1481,10 @@ const styles = StyleSheet.create({
   section: {
     padding: 10,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
   },
   sectionTitle: {
-    color: "#CBD5E1",
+    color: "#E4E4E7",
     fontSize: 10.5,
     fontWeight: "500",
     marginBottom: 6,
@@ -1571,7 +1571,7 @@ const styles = StyleSheet.create({
   },
   chipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   chipText: {
     color: "#8E8E93",
@@ -1579,7 +1579,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   chipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   colorSwatchesRow: {
@@ -1597,7 +1597,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   colorSwatchActive: {
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     borderWidth: 2,
     transform: [{ scale: 1.1 }],
   },
@@ -1630,7 +1630,7 @@ const styles = StyleSheet.create({
   },
   actionBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   actionBtnText: {
     color: "#8E8E93",
@@ -1638,11 +1638,11 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   actionBtnTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   primaryActionBtn: {
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     borderRadius: 5,
     height: 28,
     flexDirection: "row",
@@ -1651,7 +1651,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   primaryActionBtnText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 10.5,
     fontWeight: "600",
   },
@@ -1665,7 +1665,7 @@ const styles = StyleSheet.create({
   },
   miniToggleActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   miniToggleText: {
     color: "#71717A",
@@ -1673,7 +1673,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   miniToggleTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   maskGrid: {
@@ -1694,7 +1694,7 @@ const styles = StyleSheet.create({
   },
   maskCardActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   maskCardLabel: {
     color: "#71717A",
@@ -1702,7 +1702,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   maskCardLabelActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
 });

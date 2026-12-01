@@ -17,6 +17,10 @@ export interface MediaSyncContext {
 // Global registry of active player video elements for 0ms frame extraction and split snapshots
 export const globalActiveVideoElements = new Map<string, HTMLVideoElement>();
 
+const IS_MOBILE_WEB_RUNTIME =
+  typeof navigator !== "undefined" &&
+  /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
+
 let isTrackingProcessingActive = false;
 
 export function isMotionTrackingActive(): boolean {
@@ -276,13 +280,25 @@ export async function preloadClip(
       trigger();
       if (vid.paused && typeof (vid as any)._targetMediaTime === "number") {
         const target = (vid as any)._targetMediaTime;
-        if (Math.abs(vid.currentTime - target) > 0.008) {
-          recordDecodedTime();
-          (vid as any)._lastHardSeek = Date.now();
-          (vid as any)._seekStartTime = Date.now();
-          try {
-            vid.currentTime = Math.max(0, target);
-          } catch {}
+        const delta = Math.abs(vid.currentTime - target);
+        if (delta > 0.008) {
+          const sameTarget = Math.abs(((vid as any)._seekRetryTarget ?? -1) - target) < 0.001;
+          const retries = sameTarget ? ((vid as any)._seekRetryCount || 0) : 0;
+          // Compressed mobile codecs quantize timestamps to 16-41ms frame steps; stop after 1 retry if close
+          if (retries < 1 || delta > 0.03) {
+            (vid as any)._seekRetryTarget = target;
+            (vid as any)._seekRetryCount = retries + 1;
+            recordDecodedTime();
+            (vid as any)._lastHardSeek = Date.now();
+            (vid as any)._seekStartTime = Date.now();
+            try {
+              vid.currentTime = Math.max(0, target);
+            } catch {}
+          } else {
+            (vid as any)._seekRetryCount = 0;
+          }
+        } else {
+          (vid as any)._seekRetryCount = 0;
         }
       }
     };
@@ -531,9 +547,20 @@ export function syncPlayback(
       }
       (vid as any)._playSessionActive = false;
       if (vid.readyState >= 1 && !vid.seeking && Math.abs(vid.currentTime - targetTime) > 0.04) {
-        try {
-          vid.currentTime = Math.max(0, targetTime);
-        } catch {}
+        const nowPreSeek = Date.now();
+        const samePreTarget = Math.abs(((vid as any)._lastPreSeekTarget ?? -1) - targetTime) < 0.01;
+        const preAttempts = samePreTarget ? ((vid as any)._preSeekAttempts || 0) : 0;
+        if (
+          preAttempts < 2 &&
+          nowPreSeek - ((vid as any)._lastPreSeekTime || 0) >= 250
+        ) {
+          (vid as any)._lastPreSeekTarget = targetTime;
+          (vid as any)._preSeekAttempts = preAttempts + 1;
+          (vid as any)._lastPreSeekTime = nowPreSeek;
+          try {
+            vid.currentTime = Math.max(0, targetTime);
+          } catch {}
+        }
       }
     });
   }
@@ -668,9 +695,9 @@ export function syncPlayback(
           try {
             vid.currentTime = Math.max(0, mediaTime);
           } catch (e) {}
-        } else if (Math.abs(drift) > 0.08) {
+        } else if (Math.abs(drift) > (IS_MOBILE_WEB_RUNTIME ? 0.16 : 0.08)) {
           // Dynamic smooth micro-adjustment via playbackRate to eliminate drift smoothly without freezes:
-          // Use an 80ms threshold (~2.5 frames) to avoid jittering on normal 24/30fps vsync phase differences.
+          // Use a wider 160ms tolerance on mobile WebKit/Chrome to avoid audio/video resampler jitter.
           const compFactor = Math.max(0.75, Math.min(1.25, 1 - drift * 0.4));
           const compRate = speed * compFactor;
           if (Math.abs(vid.playbackRate - compRate) > 0.025) {

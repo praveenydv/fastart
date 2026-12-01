@@ -6,7 +6,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { HSLAdjustments, HSLColorChannel, HSLChannelConfig } from '../../types/project';
 import { CompactSliderInput } from '../Common/CompactSliderInput';
 import { ModalHeader } from '../Common/ModalHeader';
@@ -259,26 +259,26 @@ const styles = StyleSheet.create({
   inlineWrapper: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   inlineWrapperDocked: {
     height: '100%',
   },
   sheetContainer: {
     flex: 1,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     display: 'flex',
     flexDirection: 'column',
   },
   header: {
     height: 34,
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 8,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   cancelBtn: {
     width: 24,
@@ -318,18 +318,18 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   resetBtnText: {
     fontSize: 9.5,
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   applyBtn: {
     width: 24,
     height: 24,
     borderRadius: 5,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
   },
   swatchBtnSelected: {
     backgroundColor: '#18181A',
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   swatchDot: {
     width: 16,
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   swatchLabelSelected: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   tuningCard: {
@@ -440,11 +440,11 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   resetChannelText: {
     fontSize: 9,
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '600',
   },
   controlRow: {

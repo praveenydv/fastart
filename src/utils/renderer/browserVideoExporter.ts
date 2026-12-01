@@ -14,6 +14,7 @@ import type { ExportFormat, ExportOptions, ExportResult } from "./unifiedExporte
 import {
   exportWebCodecsVideo,
   isWebCodecsSupported,
+  preloadProjectCutoutMasks,
 } from "./webCodecsExporter";
 import { patchMediaContainerDuration } from "./mediaDurationPatcher";
 import { getMediaContainer } from "./rendererMediaSync";
@@ -109,14 +110,45 @@ export async function exportBrowserVideo(
     throw new Error("Export cancelled");
   }
 
+  // Stop any preview renderer playback so hardware video decoders are free for export
+  try {
+    (renderer as any)?.pauseAll?.();
+  } catch {}
+
   const exportCanvas = document.createElement("canvas");
   exportCanvas.width = targetW;
   exportCanvas.height = targetH;
+  exportCanvas.style.width = "16px";
+  exportCanvas.style.height = "16px";
+  exportCanvas.style.position = "absolute";
+  exportCanvas.style.left = "16px";
+  exportCanvas.style.top = "0px";
 
-  const domContainer = getMediaContainer();
-  if (domContainer) {
-    domContainer.appendChild(exportCanvas);
+  // Dedicated unoccluded top-layer host (32x32 at 15% opacity): keeps Chromium/WebKit from
+  // triggering the ~2s occluded-muted-<video> background throttle (1 frame per 3-4s) behind modals,
+  // with exportCanvas offset to left:16px so sibling <video> elements at left:0px stay uncovered.
+  let exportHost: HTMLElement | null = null;
+  if (typeof document !== "undefined" && document.body) {
+    exportHost = document.createElement("div");
+    exportHost.id = "fastart-export-compositor-host";
+    exportHost.style.position = "fixed";
+    exportHost.style.left = "0px";
+    exportHost.style.top = "0px";
+    exportHost.style.width = "32px";
+    exportHost.style.height = "32px";
+    exportHost.style.opacity = "0.15";
+    exportHost.style.pointerEvents = "none";
+    exportHost.style.zIndex = "2147483647";
+    exportHost.setAttribute("aria-hidden", "true");
+    document.body.appendChild(exportHost);
+    exportHost.appendChild(exportCanvas);
+  } else {
+    const domContainer = getMediaContainer();
+    if (domContainer) {
+      domContainer.appendChild(exportCanvas);
+    }
   }
+  const domContainer = exportHost || getMediaContainer();
 
   const exportRenderer = createRenderer
     ? createRenderer(exportCanvas)
@@ -210,6 +242,7 @@ export async function exportBrowserVideo(
   let useLiveMediaElementAudio = false;
   let audioCtx: any = null;
   let audioSourceNode: any = null;
+  let carrierAudioNode: any = null;
   let audioDest: any = null;
 
   const ensureSlotAudioConnected = (slot: ExportVideoSlot) => {
@@ -255,6 +288,11 @@ export async function exportBrowserVideo(
       vid.crossOrigin = "anonymous";
     }
     vid.src = clip.url;
+    vid.style.position = "absolute";
+    vid.style.left = "0px";
+    vid.style.top = "0px";
+    vid.style.width = "16px";
+    vid.style.height = "16px";
     try {
       vid.load();
     } catch (e) {}
@@ -265,6 +303,19 @@ export async function exportBrowserVideo(
     slot.el = vid;
     (vid as any)._isExportStarted = false;
     (vid as any)._isPlayPending = false;
+    (vid as any)._lastExportHardSeek = 0;
+
+    if (typeof (vid as any).requestVideoFrameCallback === "function") {
+      const keepDecoderWarm = () => {
+        if (slot.disposed || slot.el !== vid) return;
+        try {
+          (vid as any)._rvfcId = (vid as any).requestVideoFrameCallback(keepDecoderWarm);
+        } catch {}
+      };
+      try {
+        (vid as any)._rvfcId = (vid as any).requestVideoFrameCallback(keepDecoderWarm);
+      } catch {}
+    }
 
     for (let k = 0; k < slot.clips.length; k++) {
       const c = slot.clips[k];
@@ -311,6 +362,11 @@ export async function exportBrowserVideo(
       slot.gainNode = null;
     }
     if (el) {
+      if ((el as any)._rvfcId && typeof (el as any).cancelVideoFrameCallback === "function") {
+        try {
+          (el as any).cancelVideoFrameCallback((el as any)._rvfcId);
+        } catch {}
+      }
       try {
         el.pause();
         el.removeAttribute("src");
@@ -332,8 +388,10 @@ export async function exportBrowserVideo(
     }
   };
 
-  // Initial creation: on desktop load all slots upfront; on mobile web, only initial 3.5s window
-  const initialWindowSec = isMobileDevice ? 3.5 : Number.POSITIVE_INFINITY;
+  // Initial creation: load all slots upfront on desktop or small mobile projects (<= 4 video clips)
+  // to guarantee gesture-unlocked pre-cueing; only window larger mobile projects.
+  const useWindowedSlots = isMobileDevice && videoSlots.length > 4;
+  const initialWindowSec = useWindowedSlots ? 6.0 : Number.POSITIVE_INFINITY;
   for (const slot of videoSlots) {
     if (slot.minStartTime <= initialWindowSec) {
       materializeVideoSlot(slot);
@@ -453,15 +511,24 @@ export async function exportBrowserVideo(
   }
   const finalVideoBitsPerSecond = customBitsPerSecond || defaultBitrate;
 
-  const hasVideoClips = (project.tracks?.video || []).some((c) => c && c.type === "video");
+  const updateWindowedSlotsForTime = (curTime: number) => {
+    if (!useWindowedSlots) return;
+    for (let s = 0; s < videoSlots.length; s++) {
+      const slot = videoSlots[s];
+      if (slot.disposed) continue;
+      if (curTime > slot.maxEndTime + 0.5) {
+        disposeVideoSlot(slot);
+      } else if (!slot.el && curTime >= slot.minStartTime - 4.0) {
+        materializeVideoSlot(slot);
+      }
+    }
+  };
 
-  // Ultra-Fast Offline WebCodecs Turbo Engine (3x - 10x faster than real-time)
-  // Accelerates rendering for photo, graphics, title, caption, and animation timelines where no HTMLVideoElement seeking is needed.
-  // Note: HTMLVideoElement cannot be sought frame-by-frame offline without flushing the hardware decoder pipeline,
-  // causing catastrophic 1-2s seek stalls (exporting at 1 frame per 2-3s).
-  // For timelines with real video clips, the real-time hardware-playback MediaRecorder pipeline
-  // delivers smooth 30fps/60fps video with zero dropped frames.
-  if (format === "mp4" && !hasVideoClips && isWebCodecsSupported()) {
+  // Offline WebCodecs Engine:
+  // Handles all MP4 exports (with or without video clips) on Desktop & Mobile browsers where WebCodecs
+  // is available, encoding every frame deterministically with hardware VideoEncoder backpressure so
+  // exports never choke after 2 seconds or drop to 1 frame every 3-4 seconds.
+  if (format === "mp4" && isWebCodecsSupported()) {
     try {
       const turboResult = await exportWebCodecsVideo(
         exportRenderer,
@@ -474,11 +541,40 @@ export async function exportBrowserVideo(
           videoBitsPerSecond: finalVideoBitsPerSecond,
           logicalWidth: exportLogicalW,
           logicalHeight: exportLogicalH,
+          allowVideoClips: true,
+          prepareVideoSlotsAtTime: updateWindowedSlotsForTime,
         },
         onProgress,
       );
+      videoSlots.forEach(disposeVideoSlot);
+      exportRenderer.videoElements.clear();
+      if (exportHost && exportHost.parentNode) {
+        try { exportHost.parentNode.removeChild(exportHost); } catch {}
+      }
+      if (exportCanvas.parentNode) {
+        try { exportCanvas.parentNode.removeChild(exportCanvas); } catch {}
+      }
+      try {
+        exportCanvas.width = 1;
+        exportCanvas.height = 1;
+      } catch {}
       return turboResult;
-    } catch (turboErr) {
+    } catch (turboErr: any) {
+      if (options.isCancelled?.() || turboErr?.message === "Export cancelled") {
+        videoSlots.forEach(disposeVideoSlot);
+        exportRenderer.videoElements.clear();
+        if (exportHost && exportHost.parentNode) {
+          try { exportHost.parentNode.removeChild(exportHost); } catch {}
+        }
+        if (exportCanvas.parentNode) {
+          try { exportCanvas.parentNode.removeChild(exportCanvas); } catch {}
+        }
+        try {
+          exportCanvas.width = 1;
+          exportCanvas.height = 1;
+        } catch {}
+        throw turboErr;
+      }
       console.warn(
         "[browserVideoExporter] WebCodecs Turbo Export fallback engaged:",
         turboErr,
@@ -486,6 +582,9 @@ export async function exportBrowserVideo(
       onProgress?.(0, 0, duration);
     }
   }
+
+  // Preload baked cutout masks before real-time capture so MediaRecorder never drops frames waiting on IDB
+  await preloadProjectCutoutMasks(videoClips, fps);
 
   // Initial raster render so canvas has valid pixels before stream capture
   exportRenderer.renderFrame(project, 0, false, exportLogicalW, exportLogicalH);
@@ -535,7 +634,16 @@ export async function exportBrowserVideo(
   let targetExtension = "webm";
 
   if (format === "mp4") {
-    if (isSupported("video/mp4;codecs=avc1.42E01E,mp4a.40.2")) {
+    if (isSupported("video/mp4;codecs=avc1.640028,mp4a.40.2")) {
+      mimeType = "video/mp4;codecs=avc1.640028,mp4a.40.2";
+      targetExtension = "mp4";
+    } else if (isSupported("video/mp4;codecs=avc1.4D4028,mp4a.40.2")) {
+      mimeType = "video/mp4;codecs=avc1.4D4028,mp4a.40.2";
+      targetExtension = "mp4";
+    } else if (isSupported("video/mp4;codecs=avc1.64001F,mp4a.40.2")) {
+      mimeType = "video/mp4;codecs=avc1.64001F,mp4a.40.2";
+      targetExtension = "mp4";
+    } else if (isSupported("video/mp4;codecs=avc1.42E01E,mp4a.40.2")) {
       mimeType = "video/mp4;codecs=avc1.42E01E,mp4a.40.2";
       targetExtension = "mp4";
     } else if (isSupported("video/mp4;codecs=avc1.4D401E")) {
@@ -550,11 +658,20 @@ export async function exportBrowserVideo(
     } else if (isSupported("video/mp4")) {
       mimeType = "video/mp4";
       targetExtension = "mp4";
+    } else if (isMobileDevice && isSupported("video/webm;codecs=vp8,opus")) {
+      mimeType = "video/webm;codecs=vp8,opus";
+      targetExtension = "webm";
+    } else if (isMobileDevice && isSupported("video/webm;codecs=vp8")) {
+      mimeType = "video/webm;codecs=vp8";
+      targetExtension = "webm";
     } else if (isSupported("video/webm;codecs=vp9,opus")) {
       mimeType = "video/webm;codecs=vp9,opus";
       targetExtension = "webm";
     } else if (isSupported("video/webm;codecs=vp9")) {
       mimeType = "video/webm;codecs=vp9";
+      targetExtension = "webm";
+    } else if (isSupported("video/webm;codecs=vp8,opus")) {
+      mimeType = "video/webm;codecs=vp8,opus";
       targetExtension = "webm";
     } else {
       mimeType = "video/webm";
@@ -562,7 +679,11 @@ export async function exportBrowserVideo(
     }
   } else {
     targetExtension = "webm";
-    if (isSupported("video/webm;codecs=vp9,opus")) {
+    if (isMobileDevice && isSupported("video/webm;codecs=vp8,opus")) {
+      mimeType = "video/webm;codecs=vp8,opus";
+    } else if (isMobileDevice && isSupported("video/webm;codecs=vp8")) {
+      mimeType = "video/webm;codecs=vp8";
+    } else if (isSupported("video/webm;codecs=vp9,opus")) {
       mimeType = "video/webm;codecs=vp9,opus";
     } else if (isSupported("video/webm;codecs=vp9")) {
       mimeType = "video/webm;codecs=vp9";
@@ -630,20 +751,20 @@ export async function exportBrowserVideo(
         }
       }
 
-      // Fallback: silent carrier oscillator ensures social platform compliance if no audio track
+      // Always keep a silent 0-gain carrier connected to audioDest so MediaStreamAudioDestinationNode
+      // outputs continuous audio timestamps even during silent gaps or ended source buffers.
+      try {
+        const osc = audioCtx.createConstantSource ? audioCtx.createConstantSource() : audioCtx.createOscillator();
+        const silence = audioCtx.createGain();
+        silence.gain.value = 0;
+        osc.connect(silence).connect(audioDest);
+        osc.start(0);
+        carrierAudioNode = osc;
+      } catch {}
+
       const audioTracks = audioDest.stream.getAudioTracks();
       if (audioTracks && audioTracks.length > 0) {
         stream.addTrack(audioTracks[0]);
-      } else {
-        try {
-          const osc = audioCtx.createConstantSource ? audioCtx.createConstantSource() : audioCtx.createOscillator();
-          const silence = audioCtx.createGain();
-          silence.gain.value = 0;
-          osc.connect(silence).connect(audioDest);
-          osc.start(0);
-          const tracks = audioDest.stream.getAudioTracks();
-          if (tracks && tracks.length > 0) stream.addTrack(tracks[0]);
-        } catch (e) {}
       }
     }
   } catch (audioErr) {
@@ -718,6 +839,15 @@ export async function exportBrowserVideo(
         } catch (e) {}
         audioSourceNode = null;
       }
+      if (carrierAudioNode) {
+        try {
+          carrierAudioNode.stop();
+        } catch (e) {}
+        try {
+          carrierAudioNode.disconnect();
+        } catch (e) {}
+        carrierAudioNode = null;
+      }
       if (audioCtx) {
         try {
           audioCtx.close().catch(() => {});
@@ -750,6 +880,11 @@ export async function exportBrowserVideo(
           exportCanvas.parentNode.removeChild(exportCanvas);
         } catch (e) {}
       }
+      if (exportHost && exportHost.parentNode) {
+        try {
+          exportHost.parentNode.removeChild(exportHost);
+        } catch (e) {}
+      }
       // Instantly collapse canvas to 1x1 to release 8-32 MB GPU framebuffer textures from RAM
       try {
         exportCanvas.width = 1;
@@ -774,7 +909,7 @@ export async function exportBrowserVideo(
           recordedChunks.length = 0;
           finalBlob = rawBlob;
 
-          const maxFullPatchBytes = isMobileDevice ? 36 * 1024 * 1024 : 192 * 1024 * 1024;
+          const maxFullPatchBytes = isMobileDevice ? 96 * 1024 * 1024 : 192 * 1024 * 1024;
           try {
             if (rawBlob.size <= maxFullPatchBytes) {
               const rawBuffer = await rawBlob.arrayBuffer();
@@ -908,6 +1043,9 @@ export async function exportBrowserVideo(
 
     // Render frame 0 with isPlaying=true immediately before starting recorder
     exportRenderer.renderFrame(project, 0, true, exportLogicalW, exportLogicalH);
+    if (videoTrack && typeof videoTrack.requestFrame === "function") {
+      try { videoTrack.requestFrame(); } catch {}
+    }
 
     // Start recording with 250ms timeslice: continuously streams chunks to JS to keep
     // Chromium's native encoder memory strictly bounded (< 20 MB) with zero frame accumulation
@@ -915,6 +1053,7 @@ export async function exportBrowserVideo(
 
     const recStartTime = performance.now();
     let completed = false;
+    let tickCount = 0;
     const targetFrameIntervalMs = 1000 / Math.max(1, fps);
 
     const renderTick = () => {
@@ -934,6 +1073,7 @@ export async function exportBrowserVideo(
           return;
         }
 
+        tickCount++;
         const tickStartMs = performance.now();
         const elapsedWallMs = tickStartMs - recStartTime;
         const curTime = Math.min(duration, elapsedWallMs / 1000);
@@ -942,8 +1082,11 @@ export async function exportBrowserVideo(
         if (elapsedWallMs >= duration * 1000 || curTime >= duration) {
           completed = true;
 
-          // Render exact final frame
+          // Render exact final frame and flush it to the capture track before stopping
           exportRenderer.renderFrame(project, duration, true, exportLogicalW, exportLogicalH);
+          if (videoTrack && typeof videoTrack.requestFrame === "function") {
+            try { videoTrack.requestFrame(); } catch {}
+          }
           if (onProgress) onProgress(99, duration, duration);
 
           // 1. Immediately pause video elements
@@ -968,7 +1111,8 @@ export async function exportBrowserVideo(
             } catch {}
           }
 
-          // 3. Stop MediaRecorder FIRST so Chromium encodes all pending frames cleanly
+          // 3. Stop MediaRecorder and keep tracks live until onstop drains final chunks
+          // (cleanup() inside finalizeRecording stops stream tracks safely once onstop fires).
           if (mediaRecorder.state === "recording") {
             try {
               mediaRecorder.stop();
@@ -977,14 +1121,7 @@ export async function exportBrowserVideo(
             }
           }
 
-          // 4. Immediately stop all MediaStream tracks so encoder stops receiving frames
-          if (stream) {
-            try {
-              stream.getTracks().forEach((track: any) => track.stop());
-            } catch (e) {}
-          }
-
-          // 5. Fail-safe watchdog (3.5s): If mediaRecorder.onstop fails to fire, force completion
+          // 4. Fail-safe watchdog (3.5s): If mediaRecorder.onstop fails to fire, force completion
           if (!stopWatchdogTimer) {
             stopWatchdogTimer = setTimeout(() => {
               if (!hasFinalized) {
@@ -996,19 +1133,9 @@ export async function exportBrowserVideo(
           return;
         }
 
-        // On mobile browsers: lazily materialize approaching slots (2.5s lookahead)
-        // and dispose finished slots (0.35s past end) to keep hardware decoders bounded.
-        if (isMobileDevice) {
-          for (let s = 0; s < videoSlots.length; s++) {
-            const slot = videoSlots[s];
-            if (slot.disposed) continue;
-            if (curTime > slot.maxEndTime + 0.35) {
-              disposeVideoSlot(slot);
-            } else if (!slot.el && curTime >= slot.minStartTime - 2.5) {
-              materializeVideoSlot(slot);
-            }
-          }
-        }
+        // On large mobile projects (> 4 video clips): lazily materialize approaching slots (4s lookahead)
+        // and dispose finished slots (0.5s past end) to keep hardware decoders bounded.
+        updateWindowedSlotsForTime(curTime);
 
         // 1. Identify which video elements are active across all tracks in this frame
         const activeElementsThisTick = new Set<HTMLVideoElement>();
@@ -1106,16 +1233,19 @@ export async function exportBrowserVideo(
             } else {
               (el as any)._isPlayPending = false;
               const drift = el.currentTime - expectedMediaTime;
-              if (Math.abs(drift) > 0.45 && !el.seeking) {
-                // Hard seek fallback if drift exceeds 450ms or playback stalled
+              const nowMs = performance.now();
+              const lastSeekMs = (el as any)._lastExportHardSeek || 0;
+              if (Math.abs(drift) > 0.75 && !el.seeking && nowMs - lastSeekMs > 1200) {
+                // Hard seek fallback with bounded cooldown to recover quickly from decoder stalls
+                (el as any)._lastExportHardSeek = nowMs;
                 try { el.currentTime = expectedMediaTime; } catch {}
-              } else if (Math.abs(drift) > 0.06) {
-                // Smooth speed nudge without decoder flush
-                const comp = Math.max(0.75, Math.min(1.25, 1 - drift * 0.5));
+              } else if (Math.abs(drift) > (isMobileDevice ? 0.25 : 0.08)) {
+                // Smooth speed nudge without thrashing mobile playbackRate on minor frame jitter
+                const comp = Math.max(0.7, Math.min(1.4, 1 - drift * 0.55));
                 try {
                   el.playbackRate = Math.max(0.1, Math.min(16, speed * comp));
                 } catch {}
-              } else if (Math.abs(el.playbackRate - speed) > 0.01) {
+              } else if (Math.abs(el.playbackRate - speed) > 0.02) {
                 el.playbackRate = speed;
               }
             }
@@ -1130,7 +1260,7 @@ export async function exportBrowserVideo(
           }
         }
 
-        // Render live frame at exact timeline timestamp
+        // Render live frame at exact timeline timestamp (captureStream(fps) pulls automatically at fps)
         exportRenderer.renderFrame(project, curTime, true, exportLogicalW, exportLogicalH);
 
         if (onProgress) {
@@ -1138,12 +1268,11 @@ export async function exportBrowserVideo(
           onProgress(percent, curTime, duration);
         }
 
-        // Precise next-frame pacing with guaranteed UI breathing room on mobile browsers
-        const afterRenderMs = performance.now();
-        const renderElapsedMs = afterRenderMs - tickStartMs;
-        const postRenderWallMs = afterRenderMs - recStartTime;
+        // Precise next-frame pacing: preserve full 30fps cadence while giving periodic
+        // UI breathing room every 8 frames on mobile so Cancel/touches stay responsive.
+        const postRenderWallMs = performance.now() - recStartTime;
         const nextTargetWallMs = Math.floor(postRenderWallMs / targetFrameIntervalMs + 1) * targetFrameIntervalMs;
-        const minYieldMs = isMobileDevice ? (renderElapsedMs > 45 ? 16 : 12) : 4;
+        const minYieldMs = isMobileDevice && tickCount % 8 === 0 ? 12 : 4;
         const delayMs = Math.max(minYieldMs, Math.round(nextTargetWallMs - postRenderWallMs));
         setTimeout(renderTick, delayMs);
       } catch (renderErr) {

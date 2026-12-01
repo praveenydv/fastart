@@ -7,7 +7,7 @@ import {
   Platform,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ClipTransform, CustomCrop } from "../../types/project";
 import { CompactSliderInput } from "../Common/CompactSliderInput";
 import { ModalHeader } from "../Common";
@@ -498,7 +498,7 @@ function TransformModalComponent({
             <Ionicons
               name="crop"
               size={13}
-              color={activeTab === "crop" ? "#00F2FE" : "#8E8E93"}
+              color={activeTab === "crop" ? "#FFFFFF" : "#8E8E93"}
             />
             <Text
               style={[
@@ -523,7 +523,7 @@ function TransformModalComponent({
             <Ionicons
               name="reload"
               size={13}
-              color={activeTab === "rotate" ? "#00F2FE" : "#8E8E93"}
+              color={activeTab === "rotate" ? "#FFFFFF" : "#8E8E93"}
             />
             <Text
               style={[
@@ -542,10 +542,10 @@ function TransformModalComponent({
             }}
             activeOpacity={0.7}
           >
-            <MaterialCommunityIcons
-              name="flip-horizontal"
+            <Ionicons
+              name="swap-horizontal-outline"
               size={14}
-              color={activeTab === "flip" ? "#00F2FE" : "#8E8E93"}
+              color={activeTab === "flip" ? "#FFFFFF" : "#8E8E93"}
             />
             <Text
               style={[
@@ -567,10 +567,10 @@ function TransformModalComponent({
             }}
             activeOpacity={0.7}
           >
-            <MaterialCommunityIcons
-              name="arrow-expand-horizontal"
+            <Ionicons
+              name="resize-outline"
               size={14}
-              color={activeTab === "stretch" ? "#00F2FE" : "#8E8E93"}
+              color={activeTab === "stretch" ? "#FFFFFF" : "#8E8E93"}
             />
             <Text
               style={[
@@ -593,10 +593,10 @@ function TransformModalComponent({
             }}
             activeOpacity={0.7}
           >
-            <MaterialCommunityIcons
+            <Ionicons
               name="cube-outline"
               size={14}
-              color={activeTab === "angle" ? "#00F2FE" : "#8E8E93"}
+              color={activeTab === "angle" ? "#FFFFFF" : "#8E8E93"}
             />
             <Text
               style={[
@@ -886,10 +886,10 @@ function TransformModalComponent({
                   onPress={handleToggleFlipX}
                   activeOpacity={0.7}
                 >
-                  <MaterialCommunityIcons
-                    name="flip-horizontal"
+                  <Ionicons
+                    name="swap-horizontal-outline"
                     size={28}
-                    color={flipX ? "#00F2FE" : "#EDEDED"}
+                    color={flipX ? "#FFFFFF" : "#EDEDED"}
                   />
                   <Text
                     style={[
@@ -915,10 +915,10 @@ function TransformModalComponent({
                   onPress={handleToggleFlipY}
                   activeOpacity={0.7}
                 >
-                  <MaterialCommunityIcons
-                    name="flip-vertical"
+                  <Ionicons
+                    name="swap-vertical-outline"
                     size={28}
-                    color={flipY ? "#00F2FE" : "#EDEDED"}
+                    color={flipY ? "#FFFFFF" : "#EDEDED"}
                   />
                   <Text
                     style={[
@@ -1009,7 +1009,7 @@ function TransformModalComponent({
                   <Ionicons
                     name={isAspectLinked ? "lock-closed" : "lock-open-outline"}
                     size={14}
-                    color={isAspectLinked ? "#00F2FE" : "#EDEDED"}
+                    color={isAspectLinked ? "#FFFFFF" : "#EDEDED"}
                   />
                   <Text
                     style={[
@@ -1027,8 +1027,8 @@ function TransformModalComponent({
                 <CompactSliderInput
                   label="Stretch X"
                   icon={
-                    <MaterialCommunityIcons
-                      name="arrow-expand-horizontal"
+                    <Ionicons
+                      name="resize-outline"
                       size={15}
                       color="#EDEDED"
                     />
@@ -1087,8 +1087,8 @@ function TransformModalComponent({
                 <CompactSliderInput
                   label="Stretch Y"
                   icon={
-                    <MaterialCommunityIcons
-                      name="arrow-expand-vertical"
+                    <Ionicons
+                      name="resize-outline"
                       size={15}
                       color="#EDEDED"
                     />
@@ -1202,8 +1202,8 @@ function TransformModalComponent({
                 <CompactSliderInput
                   label="Pitch (X)"
                   icon={
-                    <MaterialCommunityIcons
-                      name="road-variant"
+                    <Ionicons
+                      name="cube-outline"
                       size={15}
                       color="#EDEDED"
                     />
@@ -1281,8 +1281,8 @@ function TransformModalComponent({
                 <CompactSliderInput
                   label="Yaw (Y)"
                   icon={
-                    <MaterialCommunityIcons
-                      name="axis-z-rotate-clockwise"
+                    <Ionicons
+                      name="refresh-outline"
                       size={15}
                       color="#EDEDED"
                     />
@@ -1360,8 +1360,8 @@ function TransformModalComponent({
                 <CompactSliderInput
                   label="Skew X"
                   icon={
-                    <MaterialCommunityIcons
-                      name="skew-more"
+                    <Ionicons
+                      name="swap-horizontal-outline"
                       size={15}
                       color="#EDEDED"
                     />
@@ -1418,8 +1418,8 @@ function TransformModalComponent({
                 <CompactSliderInput
                   label="Camera Dist"
                   icon={
-                    <MaterialCommunityIcons
-                      name="camera-iris"
+                    <Ionicons
+                      name="aperture-outline"
                       size={15}
                       color="#EDEDED"
                     />
@@ -1468,7 +1468,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   inlineSheetContainer: {
     flex: 1,
@@ -1486,12 +1486,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
   resetBtnText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 10,
     fontWeight: "500",
   },
@@ -1517,7 +1517,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheetContainer: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     maxHeight: "80%",
@@ -1595,7 +1595,7 @@ const styles = StyleSheet.create({
   },
   tabBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   tabBtnText: {
     color: "#8E95A5",
@@ -1603,7 +1603,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   tabBtnTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   contentScroll: {
@@ -1626,7 +1626,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   hintText: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 8.5,
     lineHeight: 12,
     marginBottom: 1,
@@ -1645,7 +1645,7 @@ const styles = StyleSheet.create({
   },
   ratioChipActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   ratioChipText: {
     color: "#8E95A5",
@@ -1653,7 +1653,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   ratioChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   screenCropBtn: {
@@ -1724,7 +1724,7 @@ const styles = StyleSheet.create({
   },
   lockBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   lockBtnText: {
     color: "#EDEDED",
@@ -1732,7 +1732,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   lockBtnTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   actionBtnRow: {
@@ -1774,7 +1774,7 @@ const styles = StyleSheet.create({
   },
   flipCardActive: {
     backgroundColor: "#141416",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   flipCardTitle: {
     color: "#FFFFFF",
@@ -1782,7 +1782,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   flipCardTitleActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   flipCardSub: {
@@ -1791,7 +1791,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   flipCardSubActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   quickRotateBtn: {
@@ -1825,15 +1825,15 @@ const styles = StyleSheet.create({
   },
   rotatePresetBtnActive: {
     backgroundColor: "#141416",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   rotatePresetBtnText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 11,
     fontWeight: "600",
   },
   rotatePresetBtnTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   fineTuneRow: {
@@ -1851,7 +1851,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   fineBtnText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10.5,
     fontWeight: "600",
   },

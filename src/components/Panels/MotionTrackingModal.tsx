@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   MotionTrackConfig,
   TrackingRect,
@@ -820,7 +820,7 @@ export default function MotionTrackingModal({
               <Ionicons
                 name={hasTrajectory ? "checkmark-circle" : "options-outline"}
                 size={isSmallScreen ? 12 : 14}
-                color={hasTrajectory ? "#10B981" : "#00F2FE"}
+                color={hasTrajectory ? "#10B981" : "#FFFFFF"}
               />
               <Text style={[styles.afterTrackingTitle, isSmallScreen && { fontSize: 10 }]} numberOfLines={1}>
                 {isSmallScreen ? "POST-TRACK ACTION" : "WHAT TO DO AFTER TRACKING"}
@@ -852,7 +852,7 @@ export default function MotionTrackingModal({
               <Ionicons
                 name="eye-off-outline"
                 size={isSmallScreen ? 12 : 13}
-                color={activeTab === "censor" ? "#00F2FE" : "#8E8E93"}
+                color={activeTab === "censor" ? "#FFFFFF" : "#8E8E93"}
               />
               <Text
                 style={[
@@ -879,7 +879,7 @@ export default function MotionTrackingModal({
               <Ionicons
                 name="attach-outline"
                 size={isSmallScreen ? 12 : 13}
-                color={activeTab === "pin" ? "#00F2FE" : "#8E8E93"}
+                color={activeTab === "pin" ? "#FFFFFF" : "#8E8E93"}
               />
               <Text
                 style={[
@@ -906,7 +906,7 @@ export default function MotionTrackingModal({
               <Ionicons
                 name="videocam-outline"
                 size={isSmallScreen ? 12 : 13}
-                color={activeTab === "camera" ? "#00F2FE" : "#8E8E93"}
+                color={activeTab === "camera" ? "#FFFFFF" : "#8E8E93"}
               />
               <Text
                 style={[
@@ -939,7 +939,7 @@ export default function MotionTrackingModal({
                   <Ionicons
                     name="square-outline"
                     size={isSmallScreen ? 12 : 14}
-                    color={mosaicShape === "rectangle" ? "#00F2FE" : "#8E8E93"}
+                    color={mosaicShape === "rectangle" ? "#FFFFFF" : "#8E8E93"}
                     style={{ marginRight: 4 }}
                   />
                   <Text
@@ -963,7 +963,7 @@ export default function MotionTrackingModal({
                   <Ionicons
                     name="ellipse-outline"
                     size={isSmallScreen ? 12 : 14}
-                    color={mosaicShape === "circle" ? "#00F2FE" : "#8E8E93"}
+                    color={mosaicShape === "circle" ? "#FFFFFF" : "#8E8E93"}
                     style={{ marginRight: 4 }}
                   />
                   <Text
@@ -990,7 +990,7 @@ export default function MotionTrackingModal({
                   <Ionicons
                     name="water-outline"
                     size={isSmallScreen ? 12 : 14}
-                    color={mosaicStyle === "blur" ? "#00F2FE" : "#8E8E93"}
+                    color={mosaicStyle === "blur" ? "#FFFFFF" : "#8E8E93"}
                     style={{ marginRight: 4 }}
                   />
                   <Text
@@ -1014,7 +1014,7 @@ export default function MotionTrackingModal({
                   <Ionicons
                     name="grid-outline"
                     size={isSmallScreen ? 12 : 14}
-                    color={mosaicStyle === "pixelate" ? "#00F2FE" : "#8E8E93"}
+                    color={mosaicStyle === "pixelate" ? "#FFFFFF" : "#8E8E93"}
                     style={{ marginRight: 4 }}
                   />
                   <Text
@@ -1058,7 +1058,7 @@ export default function MotionTrackingModal({
                   <Ionicons
                     name={trackScale ? "checkbox" : "square-outline"}
                     size={isSmallScreen ? 13 : 15}
-                    color={trackScale ? "#00F2FE" : "#8E8E93"}
+                    color={trackScale ? "#FFFFFF" : "#8E8E93"}
                   />
                   <Text
                     style={[styles.togglePillText, isSmallScreen && { fontSize: 10 }, trackScale && styles.togglePillTextActive]}
@@ -1076,14 +1076,14 @@ export default function MotionTrackingModal({
             <View style={styles.tabContentSection}>
               {isElementClip ? (
                 <View style={styles.elementActionNotice}>
-                  <Ionicons name="link-outline" size={13} color="#00F2FE" style={{ marginRight: 5 }} />
+                  <Ionicons name="link-outline" size={13} color="#FFFFFF" style={{ marginRight: 5 }} />
                   <Text style={[styles.elementActionNoticeText, isSmallScreen && { fontSize: 9.5 }]} numberOfLines={2}>
                     This element automatically follows the tracked subject in video
                   </Text>
                 </View>
               ) : availableClipsToPin.length === 0 ? (
                 <View style={styles.emptyClipsBox}>
-                  <Ionicons name="information-circle-outline" size={13} color="#94A3B8" />
+                  <Ionicons name="information-circle-outline" size={13} color="#8E8E93" />
                   <Text style={[styles.emptyClipsText, isSmallScreen && { fontSize: 10 }]}>
                     Add a Text, Sticker, Caption, or Overlay Video to pin to this moving target.
                   </Text>
@@ -1138,7 +1138,7 @@ export default function MotionTrackingModal({
                               <Ionicons
                                 name={c.icon as any}
                                 size={isSmallScreen ? 12 : 14}
-                                color={isSelected ? "#00F2FE" : "#8E8E93"}
+                                color={isSelected ? "#FFFFFF" : "#8E8E93"}
                               />
                             </View>
                             <View style={styles.pinClipInfo}>
@@ -1155,7 +1155,7 @@ export default function MotionTrackingModal({
                                 <Ionicons
                                   name="checkmark"
                                   size={isSmallScreen ? 10 : 12}
-                                  color="#08090E"
+                                  color="#000000"
                                 />
                               ) : null}
                             </View>
@@ -1183,7 +1183,7 @@ export default function MotionTrackingModal({
                   <Ionicons
                     name={trackScale ? "checkbox" : "square-outline"}
                     size={isSmallScreen ? 13 : 15}
-                    color={trackScale ? "#00F2FE" : "#8E8E93"}
+                    color={trackScale ? "#FFFFFF" : "#8E8E93"}
                   />
                   <Text style={[styles.togglePillText, isSmallScreen && { fontSize: 10 }, trackScale && styles.togglePillTextActive]} numberOfLines={1}>
                     Fit to Scale
@@ -1204,7 +1204,7 @@ export default function MotionTrackingModal({
                   <Ionicons
                     name={trackRotation ? "checkbox" : "square-outline"}
                     size={isSmallScreen ? 13 : 15}
-                    color={trackRotation ? "#00F2FE" : "#8E8E93"}
+                    color={trackRotation ? "#FFFFFF" : "#8E8E93"}
                   />
                   <Text style={[styles.togglePillText, isSmallScreen && { fontSize: 10 }, trackRotation && styles.togglePillTextActive]} numberOfLines={1}>
                     Follow Tilt
@@ -1239,7 +1239,7 @@ export default function MotionTrackingModal({
                   <Ionicons
                     name={cameraFitToScreen ? "checkbox" : "square-outline"}
                     size={isSmallScreen ? 13 : 15}
-                    color={cameraFitToScreen ? "#00F2FE" : "#8E8E93"}
+                    color={cameraFitToScreen ? "#FFFFFF" : "#8E8E93"}
                   />
                   <Text style={[styles.togglePillText, isSmallScreen && { fontSize: 10 }, cameraFitToScreen && styles.togglePillTextActive]} numberOfLines={1}>
                     {isSmallScreen ? "Fit to Scale" : "Fit to Scale (Screen)"}
@@ -1260,7 +1260,7 @@ export default function MotionTrackingModal({
                   <Ionicons
                     name={cameraLockCenter ? "checkbox" : "square-outline"}
                     size={isSmallScreen ? 13 : 15}
-                    color={cameraLockCenter ? "#00F2FE" : "#8E8E93"}
+                    color={cameraLockCenter ? "#FFFFFF" : "#8E8E93"}
                   />
                   <Text style={[styles.togglePillText, isSmallScreen && { fontSize: 10 }, cameraLockCenter && styles.togglePillTextActive]} numberOfLines={1}>
                     Lock Center
@@ -1453,10 +1453,10 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: "#64748B",
+    backgroundColor: "#636366",
   },
   statusBadgeIdleText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10,
     fontWeight: "600",
   },
@@ -1511,7 +1511,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   elementSubtitle: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10,
     marginTop: 1,
   },
@@ -1528,7 +1528,7 @@ const styles = StyleSheet.create({
   },
   elementTipText: {
     flex: 1,
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10.5,
     lineHeight: 14,
   },
@@ -1554,15 +1554,15 @@ const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   tabText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 11,
     fontWeight: "600",
   },
   tabTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   sheetBody: {
@@ -1643,7 +1643,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   startTrackBtnText: {
-    color: "#121214",
+    color: "#0A0A0C",
     fontSize: 11.5,
     fontWeight: "600",
     letterSpacing: 0.2,
@@ -1695,15 +1695,15 @@ const styles = StyleSheet.create({
   },
   segmentBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   segmentText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 11,
     fontWeight: "600",
   },
   segmentTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   compactSliderWrap: {
@@ -1721,7 +1721,7 @@ const styles = StyleSheet.create({
   },
   emptyClipsText: {
     flex: 1,
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10.5,
     lineHeight: 14,
   },
@@ -1735,7 +1735,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   pinSectionTitle: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 9.5,
     fontWeight: "700",
     letterSpacing: 0.6,
@@ -1761,7 +1761,7 @@ const styles = StyleSheet.create({
   },
   pinClipRowActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   pinClipIconWrap: {
     width: 26,
@@ -1785,11 +1785,11 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   pinClipLabelActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   pinClipSubtext: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 9.5,
     marginTop: 1,
   },
@@ -1804,8 +1804,8 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   pinRadioIndicatorActive: {
-    backgroundColor: "#00F2FE",
-    borderColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#FFFFFF",
   },
   toggleRow: {
     flexDirection: "row",
@@ -1825,15 +1825,15 @@ const styles = StyleSheet.create({
   },
   togglePillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   togglePillText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10.5,
     fontWeight: "600",
   },
   togglePillTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "700",
   },
   cameraInfoCard: {
@@ -1847,7 +1847,7 @@ const styles = StyleSheet.create({
   },
   cameraInfoDesc: {
     flex: 1,
-    color: "#CBD5E1",
+    color: "#E4E4E7",
     fontSize: 11,
     lineHeight: 15,
   },
@@ -1891,15 +1891,15 @@ const styles = StyleSheet.create({
     paddingVertical: 1.5,
   },
   trackedBadgeTextIdle: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 9.5,
     fontWeight: "600",
   },
   elementActionNotice: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(0, 242, 254, 0.08)",
-    borderColor: "rgba(0, 242, 254, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: "rgba(255, 255, 255, 0.2)",
     borderWidth: 1,
     borderRadius: 6,
     paddingHorizontal: 8,
@@ -1907,7 +1907,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   elementActionNoticeText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 10,
     fontWeight: "600",
     flex: 1,
@@ -1930,7 +1930,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   bakeSubtitle: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 9.5,
     marginTop: 1,
   },

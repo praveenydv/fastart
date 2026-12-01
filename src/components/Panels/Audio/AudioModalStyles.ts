@@ -7,12 +7,12 @@ export const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     maxHeight: Platform.OS === 'web' ? '76%' : '82%',
     borderTopWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: '#1C1C1E',
   },
   sheetHandle: {
     width: 28,
@@ -28,9 +28,9 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
   },
   headerLeft: {
     flex: 1,
@@ -56,7 +56,7 @@ export const styles = StyleSheet.create({
   tabBtnActive: {
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   tabText: {
     color: '#8E8E93',
@@ -64,7 +64,7 @@ export const styles = StyleSheet.create({
     fontWeight: '400',
   },
   tabTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   closeBtn: {
@@ -82,7 +82,7 @@ export const styles = StyleSheet.create({
     paddingTop: 6,
     paddingBottom: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
   },
   searchBar: {
     flexDirection: 'row',
@@ -116,7 +116,7 @@ export const styles = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: '#18181A',
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   categoryPillText: {
     color: '#8E8E93',
@@ -124,7 +124,7 @@ export const styles = StyleSheet.create({
     fontWeight: '400',
   },
   categoryPillTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   sheetBody: {
@@ -229,7 +229,7 @@ export const styles = StyleSheet.create({
   },
   playIconBtnActive: {
     backgroundColor: '#141416',
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   audioTitle: {
     color: '#EDEDED',
@@ -260,13 +260,13 @@ export const styles = StyleSheet.create({
     fontWeight: '400',
   },
   usePill: {
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 4,
   },
   usePillText: {
-    color: '#08090E',
+    color: '#000000',
     fontSize: 9.5,
     fontWeight: '600',
   },
@@ -322,14 +322,14 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 6,
     marginTop: 10,
   },
   emptyUploadCtaText: {
-    color: '#08090E',
+    color: '#000000',
     fontSize: 10.5,
     fontWeight: '600',
   },

@@ -9,7 +9,7 @@ import {
   Platform,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "./TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 
 // Comprehensive palette of 32 vibrant colors across all spectrums
 const EXTENDED_PALETTE = [

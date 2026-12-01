@@ -6,7 +6,6 @@ import {
   ScrollView,
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { ModalHeader } from '../Common/ModalHeader';
 import { VideoClip } from '../../types/project';
 
@@ -27,68 +26,22 @@ export interface AutoReframeModalProps {
 interface RatioPreset {
   id: string;
   label: string;
-  sub: string;
-  icon: string;
-  aspectDesc: string;
+  boxW: number;
+  boxH: number;
 }
 
 const RATIO_PRESETS: RatioPreset[] = [
-  {
-    id: '9:16',
-    label: '9:16 Vertical',
-    sub: 'TikTok • Reels • Shorts',
-    icon: 'cellphone',
-    aspectDesc: 'Full-bleed mobile format',
-  },
-  {
-    id: '1:1',
-    label: '1:1 Square',
-    sub: 'Instagram • Post feed',
-    icon: 'crop-square',
-    aspectDesc: 'Balanced square frame',
-  },
-  {
-    id: '4:5',
-    label: '4:5 Portrait',
-    sub: 'Instagram • Facebook',
-    icon: 'image-outline',
-    aspectDesc: 'Optimized vertical feed',
-  },
-  {
-    id: '16:9',
-    label: '16:9 Widescreen',
-    sub: 'YouTube • TV • Film',
-    icon: 'monitor',
-    aspectDesc: 'Standard landscape video',
-  },
-  {
-    id: '2.35:1',
-    label: '2.35:1 Cinema',
-    sub: 'Anamorphic Ultrawide',
-    icon: 'filmstrip',
-    aspectDesc: 'Cinematic widescreen look',
-  },
+  { id: '9:16', label: '9:16', boxW: 11, boxH: 18 },
+  { id: '1:1', label: '1:1', boxW: 15, boxH: 15 },
+  { id: '4:5', label: '4:5', boxW: 13, boxH: 16 },
+  { id: '16:9', label: '16:9', boxW: 18, boxH: 11 },
+  { id: '2.35:1', label: '2.35:1', boxW: 20, boxH: 9 },
 ];
 
-const SPEED_OPTIONS: { id: 'slow' | 'default' | 'fast'; label: string; desc: string; icon: string }[] = [
-  {
-    id: 'slow',
-    label: 'Smooth',
-    desc: 'Cinematic gentle drift',
-    icon: 'walk-outline',
-  },
-  {
-    id: 'default',
-    label: 'Balanced',
-    desc: 'Adaptive natural tracking',
-    icon: 'camera-outline',
-  },
-  {
-    id: 'fast',
-    label: 'Action',
-    desc: 'Snappy response for sports',
-    icon: 'flash-outline',
-  },
+const SPEED_OPTIONS: { id: 'slow' | 'default' | 'fast'; label: string }[] = [
+  { id: 'slow', label: 'Slow' },
+  { id: 'default', label: 'Normal' },
+  { id: 'fast', label: 'Fast' },
 ];
 
 export default function AutoReframeModal({
@@ -158,17 +111,11 @@ export default function AutoReframeModal({
           />
         )}
 
-        {/* Master AI Tracking Toggle Card */}
-        <View style={styles.toggleCard}>
+        {/* Compact CapCut-style Auto-Reframe Toggle Row */}
+        <View style={styles.toggleRow}>
           <View style={styles.toggleLeft}>
-            <View style={styles.aiBadge}>
-              <MaterialCommunityIcons name="auto-fix" size={14} color="#38BDF8" />
-              <Text style={styles.aiBadgeText}>AI Vision</Text>
-            </View>
-            <Text style={styles.toggleTitle}>Smart Subject Centering</Text>
-            <Text style={styles.toggleSub}>
-              Intelligently keep main actors centered across aspect ratio changes
-            </Text>
+            <Text style={styles.toggleTitle}>Auto reframe</Text>
+            <Text style={styles.toggleSub}>Keep subject centered</Text>
           </View>
 
           <TouchableOpacity
@@ -187,31 +134,35 @@ export default function AutoReframeModal({
           contentContainerStyle={styles.contentContainer}
           showsVerticalScrollIndicator={false}
         >
-          {/* Target Aspect Ratios */}
-          <Text style={styles.sectionHeader}>TARGET ASPECT RATIO</Text>
-          <View style={styles.ratioGrid}>
+          {/* Target Aspect Ratios - Horizontal Compact Chips */}
+          <Text style={styles.sectionHeader}>ASPECT RATIO</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.ratioRow}
+          >
             {RATIO_PRESETS.map((preset) => {
               const isSelected = targetRatio === preset.id;
               return (
                 <TouchableOpacity
                   key={preset.id}
                   style={[
-                    styles.ratioCard,
-                    isSelected && styles.ratioCardActive,
+                    styles.ratioChip,
+                    isSelected && styles.ratioChipActive,
                   ]}
                   onPress={() => handleSelectRatio(preset.id)}
                   activeOpacity={0.7}
                 >
-                  <View style={styles.ratioCardTop}>
-                    <MaterialCommunityIcons
-                      name={preset.icon as any}
-                      size={20}
-                      color={isSelected ? '#FFFFFF' : '#A1A1AA'}
-                    />
-                    {isSelected && (
-                      <Ionicons name="checkmark-circle" size={16} color="#38BDF8" />
-                    )}
-                  </View>
+                  <View
+                    style={[
+                      styles.ratioFrameIcon,
+                      {
+                        width: preset.boxW,
+                        height: preset.boxH,
+                        borderColor: isSelected ? '#000000' : '#8E8E93',
+                      },
+                    ]}
+                  />
                   <Text
                     style={[
                       styles.ratioLabel,
@@ -220,41 +171,34 @@ export default function AutoReframeModal({
                   >
                     {preset.label}
                   </Text>
-                  <Text style={styles.ratioSub}>{preset.sub}</Text>
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
 
-          {/* Tracking Dynamics / Speed */}
-          <Text style={styles.sectionHeader}>CAMERA TRACKING SPEED</Text>
-          <View style={styles.speedRow}>
+          {/* Camera Moving Speed - Segmented Pill */}
+          <Text style={styles.sectionHeader}>CAMERA MOVING SPEED</Text>
+          <View style={styles.speedSegmented}>
             {SPEED_OPTIONS.map((opt) => {
               const isSelected = trackingSpeed === opt.id;
               return (
                 <TouchableOpacity
                   key={opt.id}
                   style={[
-                    styles.speedCard,
-                    isSelected && styles.speedCardActive,
+                    styles.speedSegment,
+                    isSelected && styles.speedSegmentActive,
                   ]}
                   onPress={() => handleSelectSpeed(opt.id)}
-                  activeOpacity={0.7}
+                  activeOpacity={0.75}
                 >
-                  <Ionicons
-                    name={opt.icon as any}
-                    size={16}
-                    color={isSelected ? '#38BDF8' : '#71717A'}
-                  />
                   <Text
                     style={[
-                      styles.speedCardLabel,
-                      isSelected && styles.speedCardLabelActive,
+                      styles.speedSegmentLabel,
+                      isSelected && styles.speedSegmentLabelActive,
                     ]}
                   >
                     {opt.label}
                   </Text>
-                  <Text style={styles.speedCardDesc}>{opt.desc}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -269,7 +213,7 @@ const styles = StyleSheet.create({
   inlineWrapper: {
     flex: 1,
     width: '100%',
-    backgroundColor: '#09090B',
+    backgroundColor: '#0A0A0C',
   },
   inlineWrapperDocked: {
     backgroundColor: 'transparent',
@@ -279,61 +223,43 @@ const styles = StyleSheet.create({
     display: 'flex',
     flexDirection: 'column',
   },
-  toggleCard: {
+  toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    marginHorizontal: 16,
-    marginTop: 10,
-    marginBottom: 8,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    marginHorizontal: 14,
+    marginTop: 8,
+    marginBottom: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#141416',
   },
   toggleLeft: {
     flex: 1,
     paddingRight: 12,
   },
-  aiBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 4,
-    alignSelf: 'flex-start',
-    marginBottom: 4,
-  },
-  aiBadgeText: {
-    color: '#38BDF8',
-    fontSize: 10,
-    fontWeight: '700',
-  },
   toggleTitle: {
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '600',
-    marginBottom: 2,
   },
   toggleSub: {
-    color: '#71717A',
+    color: '#8E8E93',
     fontSize: 11,
-    lineHeight: 15,
+    marginTop: 1,
   },
   switchPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: '#242426',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
+    paddingVertical: 5,
+    borderRadius: 12,
   },
   switchPillActive: {
-    backgroundColor: '#38BDF8',
+    backgroundColor: '#FFFFFF',
   },
   switchPillText: {
-    color: '#A1A1AA',
+    color: '#8E8E93',
     fontSize: 11,
     fontWeight: '700',
   },
@@ -344,85 +270,72 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 28,
+    paddingHorizontal: 14,
+    paddingTop: 6,
+    paddingBottom: 20,
   },
   sectionHeader: {
-    color: '#71717A',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    marginBottom: 10,
-    marginTop: 12,
-  },
-  ratioGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  ratioCard: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 10,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  ratioCardActive: {
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-    borderColor: '#38BDF8',
-  },
-  ratioCardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    color: '#8E8E93',
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 0.6,
     marginBottom: 8,
+    marginTop: 10,
+  },
+  ratioRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 4,
+  },
+  ratioChip: {
+    width: 64,
+    height: 62,
+    borderRadius: 8,
+    backgroundColor: '#141416',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  ratioChipActive: {
+    backgroundColor: '#FFFFFF',
+  },
+  ratioFrameIcon: {
+    borderWidth: 1.5,
+    borderRadius: 2,
   },
   ratioLabel: {
     color: '#E4E4E7',
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
-    marginBottom: 2,
   },
   ratioLabelActive: {
-    color: '#FFFFFF',
+    color: '#000000',
+    fontWeight: '700',
   },
-  ratioSub: {
-    color: '#71717A',
-    fontSize: 10,
-  },
-  speedRow: {
+  speedSegmented: {
     flexDirection: 'row',
-    gap: 8,
+    backgroundColor: '#141416',
+    borderRadius: 8,
+    padding: 3,
+    gap: 3,
   },
-  speedCard: {
+  speedSegment: {
     flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    height: 32,
+    borderRadius: 6,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  speedCardActive: {
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-    borderColor: '#38BDF8',
+  speedSegmentActive: {
+    backgroundColor: '#262629',
   },
-  speedCardLabel: {
-    color: '#D4D4D8',
+  speedSegmentLabel: {
+    color: '#8E8E93',
     fontSize: 12,
-    fontWeight: '600',
-    marginTop: 6,
-    marginBottom: 2,
+    fontWeight: '500',
   },
-  speedCardLabelActive: {
+  speedSegmentLabelActive: {
     color: '#FFFFFF',
-  },
-  speedCardDesc: {
-    color: '#71717A',
-    fontSize: 9,
-    textAlign: 'center',
+    fontWeight: '600',
   },
 });

@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ClipAnimationConfig } from "../../types/project";
 import { PRESET_PREVIEW_IMAGE } from "../../constants/sampleMedia";
 import { CompactSliderInput } from "../Common/CompactSliderInput";
@@ -227,7 +227,7 @@ function NativeAnimationModal(props: AnimationModalProps) {
       {!isInline && (
         <View style={styles.header}>
           <View style={styles.titleRow}>
-            <Ionicons name="play-circle-outline" size={13} color="#CBD5E1" />
+            <Ionicons name="play-circle-outline" size={13} color="#E4E4E7" />
             <Text style={styles.title}>Animation</Text>
           </View>
           <TouchableOpacity accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
@@ -272,8 +272,8 @@ function NativeAnimationModal(props: AnimationModalProps) {
               onPress={() => handlePresetSelect(item)}
               style={[styles.preset, selected && styles.selectedPreset]}
             >
-              <Ionicons name={item.icon} size={20} color={selected ? "#00F2FE" : "#8E8E93"} />
-              <Text numberOfLines={1} style={[styles.presetLabel, selected && { color: "#00F2FE" }]}>{item.name}</Text>
+              <Ionicons name={item.icon} size={20} color={selected ? "#FFFFFF" : "#8E8E93"} />
+              <Text numberOfLines={1} style={[styles.presetLabel, selected && { color: "#FFFFFF" }]}>{item.name}</Text>
             </TouchableOpacity>
           );
         })}
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
   tabs: {
     flexDirection: "row",
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
     marginBottom: 8,
   },
   tab: {
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     borderBottomColor: "transparent",
   },
   activeTab: {
-    borderBottomColor: "#00F2FE",
+    borderBottomColor: "#FFFFFF",
   },
   tabText: {
     color: "#8E8E93",
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   activeTabText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   presetGrid: {
@@ -401,12 +401,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   selectedPreset: {
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     backgroundColor: "#18181A",
   },
   presetLabel: {
     marginTop: 4,
-    color: "#CBD5E1",
+    color: "#E4E4E7",
     fontSize: 9.5,
     fontWeight: "400",
     textAlign: "center",
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   },
   durationLabel: {
     marginBottom: 4,
-    color: "#CBD5E1",
+    color: "#E4E4E7",
     fontSize: 10,
     fontWeight: "400",
   },

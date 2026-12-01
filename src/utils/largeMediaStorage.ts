@@ -272,7 +272,7 @@ export async function pickWebMedia(
     }
   }
 
-  // 2. Standard HTML5 file picker fallback
+  // 2. Standard HTML5 file picker fallback (must invoke click() synchronously inside user gesture for iOS Safari)
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -281,25 +281,70 @@ export async function pickWebMedia(
     else if (acceptTypes === 'photo') accept = 'image/*';
     else if (acceptTypes === 'audio') accept = 'audio/*';
     input.accept = accept;
+    input.style.position = 'fixed';
+    input.style.top = '-100px';
+    input.style.left = '-100px';
+    input.style.width = '1px';
+    input.style.height = '1px';
+    input.style.opacity = '0';
+    input.style.pointerEvents = 'none';
+
+    let settled = false;
+    let focusTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const cleanup = () => {
+      if (focusTimer) {
+        clearTimeout(focusTimer);
+        focusTimer = null;
+      }
+      window.removeEventListener('focus', onWindowFocus);
+      input.onchange = null;
+      input.oncancel = null;
+      if (input.parentNode) {
+        try {
+          input.parentNode.removeChild(input);
+        } catch {}
+      }
+    };
+
+    const finish = (result: WebMediaPickResult | null) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(result);
+    };
+
+    const onWindowFocus = () => {
+      // Fallback for iOS Safari versions that do not fire input.oncancel when picker is dismissed
+      if (focusTimer) clearTimeout(focusTimer);
+      focusTimer = setTimeout(() => {
+        if (!settled && (!input.files || input.files.length === 0)) {
+          finish(null);
+        }
+      }, 450);
+    };
 
     input.onchange = () => {
       const file = input.files?.[0];
       if (file) {
-        resolve({ file, isLinked: false });
+        finish({ file, isLinked: false });
       } else {
-        resolve(null);
+        finish(null);
       }
     };
 
-    input.oncancel = () => resolve(null);
+    input.oncancel = () => finish(null);
 
-    setTimeout(() => {
-      try {
-        input.click();
-      } catch {
-        resolve(null);
-      }
-    }, 40);
+    if (document.body) {
+      document.body.appendChild(input);
+    }
+    window.addEventListener('focus', onWindowFocus, { once: true });
+
+    try {
+      input.click();
+    } catch {
+      finish(null);
+    }
   });
 }
 
@@ -709,13 +754,15 @@ export async function getLiveMediaUrl(id: string, hintName?: string): Promise<st
             if (record.id) objectUrlCache.set(record.id, url);
             blobByUrlCache.set(url, file);
 
-            // Cache blob permanently into store so future refreshes need 0 permissions
-            try {
-              const writeTx = db.transaction(STORE_MEDIA, 'readwrite');
-              const writeStore = writeTx.objectStore(STORE_MEDIA);
-              record.blob = file;
-              writeStore.put(record);
-            } catch {}
+            // Cache blob into store only for non-linked media so linked files never duplicate on disk
+            if (!record.isLinked) {
+              try {
+                const writeTx = db.transaction(STORE_MEDIA, 'readwrite');
+                const writeStore = writeTx.objectStore(STORE_MEDIA);
+                record.blob = file;
+                writeStore.put(record);
+              } catch {}
+            }
 
             return url;
           }
@@ -731,12 +778,14 @@ export async function getLiveMediaUrl(id: string, hintName?: string): Promise<st
                 if (record.id) objectUrlCache.set(record.id, url);
                 blobByUrlCache.set(url, file);
 
-                try {
-                  const writeTx = db.transaction(STORE_MEDIA, 'readwrite');
-                  const writeStore = writeTx.objectStore(STORE_MEDIA);
-                  record.blob = file;
-                  writeStore.put(record);
-                } catch {}
+                if (!record.isLinked) {
+                  try {
+                    const writeTx = db.transaction(STORE_MEDIA, 'readwrite');
+                    const writeStore = writeTx.objectStore(STORE_MEDIA);
+                    record.blob = file;
+                    writeStore.put(record);
+                  } catch {}
+                }
 
                 return url;
               }
@@ -790,6 +839,26 @@ export async function getLiveMediaBlob(id: string): Promise<Blob | File | null> 
     console.warn('Failed to load media blob from IndexedDB:', err);
     return null;
   }
+}
+
+/** Zero-copy File/Blob resolver returning cached File handles or IndexedDB Blobs without materializing ArrayBuffers. */
+export async function getMediaBlobDirect(
+  url?: string,
+  lookupId?: string,
+): Promise<Blob | File | null> {
+  if (Platform.OS !== 'web') return null;
+  if (url && blobByUrlCache.has(url)) {
+    return blobByUrlCache.get(url) || null;
+  }
+  if (lookupId) {
+    const byId = await getLiveMediaBlob(lookupId);
+    if (byId) return byId;
+  }
+  if (url && !url.startsWith('blob:') && !url.startsWith('data:') && !url.startsWith('http')) {
+    const byUrlKey = await getLiveMediaBlob(url);
+    if (byUrlKey) return byUrlKey;
+  }
+  return null;
 }
 
 // Robust multi-strategy ArrayBuffer loader for media (handles in-memory blob cache, blob URLs, XHR, and IndexedDB)
@@ -1037,6 +1106,9 @@ export function extractVideoMetadata(
           vid.parentNode.removeChild(vid);
         }
       } catch (e) {}
+      if (typeof fileOrBlob !== 'string' && url.startsWith('blob:') && typeof URL.revokeObjectURL === 'function') {
+        try { URL.revokeObjectURL(url); } catch {}
+      }
     };
 
     const finish = (duration: number, width: number, height: number, thumbnail = '') => {
@@ -1150,6 +1222,9 @@ export function extractAudioMetadata(fileOrBlob: Blob | File | string): Promise<
         audio.removeAttribute('src');
         audio.load();
       } catch (e) {}
+      if (typeof fileOrBlob !== 'string' && url.startsWith('blob:') && typeof URL.revokeObjectURL === 'function') {
+        try { URL.revokeObjectURL(url); } catch {}
+      }
       resolve({ duration });
     };
 
@@ -1193,6 +1268,9 @@ export function extractImageMetadata(
     const finish = (width: number, height: number, thumbnail = '') => {
       if (resolved) return;
       resolved = true;
+      if (typeof fileOrBlob !== 'string' && url.startsWith('blob:') && typeof URL.revokeObjectURL === 'function') {
+        try { URL.revokeObjectURL(url); } catch {}
+      }
       resolve({ width, height, thumbnail });
     };
 
@@ -1568,9 +1646,29 @@ export async function rehydrateProjectMedia(project: any): Promise<any> {
     })
   );
 
+  let nextCanvasBackground = project.canvasBackground;
+  const bgMediaId = project.canvasBackgroundMediaId;
+  if (
+    bgMediaId &&
+    typeof nextCanvasBackground === 'string' &&
+    nextCanvasBackground.startsWith('image:')
+  ) {
+    const bgUrl = nextCanvasBackground.slice('image:'.length);
+    const isBlob = bgUrl.startsWith('blob:');
+    const isKnown = isBlob && objectUrlCache.has(bgUrl);
+    if (!isKnown) {
+      const freshBgUrl = await getLiveMediaUrl(bgMediaId);
+      if (freshBgUrl && freshBgUrl !== bgUrl) {
+        hasChanges = true;
+        nextCanvasBackground = `image:${freshBgUrl}`;
+      }
+    }
+  }
+
   if (hasChanges) {
     return {
       ...project,
+      canvasBackground: nextCanvasBackground,
       tracks: {
         ...project.tracks,
         video: updatedVideo,

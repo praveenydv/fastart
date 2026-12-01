@@ -736,11 +736,11 @@ const s = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   sheetContainer: {
     flex: 1,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   inlineSheet: {
     borderTopLeftRadius: 0,
@@ -752,9 +752,9 @@ const s = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
   },
   titleRow: {
     flexDirection: "row",
@@ -775,10 +775,10 @@ const s = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   resetText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 9,
     fontWeight: "600",
   },

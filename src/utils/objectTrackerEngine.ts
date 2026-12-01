@@ -11,6 +11,7 @@ import {
 import { globalActiveVideoElements } from './renderer/rendererMediaSync';
 import { rustCoreBridge } from '../services/rustCoreBridge';
 import { getLiveMediaUrl } from './largeMediaStorage';
+import { Mp4VideoDecoderSource, tryCreateMp4FrameSource } from './renderer/mp4FrameDecoder';
 import { getActiveVideoRenderer, setMotionTrackingActive } from './videoRenderer';
 
 export interface TrackProgressInfo {
@@ -186,6 +187,8 @@ export class ObjectTrackerEngine {
   private static _cachedThumbnails: any = null;
   private static _cachedFS: any = null;
   private static _cachedJpegJs: any = null;
+  private static _nativeSxLut: Int32Array | null = null;
+  private static _nativeSxLutKey = "";
 
   private static getCanvas(w = 320, h = 180): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return null;
@@ -231,45 +234,60 @@ export class ObjectTrackerEngine {
       if (!thumb?.uri) return null;
 
       const FS = this._cachedFS;
-      const b64 = await FS.readAsStringAsync(thumb.uri, {
-        encoding: FS.EncodingType?.Base64 || 'base64',
-      });
-      if (!b64) return null;
+      try {
+        const b64 = await FS.readAsStringAsync(thumb.uri, {
+          encoding: FS.EncodingType?.Base64 || 'base64',
+        });
+        if (!b64) return null;
 
-      const bytes = Buffer.from(b64, 'base64');
-      const decoded = this._cachedJpegJs.decode(bytes, {
-        useTArray: true,
-        formatAsRGBA: true,
-        maxMemoryUsageInMB: 64,
-      });
-      if (!decoded?.data || decoded.width <= 0 || decoded.height <= 0) return null;
+        const bytes = Buffer.from(b64, 'base64');
+        const decoded = this._cachedJpegJs.decode(bytes, {
+          useTArray: true,
+          formatAsRGBA: true,
+          maxMemoryUsageInMB: 64,
+        });
+        if (!decoded?.data || decoded.width <= 0 || decoded.height <= 0) return null;
 
-      const srcData = decoded.data as Uint8Array;
-      const sw = decoded.width;
-      const sh = decoded.height;
-      const outData = new Uint8ClampedArray(renderW * renderH * 4);
+        const srcData = decoded.data as Uint8Array;
+        const sw = decoded.width;
+        const sh = decoded.height;
+        const outData = new Uint8ClampedArray(renderW * renderH * 4);
+        const lutKey = `${renderW}:${sw}`;
+        if (!this._nativeSxLut || this._nativeSxLutKey !== lutKey) {
+          const lut = new Int32Array(renderW);
+          for (let x = 0; x < renderW; x++) {
+            lut[x] = Math.min(sw - 1, Math.floor((x / renderW) * sw)) * 4;
+          }
+          this._nativeSxLut = lut;
+          this._nativeSxLutKey = lutKey;
+        }
+        const sxOffsets = this._nativeSxLut;
 
-      for (let y = 0; y < renderH; y++) {
-        const sy = Math.min(sh - 1, Math.floor((y / renderH) * sh));
-        const outRow = y * renderW * 4;
-        const srcRow = sy * sw * 4;
-        for (let x = 0; x < renderW; x++) {
-          const sx = Math.min(sw - 1, Math.floor((x / renderW) * sw));
-          const outIdx = outRow + x * 4;
-          const srcIdx = srcRow + sx * 4;
-          outData[outIdx] = srcData[srcIdx];
-          outData[outIdx + 1] = srcData[srcIdx + 1];
-          outData[outIdx + 2] = srcData[srcIdx + 2];
-          outData[outIdx + 3] = 255;
+        for (let y = 0; y < renderH; y++) {
+          const sy = Math.min(sh - 1, Math.floor((y / renderH) * sh));
+          const outRow = y * renderW * 4;
+          const srcRow = sy * sw * 4;
+          for (let x = 0; x < renderW; x++) {
+            const outIdx = outRow + x * 4;
+            const srcIdx = srcRow + sxOffsets[x];
+            outData[outIdx] = srcData[srcIdx];
+            outData[outIdx + 1] = srcData[srcIdx + 1];
+            outData[outIdx + 2] = srcData[srcIdx + 2];
+            outData[outIdx + 3] = 255;
+          }
+        }
+
+        return {
+          data: outData,
+          width: renderW,
+          height: renderH,
+          colorSpace: 'srgb',
+        } as ImageData;
+      } finally {
+        if (typeof FS.deleteAsync === 'function') {
+          FS.deleteAsync(thumb.uri, { idempotent: true }).catch(() => {});
         }
       }
-
-      return {
-        data: outData,
-        width: renderW,
-        height: renderH,
-        colorSpace: 'srgb',
-      } as ImageData;
     } catch (e) {
       console.warn('[ObjectTrackerEngine] Native frame extraction warning:', e);
       return null;
@@ -1277,11 +1295,29 @@ export class ObjectTrackerEngine {
     };
 
     const trajectory: TrajectoryPoint[] = new Array(totalFrames);
+    let mp4TrackSrc: Mp4VideoDecoderSource | null = null;
+    if (Platform.OS === 'web' && effectiveUrl && !bgVideoClip?.reverse) {
+      mp4TrackSrc = await tryCreateMp4FrameSource(
+        effectiveUrl,
+        bgVideoClip?.sourceMediaId || clip?.sourceMediaId || clip?.id,
+      );
+    }
 
     try {
-      // Unified high-precision frame fetcher (web activeVid OR native mobile via expo-video-thumbnails)
+      // Unified frame fetcher: prefers hardware WebCodecs MP4 stream on web to avoid DOM seek waits
       const fetchFrameAtTime = async (timeSec: number): Promise<ImageData | null> => {
         const sourceSec = getSourceSecForTime(timeSec);
+        if (Platform.OS === 'web' && mp4TrackSrc) {
+          try {
+            const bmp = await mp4TrackSrc.getFrameAtTime(sourceSec);
+            const pair = bmp ? this.getCanvas(renderW, renderH) : null;
+            if (bmp && pair) {
+              pair.ctx.clearRect(0, 0, renderW, renderH);
+              pair.ctx.drawImage(bmp, 0, 0, renderW, renderH);
+              return pair.ctx.getImageData(0, 0, renderW, renderH);
+            }
+          } catch {}
+        }
         if (Platform.OS === 'web' && activeVid) {
           return await this.sampleVideoFrame(activeVid, sourceSec, renderW, renderH);
         } else if (effectiveUrl) {
@@ -1615,6 +1651,7 @@ export class ObjectTrackerEngine {
         }
       }
     } finally {
+      mp4TrackSrc?.close();
       setMotionTrackingActive(false);
       // Remove freeze overlay and restore video element to anchor time (paused)
       if (freezeOverlay && freezeOverlay.parentElement) {

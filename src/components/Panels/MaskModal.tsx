@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Platform } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { MaskConfig, MaskShape } from "../../types/project";
 import { CompactSliderInput } from "../Common/CompactSliderInput";
 import { ModalHeader } from "../Common";
@@ -333,7 +333,7 @@ function MaskModalComponent({
                   <Ionicons
                     name={m.icon as any}
                     size={15}
-                    color={isSelected ? "#00F2FE" : "#8A8A8E"}
+                    color={isSelected ? "#FFFFFF" : "#8A8A8E"}
                   />
                   <Text
                     style={[
@@ -361,7 +361,7 @@ function MaskModalComponent({
 
                 {keyframeCount > 0 && (
                   <View style={[styles.kfCountBadge, isKeyframeAtCurrent && styles.kfCountBadgeActive]}>
-                    <Ionicons name="diamond" size={8} color={isKeyframeAtCurrent ? "#FFFFFF" : "#A855F7"} />
+                    <Ionicons name="diamond" size={8} color={isKeyframeAtCurrent ? "#FFFFFF" : "#8E8E93"} />
                     <Text style={[styles.kfCountText, isKeyframeAtCurrent && styles.kfCountTextActive]}>
                       {isKeyframeAtCurrent
                         ? `${currentKeyframeIndex + 1}/${keyframeCount}`
@@ -468,7 +468,7 @@ function MaskModalComponent({
                         activeOpacity={0.7}
                         accessibilityLabel="Cancel clear"
                       >
-                        <Ionicons name="close" size={13} color="#94A3B8" />
+                        <Ionicons name="close" size={13} color="#8E8E93" />
                       </TouchableOpacity>
                     </View>
                   ) : (
@@ -807,7 +807,7 @@ function MaskModalComponent({
                 <Ionicons
                   name={maskInverted ? "checkbox" : "square-outline"}
                   size={18}
-                  color={maskInverted ? "#00F2FE" : "#71717A"}
+                  color={maskInverted ? "#FFFFFF" : "#71717A"}
                 />
               </TouchableOpacity>
             </View>
@@ -829,7 +829,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   unifiedHeader: {
     flexDirection: "row",
@@ -838,8 +838,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
-    backgroundColor: "#121214",
+    borderBottomColor: "#1C1C1E",
+    backgroundColor: "#0A0A0C",
   },
   sheetTitle: {
     color: "#EDEDED",
@@ -873,12 +873,12 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheetContainer: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderTopLeftRadius: 10,
     borderTopRightRadius: 10,
     maxHeight: "75%",
     borderTopWidth: 1,
-    borderColor: "#1F1F23",
+    borderColor: "#1C1C1E",
     paddingBottom: 8,
   },
   sheetHandle: {
@@ -896,9 +896,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 8,
     paddingVertical: 4,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderBottomWidth: 1,
-    borderColor: "#1F1F23",
+    borderColor: "#1C1C1E",
   },
   headerTitleRow: {
     flexDirection: "row",
@@ -915,7 +915,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -925,12 +925,12 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     flexDirection: "row",
     alignItems: "center",
   },
   resetText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 9.5,
     fontWeight: "600",
   },
@@ -961,7 +961,7 @@ const styles = StyleSheet.create({
     borderColor: "#27272A",
   },
   maskCardActive: {
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     backgroundColor: "#18181A",
   },
   maskCardTitle: {
@@ -972,7 +972,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   maskCardTitleActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   controlsCard: {
@@ -992,12 +992,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   sliderLabel: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 9.5,
     fontWeight: "400",
   },
   badge: {
-    color: "#CBD5E1",
+    color: "#E4E4E7",
     fontSize: 9.5,
     fontWeight: "400",
   },
@@ -1007,7 +1007,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: 4,
     borderTopWidth: 1,
-    borderTopColor: "#1F1F23",
+    borderTopColor: "#1C1C1E",
   },
   stepperRow: {
     flexDirection: "row",
@@ -1039,7 +1039,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingBottom: 3,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
   },
   dimLabel: {
     color: "#EDEDED",
@@ -1058,7 +1058,7 @@ const styles = StyleSheet.create({
   },
   lockBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   lockBtnText: {
     color: "#8E8E93",
@@ -1066,7 +1066,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   lockBtnTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   ratioPillsRow: {
@@ -1085,7 +1085,7 @@ const styles = StyleSheet.create({
   },
   ratioPillActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   ratioPillText: {
     color: "#8E8E93",
@@ -1093,7 +1093,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   ratioPillTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   keyframeBar: {
@@ -1212,7 +1212,7 @@ const styles = StyleSheet.create({
   },
   kfDiamondBtnActive: {
     backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   kfDiamondBtnAdd: {
     backgroundColor: "rgba(255, 255, 255, 0.06)",
@@ -1228,7 +1228,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   kfDiamondTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
   },
   kfDiamondTextAdd: {
     color: "#FFFFFF",
@@ -1253,10 +1253,10 @@ const styles = StyleSheet.create({
   kfCountBadgeActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   kfCountTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
   },
   kfNoKeyframesBadge: {
     backgroundColor: "#161B26",
@@ -1265,7 +1265,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2.5,
   },
   kfNoKeyframesText: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 10,
     fontWeight: "500",
   },

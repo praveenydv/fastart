@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect, useState } from "react";
 import { View, Text, StyleSheet, ActivityIndicator, Platform } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Svg, Path } from "react-native-svg";
 import { UnifiedClipItem } from "./timelineTypes";
 import {
@@ -54,7 +54,12 @@ const WebWaveformCanvasTile: React.FC<{
 
       const dpr =
         typeof window !== "undefined"
-          ? Math.min(2, window.devicePixelRatio || 1)
+          ? Math.min(
+              typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches
+                ? 1.5
+                : 2,
+              window.devicePixelRatio || 1,
+            )
           : 1;
       canvas.width = Math.max(1, Math.floor(tileWidth * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
@@ -123,8 +128,28 @@ const WebWaveformCanvasComponent: React.FC<WebWaveformCanvasProps> = ({
       : 1.0;
   const barStep = barWidth + dynamicGap;
 
+  const tileEntries = React.useMemo(() => {
+    if (availableWidth <= 1536) return null;
+    const TILE_WIDTH = 1024;
+    const numTiles = Math.ceil(availableWidth / TILE_WIDTH);
+    const barsPerTile = Math.max(
+      1,
+      Math.round(TILE_WIDTH / Math.max(0.1, barStep)),
+    );
+    const list: { tilePeaks: number[]; tileWidth: number }[] = [];
+    for (let t = 0; t < numTiles; t++) {
+      const tileStartBar = t * barsPerTile;
+      const tileEndBar = Math.min(numBars, (t + 1) * barsPerTile);
+      list.push({
+        tilePeaks: peaks.slice(tileStartBar, tileEndBar),
+        tileWidth: t === numTiles - 1 ? availableWidth - t * TILE_WIDTH : TILE_WIDTH,
+      });
+    }
+    return list;
+  }, [peaks, availableWidth, numBars, barStep]);
+
   // Single tile fast-path when within safe GPU texture dimensions
-  if (availableWidth <= 1536) {
+  if (availableWidth <= 1536 || !tileEntries) {
     return (
       <WebWaveformCanvasTile
         tilePeaks={peaks}
@@ -138,36 +163,6 @@ const WebWaveformCanvasComponent: React.FC<WebWaveformCanvasProps> = ({
     );
   }
 
-  // Large clip width: chunk into tiled canvases (max 1024px each) to prevent canvas GPU texture overflow/crashes
-  const TILE_WIDTH = 1024;
-  const numTiles = Math.ceil(availableWidth / TILE_WIDTH);
-  const tiles: React.ReactNode[] = [];
-  const barsPerTile = Math.max(
-    1,
-    Math.round(TILE_WIDTH / Math.max(0.1, barStep)),
-  );
-
-  for (let t = 0; t < numTiles; t++) {
-    const tileStartBar = t * barsPerTile;
-    const tileEndBar = Math.min(numBars, (t + 1) * barsPerTile);
-    const tilePeaks = peaks.slice(tileStartBar, tileEndBar);
-    const thisTileWidth =
-      t === numTiles - 1 ? availableWidth - t * TILE_WIDTH : TILE_WIDTH;
-
-    tiles.push(
-      <WebWaveformCanvasTile
-        key={`tile-${t}`}
-        tilePeaks={tilePeaks}
-        tileWidth={thisTileWidth}
-        height={height}
-        barColor={barColor}
-        isBottomAnchored={isBottomAnchored}
-        barWidth={barWidth}
-        barGap={dynamicGap}
-      />,
-    );
-  }
-
   return (
     <View
       style={{
@@ -178,7 +173,18 @@ const WebWaveformCanvasComponent: React.FC<WebWaveformCanvasProps> = ({
       }}
       pointerEvents="none"
     >
-      {tiles}
+      {tileEntries.map((entry, t) => (
+        <WebWaveformCanvasTile
+          key={`tile-${t}`}
+          tilePeaks={entry.tilePeaks}
+          tileWidth={entry.tileWidth}
+          height={height}
+          barColor={barColor}
+          isBottomAnchored={isBottomAnchored}
+          barWidth={barWidth}
+          barGap={dynamicGap}
+        />
+      ))}
     </View>
   );
 };
@@ -452,7 +458,7 @@ const TimelineClipWaveformComponent: React.FC<TimelineClipWaveformProps> = ({
           : "rgba(148, 163, 184, 0.55)"
         : isSelected
           ? "rgba(56, 189, 248, 0.98)"
-          : "rgba(0, 242, 254, 0.85)";
+          : "rgba(255, 255, 255, 0.85)";
 
     return (
       <View style={styles.videoWaveformOverlay} pointerEvents="none">
@@ -467,7 +473,7 @@ const TimelineClipWaveformComponent: React.FC<TimelineClipWaveformProps> = ({
 
           {isMuted && !isDenoised && availableWidth > 65 && (
             <View style={styles.videoMutedTag}>
-              <Ionicons name="volume-mute" size={8} color="#94A3B8" />
+              <Ionicons name="volume-mute" size={8} color="#8E8E93" />
               <Text style={styles.videoMutedTagText}>Muted</Text>
             </View>
           )}
@@ -594,7 +600,7 @@ const styles = StyleSheet.create({
     zIndex: 4,
   },
   videoMutedTagText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 7,
     fontWeight: "700",
   },

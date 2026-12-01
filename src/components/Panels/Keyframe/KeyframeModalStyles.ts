@@ -7,11 +7,11 @@ export const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalCard: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     borderWidth: 1,
-    borderColor: "#1F1F23",
+    borderColor: "#1C1C1E",
     height: Platform.OS === "web" ? "75%" : "84%",
     maxHeight: Platform.OS === "web" ? "78%" : "88%",
     minHeight: 380,
@@ -33,8 +33,8 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
-    backgroundColor: "#121214",
+    borderBottomColor: "#1C1C1E",
+    backgroundColor: "#0A0A0C",
   },
   headerLeft: {
     flexDirection: "row",
@@ -266,7 +266,7 @@ export const styles = StyleSheet.create({
   },
   presetChipActive: {
     backgroundColor: "#141416",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   presetChipText: {
     color: "#8E8E93",
@@ -274,7 +274,7 @@ export const styles = StyleSheet.create({
     fontWeight: "400",
   },
   presetChipTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   // Animation Easing Curve Grid & Cards
@@ -316,7 +316,7 @@ export const styles = StyleSheet.create({
   },
   easingCardActive: {
     backgroundColor: "#141416",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     borderWidth: 1,
   },
   easingCardText: {
@@ -332,7 +332,7 @@ export const styles = StyleSheet.create({
       : {}),
   },
   easingCardTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   // Nudge Pad
@@ -389,7 +389,7 @@ export const styles = StyleSheet.create({
     borderColor: "#27272A",
   },
   keyframeItemActive: {
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     backgroundColor: "#141416",
   },
   keyframeItemLeft: {
@@ -409,7 +409,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
   },
   kfDiamondBadgeActive: {
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
   },
   keyframeItemTime: {
     color: "#EDEDED",
@@ -503,18 +503,18 @@ export const styles = StyleSheet.create({
   footer: {
     padding: 8,
     borderTopWidth: 1,
-    borderTopColor: "#1F1F23",
-    backgroundColor: "#121214",
+    borderTopColor: "#1C1C1E",
+    backgroundColor: "#0A0A0C",
   },
   doneBtn: {
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     paddingVertical: 6,
     borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
   },
   doneBtnText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 10,
     fontWeight: "700",
   },

@@ -8,10 +8,12 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "./Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import FastArtLogo from "./FastArtLogo";
 import { triggerHaptic } from "../utils/haptics";
 import { clearAppCache } from "../utils/storage";
+import { globalThumbnailCache } from "../utils/mediaThumbnailGenerator";
+import { clearClipMasks, clearPreviewFrame } from "../services/selfieSegmentationService";
 import { theme } from "../constants/theme";
 
 interface SettingsScreenProps {
@@ -66,6 +68,11 @@ export default function SettingsScreen({
 
   const handleClearCache = () => {
     triggerHaptic("medium", localSettings.hapticFeedback !== false);
+    try {
+      globalThumbnailCache.clear();
+      clearClipMasks();
+      clearPreviewFrame();
+    } catch {}
     const newSize = clearAppCache();
     setCachedSize(newSize);
     setCacheCleared(true);
@@ -84,7 +91,7 @@ export default function SettingsScreen({
     { id: "high_contrast", label: "High Contrast" },
   ];
   const accentColors = [
-    { color: "#00F2FE", label: "Cyan" },
+    { color: "#FFFFFF", label: "Cyan" },
     { color: "#A855F7", label: "Purple" },
     { color: "#F59E0B", label: "Gold" },
     { color: "#3B82F6", label: "Blue" },
@@ -317,7 +324,7 @@ export default function SettingsScreen({
                 value={localSettings.magneticSnapping !== false}
                 onValueChange={() => toggleSwitch("magneticSnapping")}
                 trackColor={{ false: "#1B2234", true: "#FFFFFF" }}
-                thumbColor={localSettings.magneticSnapping !== false ? "#000000" : "#94A3B8"}
+                thumbColor={localSettings.magneticSnapping !== false ? "#000000" : "#8E8E93"}
               />
             </View>
 
@@ -344,7 +351,7 @@ export default function SettingsScreen({
                 value={localSettings.hapticFeedback !== false}
                 onValueChange={() => toggleSwitch("hapticFeedback")}
                 trackColor={{ false: "#1B2234", true: "#FFFFFF" }}
-                thumbColor={localSettings.hapticFeedback !== false ? "#000000" : "#94A3B8"}
+                thumbColor={localSettings.hapticFeedback !== false ? "#000000" : "#8E8E93"}
               />
             </View>
 
@@ -367,7 +374,7 @@ export default function SettingsScreen({
                 value={localSettings.autoAddEnding === true}
                 onValueChange={() => toggleSwitch("autoAddEnding")}
                 trackColor={{ false: "#1B2234", true: "#FFFFFF" }}
-                thumbColor={localSettings.autoAddEnding === true ? "#000000" : "#94A3B8"}
+                thumbColor={localSettings.autoAddEnding === true ? "#000000" : "#8E8E93"}
               />
             </View>
           </View>
@@ -421,7 +428,7 @@ export default function SettingsScreen({
               </View>
               <View style={{ flexDirection: "row", gap: 10, marginTop: 8, paddingHorizontal: 4 }}>
                 {accentColors.map((item) => {
-                  const isSelected = (localSettings.accentColor || "#00F2FE") === item.color;
+                  const isSelected = (localSettings.accentColor || "#FFFFFF") === item.color;
                   return (
                     <TouchableOpacity
                       key={item.color}
@@ -741,7 +748,7 @@ const styles = StyleSheet.create({
   segmentBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   segmentText: {
     color: theme.colors.textSecondary,
@@ -749,7 +756,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   segmentTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
 

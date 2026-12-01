@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { View, Text, StyleSheet, Platform, useWindowDimensions } from "react-native";
 import Svg, { Rect } from "react-native-svg";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { styles } from "./PlayerStyles";
 import { ActiveTransformItem } from "./playerTypes";
 import { applyMotionTracking } from "../../utils/renderer/rendererEffects";

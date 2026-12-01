@@ -6,7 +6,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlendMode } from '../../types/project';
 import { CompactSliderInput } from '../Common/CompactSliderInput';
 import { ModalHeader } from '../Common';
@@ -40,71 +40,71 @@ const BLEND_PRESETS: BlendPreset[] = [
     id: 'screen',
     name: 'Screen',
     desc: 'Light leaks & fire',
-    icon: 'weather-sunny',
+    icon: 'sunny-outline',
     previewGradient: ['#F59E0B', '#EF4444'],
   },
   {
     id: 'multiply',
     name: 'Multiply',
     desc: 'Shadows & textures',
-    icon: 'texture-box',
+    icon: 'grid-outline',
     previewGradient: ['#3B82F6', '#1E3A8A'],
   },
   {
     id: 'overlay',
     name: 'Overlay',
     desc: 'High contrast mix',
-    icon: 'contrast-circle',
+    icon: 'contrast-outline',
     previewGradient: ['#8B5CF6', '#EC4899'],
   },
   {
     id: 'darken',
     name: 'Darken',
     desc: 'Keep dark values',
-    icon: 'weather-night',
+    icon: 'moon-outline',
     previewGradient: ['#1E293B', '#0F172A'],
   },
   {
     id: 'lighten',
     name: 'Lighten',
     desc: 'Keep bright values',
-    icon: 'white-balance-sunny',
+    icon: 'bulb-outline',
     previewGradient: ['#FDE047', '#F97316'],
   },
   {
     id: 'color-dodge',
     name: 'Color Dodge',
     desc: 'Glowing neon bursts',
-    icon: 'flare',
-    previewGradient: ['#00F2FE', '#4FACFE'],
+    icon: 'sparkles-outline',
+    previewGradient: ['#FFFFFF', '#4FACFE'],
   },
   {
     id: 'color-burn',
     name: 'Color Burn',
     desc: 'Dramatic burn depth',
-    icon: 'fire',
+    icon: 'flame-outline',
     previewGradient: ['#DC2626', '#7F1D1D'],
   },
   {
     id: 'soft-light',
     name: 'Soft Light',
     desc: 'Gentle diffusion',
-    icon: 'blur',
+    icon: 'water-outline',
     previewGradient: ['#A7F3D0', '#34D399'],
   },
   {
     id: 'difference',
     name: 'Difference',
     desc: 'Inverted color clash',
-    icon: 'invert-colors',
+    icon: 'color-filter-outline',
     previewGradient: ['#F43F5E', '#8B5CF6'],
   },
   {
     id: 'exclusion',
     name: 'Exclusion',
     desc: 'Muted solarization',
-    icon: 'circle-slice-8',
-    previewGradient: ['#64748B', '#334155'],
+    icon: 'ellipse-outline',
+    previewGradient: ['#636366', '#334155'],
   },
 ];
 
@@ -227,7 +227,7 @@ function BlendModeModalComponent({
                       { backgroundColor: preset.previewGradient[0] + '33' },
                     ]}
                   >
-                    <MaterialCommunityIcons
+                    <Ionicons
                       name={preset.icon as any}
                       size={20}
                       color={isSelected ? '#FFFFFF' : '#8E8E93'}
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 8,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   cancelBtn: {
     width: 24,
@@ -330,18 +330,18 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   resetBtnText: {
     fontSize: 9.5,
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   applyBtn: {
     width: 24,
     height: 24,
     borderRadius: 5,
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
   },
   opacityPillActive: {
     backgroundColor: '#141416',
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   opacityPillText: {
     fontSize: 9,
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
   },
   opacityPillTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   presetGrid: {
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   presetCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#18181A',
   },
   cardIconBox: {
@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
     color: '#EDEDED',
   },
   cardNameActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   cardDesc: {

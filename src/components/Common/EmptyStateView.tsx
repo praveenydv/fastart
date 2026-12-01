@@ -6,7 +6,7 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { TactileTouchable } from "./TactileTouchable";
 
 export interface EmptyStateViewProps {
@@ -83,10 +83,10 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 14,
     borderRadius: 6,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
   },
   actionText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 11,
     fontWeight: "700",
   },

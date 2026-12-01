@@ -7,7 +7,7 @@ import {
   ScrollView,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { CutoutConfig } from "../../../types/project";
 import { CompactSliderInput } from "../../Common/CompactSliderInput";
 import { CustomColorPickerButton } from "../../Common/CustomColorPickerButton";
@@ -358,7 +358,7 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                 <View style={sc.compactProcessingBanner}>
                   <View style={sc.compactProcessingHeader}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
-                      <ActivityIndicator size="small" color="#00F2FE" />
+                      <ActivityIndicator size="small" color="#FFFFFF" />
                       <Text style={sc.compactProgressPct} numberOfLines={1}>
                         {modelState.status === "downloading"
                           ? `Downloading AI Cutout model... ${modelState.progress}%`
@@ -389,7 +389,7 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                   </View>
                   {modelState.status === "error" && onRetryModelInit ? (
                     <TouchableOpacity onPress={onRetryModelInit} style={sc.retryBadgeBtn} activeOpacity={0.8}>
-                      <Ionicons name="refresh" size={11} color="#00F2FE" />
+                      <Ionicons name="refresh" size={11} color="#FFFFFF" />
                       <Text style={sc.retryBadgeText}>Retry</Text>
                     </TouchableOpacity>
                   ) : null}
@@ -505,13 +505,13 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                         paddingVertical: 7,
                         borderRadius: 8,
                         borderWidth: 1,
-                        borderColor: config?.edgeRefine ? "rgba(0, 242, 254, 0.4)" : "rgba(255, 255, 255, 0.08)",
+                        borderColor: config?.edgeRefine ? "rgba(255, 255, 255, 0.4)" : "rgba(255, 255, 255, 0.08)",
                         marginBottom: 8,
                       }}
                     >
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                        <Ionicons name="sparkles" size={13} color={config?.edgeRefine ? "#00F2FE" : "#94A3B8"} />
-                        <Text style={{ fontSize: 11, color: config?.edgeRefine ? "#00F2FE" : "#EDEDED", fontWeight: "600" }}>
+                        <Ionicons name="sparkles" size={13} color={config?.edgeRefine ? "#FFFFFF" : "#8E8E93"} />
+                        <Text style={{ fontSize: 11, color: config?.edgeRefine ? "#FFFFFF" : "#EDEDED", fontWeight: "600" }}>
                           AI Hair & Edge Refine
                         </Text>
                       </View>
@@ -560,12 +560,12 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                         modelState?.status === "checking" ||
                         modelState?.status === "downloading" ||
                         modelState?.status === "initializing" ? (
-                          <ActivityIndicator size="small" color={isAlreadyProcessed ? "#00F2FE" : "#08090E"} />
+                          <ActivityIndicator size="small" color={isAlreadyProcessed ? "#FFFFFF" : "#000000"} />
                         ) : (
                           <Ionicons
                             name={isAlreadyProcessed ? "refresh" : "sparkles"}
                             size={14}
-                            color={isAlreadyProcessed ? "#EDEDED" : "#08090E"}
+                            color={isAlreadyProcessed ? "#EDEDED" : "#000000"}
                           />
                         )}
                         <Text style={[sc.heroBtnText, isAlreadyProcessed && sc.heroBtnSecondaryText]}>
@@ -609,8 +609,8 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                           style={[sc.secondaryActionBtn, { flex: 0.8, borderColor: "rgba(148, 163, 184, 0.25)" }]}
                           activeOpacity={0.8}
                         >
-                          <Ionicons name="reload-outline" size={13} color="#94A3B8" />
-                          <Text style={[sc.secondaryActionText, { color: "#94A3B8" }]} numberOfLines={1}>
+                          <Ionicons name="reload-outline" size={13} color="#8E8E93" />
+                          <Text style={[sc.secondaryActionText, { color: "#8E8E93" }]} numberOfLines={1}>
                             Reset
                           </Text>
                         </TouchableOpacity>
@@ -672,7 +672,7 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                 style={sc.resetStylingBtn}
                 activeOpacity={0.7}
               >
-                <Ionicons name="close-circle" size={12} color="#00F2FE" />
+                <Ionicons name="close-circle" size={12} color="#FFFFFF" />
                 <Text style={sc.resetStylingText}>Reset</Text>
               </TouchableOpacity>
             )}
@@ -707,7 +707,7 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                 {/* Color Presets */}
                 {BG_COLOR_PRESETS.filter((p) => p.color !== "none").map((preset) => {
                   const isSelected = bgColor.toUpperCase() === preset.color.toUpperCase();
-                  const isLight = preset.color === "#FFFFFF" || preset.color === "#FFE600" || preset.color === "#00F2FE";
+                  const isLight = preset.color === "#FFFFFF" || preset.color === "#FFE600" || preset.color === "#FFFFFF";
                   return (
                     <TouchableOpacity
                       key={preset.color}
@@ -771,7 +771,7 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                             strokeColor:
                               strokeColor === "none"
                                 ? st.id === "glow"
-                                  ? "#00F2FE"
+                                  ? "#FFFFFF"
                                   : "#FFFFFF"
                                 : strokeColor,
                           });
@@ -782,7 +782,7 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                       <Ionicons
                         name={st.icon}
                         size={12}
-                        color={isSel ? "#00F2FE" : "#8E8E93"}
+                        color={isSel ? "#FFFFFF" : "#8E8E93"}
                       />
                       <Text style={[sc.outlineStyleLabel, isSel && sc.outlineStyleLabelActive]}>
                         {st.label}
@@ -819,7 +819,7 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                 {/* Stroke Color Presets */}
                 {STROKE_PRESETS.filter((p) => p.color !== "none").map((sp) => {
                   const isSelected = strokeColor.toUpperCase() === sp.color.toUpperCase();
-                  const isLight = sp.color === "#FFFFFF" || sp.color === "#FFE600" || sp.color === "#00F2FE";
+                  const isLight = sp.color === "#FFFFFF" || sp.color === "#FFE600" || sp.color === "#FFFFFF";
                   return (
                     <TouchableOpacity
                       key={sp.color}
@@ -978,7 +978,7 @@ const sc = StyleSheet.create({
   modeSegmentItemActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   modeSegmentText: {
     fontSize: 10,
@@ -986,7 +986,7 @@ const sc = StyleSheet.create({
     color: "#8E8E93",
   },
   modeSegmentTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   compactNoneBox: {
@@ -1151,12 +1151,12 @@ const sc = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: "#141416",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   retryBadgeText: {
     fontSize: 9.5,
     fontWeight: "600",
-    color: "#00F2FE",
+    color: "#FFFFFF",
   },
   progressBarTrack: {
     height: 2,
@@ -1166,7 +1166,7 @@ const sc = StyleSheet.create({
   },
   progressBarFill: {
     height: "100%",
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     borderRadius: 1,
   },
   actionsContainer: {
@@ -1185,7 +1185,7 @@ const sc = StyleSheet.create({
   },
   qualityTabBtnSelected: {
     backgroundColor: "#141416",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   qualityTabLabel: {
     fontSize: 10.5,
@@ -1193,7 +1193,7 @@ const sc = StyleSheet.create({
     color: "#8E8E93",
   },
   qualityTabLabelSelected: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
   },
   qualityTabSublabel: {
     fontSize: 8.5,
@@ -1234,26 +1234,26 @@ const sc = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   reprocessChipText: {
     fontSize: 9,
     fontWeight: "600",
-    color: "#00F2FE",
+    color: "#FFFFFF",
   },
   heroBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     paddingVertical: 7,
     borderRadius: 6,
   },
   heroBtnText: {
     fontSize: 11,
     fontWeight: "600",
-    color: "#08090E",
+    color: "#000000",
   },
   heroBtnSecondary: {
     backgroundColor: "#141416",
@@ -1312,7 +1312,7 @@ const sc = StyleSheet.create({
   stylingTabBtnActive: {
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   stylingTabText: {
     fontSize: 10,
@@ -1320,14 +1320,14 @@ const sc = StyleSheet.create({
     color: "#8E8E93",
   },
   stylingTabTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   activeDot: {
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
   },
   resetStylingBtn: {
     flexDirection: "row",
@@ -1338,12 +1338,12 @@ const sc = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   resetStylingText: {
     fontSize: 9.5,
     fontWeight: "600",
-    color: "#00F2FE",
+    color: "#FFFFFF",
   },
   paletteContainer: {
     gap: 6,
@@ -1364,7 +1364,7 @@ const sc = StyleSheet.create({
     justifyContent: "center",
   },
   paletteSwatchSelected: {
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     borderWidth: 2,
     transform: [{ scale: 1.08 }],
   },
@@ -1396,7 +1396,7 @@ const sc = StyleSheet.create({
   },
   thicknessPillActive: {
     backgroundColor: "#141416",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   thicknessPillText: {
     fontSize: 9.5,
@@ -1404,7 +1404,7 @@ const sc = StyleSheet.create({
     color: "#8E8E93",
   },
   thicknessPillTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   outlineStyleBtn: {
@@ -1420,8 +1420,8 @@ const sc = StyleSheet.create({
     borderColor: "#27272A",
   },
   outlineStyleBtnActive: {
-    borderColor: "#00F2FE",
-    backgroundColor: "rgba(0, 242, 254, 0.12)",
+    borderColor: "#FFFFFF",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
   },
   outlineStyleLabel: {
     fontSize: 9.5,
@@ -1429,7 +1429,7 @@ const sc = StyleSheet.create({
     color: "#8E8E93",
   },
   outlineStyleLabelActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "700",
   },
   togglePill: {
@@ -1441,8 +1441,8 @@ const sc = StyleSheet.create({
     borderColor: "#27272A",
   },
   togglePillActive: {
-    backgroundColor: "#00F2FE",
-    borderColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#FFFFFF",
   },
   togglePillText: {
     fontSize: 9,
@@ -1450,7 +1450,7 @@ const sc = StyleSheet.create({
     color: "#71717A",
   },
   togglePillTextActive: {
-    color: "#08090E",
+    color: "#000000",
   },
 });
 

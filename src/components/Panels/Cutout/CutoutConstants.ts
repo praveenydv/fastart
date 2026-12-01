@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 
 export const CHROMA_QUICK_PRESETS = [
   { label: "Green", color: "#00FF00" },

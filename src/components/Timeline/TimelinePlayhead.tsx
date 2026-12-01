@@ -21,12 +21,22 @@ export const TimelinePlayheadHead: React.FC<TimelinePlayheadHeadProps> = React.m
   }) => {
     const headRef = useRef<any>(null);
     const [scrubTime, setScrubTime] = useState(getPlaybackTime);
+    const lastScrubLabelRef = useRef<string>("");
     const pxPerSecRef = useRef(pxPerSec);
     pxPerSecRef.current = pxPerSec;
 
     useEffect(() => {
+      if (!isScrubbingRuler) {
+        lastScrubLabelRef.current = "";
+      }
       return playheadCoordinator.subscribe((time) => {
-        if (isScrubbingRuler) setScrubTime(time);
+        if (isScrubbingRuler) {
+          const nextLabel = formatPlayheadTime(time);
+          if (nextLabel !== lastScrubLabelRef.current) {
+            lastScrubLabelRef.current = nextLabel;
+            setScrubTime(time);
+          }
+        }
         const x = time * pxPerSecRef.current;
         if (Platform.OS === "web") {
           const domNode = headRef.current?._inputRef || headRef.current;

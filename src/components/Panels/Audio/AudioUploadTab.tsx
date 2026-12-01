@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../../Common/TactileTouchable';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { styles } from './AudioModalStyles';
 import { AudioTrackItem } from './AudioTrackItem';
 
@@ -43,7 +43,7 @@ export const AudioUploadTab: React.FC<AudioUploadTabProps> = ({
               style={styles.emptyUploadCta}
               onPress={onDeviceUpload}
             >
-              <Ionicons name="cloud-upload" size={16} color="#08090E" />
+              <Ionicons name="cloud-upload" size={16} color="#000000" />
               <Text style={styles.emptyUploadCtaText}>Choose Audio File</Text>
             </TouchableOpacity>
           )}

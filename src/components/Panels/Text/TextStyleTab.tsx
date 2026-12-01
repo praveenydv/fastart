@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, ScrollView } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   COLOR_SWATCHES,
   BG_SWATCHES,
@@ -114,7 +114,7 @@ export default function TextStyleTab({
                       backgroundColor:
                         bg.value === "transparent" ? "#161E2E" : bg.value,
                       borderWidth: bg.value === "transparent" ? 1 : 0,
-                      borderColor: "#64748B",
+                      borderColor: "#636366",
                     },
                   ]}
                 />
@@ -163,7 +163,7 @@ export default function TextStyleTab({
                 style={styles.stepperBtn}
                 activeOpacity={0.7}
               >
-                <Ionicons name="remove" size={13} color="#94A3B8" />
+                <Ionicons name="remove" size={13} color="#8E8E93" />
               </TouchableOpacity>
               <Text style={styles.stepperValue}>
                 {selectedStrokeWidth}px
@@ -177,7 +177,7 @@ export default function TextStyleTab({
                 style={styles.stepperBtn}
                 activeOpacity={0.7}
               >
-                <Ionicons name="add" size={13} color="#94A3B8" />
+                <Ionicons name="add" size={13} color="#8E8E93" />
               </TouchableOpacity>
             </View>
           )}
@@ -261,7 +261,7 @@ export default function TextStyleTab({
                   <Ionicons
                     name="ban-outline"
                     size={15}
-                    color={isSelected ? "#EF4444" : "#64748B"}
+                    color={isSelected ? "#EF4444" : "#636366"}
                   />
                 </TouchableOpacity>
               );

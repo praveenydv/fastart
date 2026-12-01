@@ -96,9 +96,9 @@ export const trackStyles = {
   },
   universalClipCard: {
     flex: 1,
-    borderRadius: 2,
-    borderWidth: 0.5,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.10)",
     flexDirection: "row" as const,
     alignItems: "center" as const,
     overflow: "hidden" as any,
@@ -106,7 +106,7 @@ export const trackStyles = {
   },
   clipSelectedUniversal: {
     borderColor: "#FFFFFF",
-    borderWidth: 1.5,
+    borderWidth: 2,
   },
   universalClipInner: {
     flex: 1,
@@ -132,7 +132,7 @@ export const trackStyles = {
     textShadowRadius: 3,
   },
   clipDurationSubtext: {
-    color: "#CBD5E1",
+    color: "#A1A1AA",
     fontSize: 9,
     marginTop: 1,
     textShadowColor: "rgba(0, 0, 0, 0.85)",
@@ -196,12 +196,12 @@ export const trackStyles = {
     flexDirection: "row" as const,
   },
   universalTrimHandleLeft: {
-    borderTopLeftRadius: 2,
-    borderBottomLeftRadius: 2,
+    borderTopLeftRadius: 6,
+    borderBottomLeftRadius: 6,
   },
   universalTrimHandleRight: {
-    borderTopRightRadius: 2,
-    borderBottomRightRadius: 2,
+    borderTopRightRadius: 6,
+    borderBottomRightRadius: 6,
   },
   universalTrimHandleActive: {
     backgroundColor: "#FFFFFF",
@@ -222,6 +222,7 @@ export const trackStyles = {
     alignItems: "center" as const,
     justifyContent: "flex-start" as const,
     zIndex: 38,
+    touchAction: "none" as any,
   },
   clipMoveGripPill: {
     width: 28,
@@ -248,18 +249,18 @@ export const trackStyles = {
     cursor: "pointer",
   } as any,
   transitionButtonActive: {
-    backgroundColor: "#18181A",
-    borderColor: "#00F2FE",
+    backgroundColor: "#1C1C1E",
+    borderColor: "#FFFFFF",
   },
   activeClipTimeframePill: {
     flexDirection: "row" as const,
     alignItems: "center" as const,
-    backgroundColor: "#161B26",
+    backgroundColor: "#17171A",
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: "#1E293B",
+    borderColor: "#262629",
     gap: 4,
   },
   activeClipTypeBadge: {
@@ -273,13 +274,13 @@ export const trackStyles = {
     fontWeight: "800" as const,
   },
   activeClipTimeframeText: {
-    color: "#E2E8F0",
+    color: "#E4E4E7",
     fontSize: 10,
     fontWeight: "700" as const,
     fontFamily: "monospace",
   },
   timelineHintText: {
-    color: "#64748B",
+    color: "#636366",
     fontSize: 11,
     fontStyle: "italic" as const,
   },

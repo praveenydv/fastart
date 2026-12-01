@@ -10,7 +10,7 @@ import {
   Platform,
   useWindowDimensions,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { THEME_COLORS, DESIGN_CONSTANTS } from "../../constants/designConstants";
 
 export interface KeyboardShortcutsModalProps {
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   modalTitle: {
     fontSize: 16,
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: THEME_COLORS.surface,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   categoryPillText: {
     fontSize: 12,
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   categoryPillTextActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   listContainer: {

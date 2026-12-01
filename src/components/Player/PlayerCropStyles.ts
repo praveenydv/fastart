@@ -9,7 +9,7 @@ export const cropStyles = {
     borderWidth: 2,
     borderColor: "#FFFFFF",
     zIndex: 25,
-    boxShadow: "0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 12px rgba(0, 242, 254, 0.45)" as any,
+    boxShadow: "0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 12px rgba(255, 255, 255, 0.45)" as any,
     touchAction: "none",
     willChange: "left, top, width, height" as any,
     transition: "none",

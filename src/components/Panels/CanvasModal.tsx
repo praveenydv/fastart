@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
 import { ModalHeader } from "../Common";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { FastArtProject, AspectRatio } from "../../types/project";
 
 interface CanvasModalProps {
@@ -120,7 +120,7 @@ export default function CanvasModal({
                   <Ionicons
                     name={item.icon}
                     size={14}
-                    color={isSelected ? "#00F2FE" : "#8E95A5"}
+                    color={isSelected ? "#FFFFFF" : "#8E95A5"}
                   />
                 </View>
                 <Text
@@ -136,7 +136,7 @@ export default function CanvasModal({
                 </Text>
                 {isSelected && (
                   <View style={styles.checkBadge}>
-                    <Ionicons name="checkmark" size={7} color="#08090E" />
+                    <Ionicons name="checkmark" size={7} color="#000000" />
                   </View>
                 )}
               </TouchableOpacity>
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     height: "100%",
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
   },
   inlineSheetContainer: {
     flex: 1,
@@ -174,13 +174,13 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheetContainer: {
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     maxHeight: Platform.OS === "web" ? "55%" : "65%",
     paddingBottom: Platform.OS === "ios" ? 20 : 10,
     borderTopWidth: 1,
-    borderColor: "#1F1F23",
+    borderColor: "#1C1C1E",
   },
   sheetHandle: {
     width: 28,
@@ -197,8 +197,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
-    backgroundColor: "#121214",
+    borderBottomColor: "#1C1C1E",
+    backgroundColor: "#0A0A0C",
   },
   headerCloseBtn: {
     width: 24,
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   ratioCardActive: {
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     backgroundColor: "#18181A",
   },
   ratioIconBox: {
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   },
   ratioIconBoxActive: {
     backgroundColor: "#141416",
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   ratioLabel: {
     fontSize: 8.5,
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     marginBottom: 1,
   },
   ratioLabelActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "500",
   },
   ratioDesc: {
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 5,
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#10B981",
   },
   inlineApplyText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 9.5,
     fontWeight: "700",
   },

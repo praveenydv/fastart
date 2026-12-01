@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { TactileTouchable as TouchableOpacity } from '../Common/TactileTouchable';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { FILTER_PRESETS, PRESET_PREVIEW_IMAGE } from '../../constants/sampleMedia';
 import { CustomLutConfig } from '../../types/project';
 import { CompactSliderInput } from '../Common/CompactSliderInput';
@@ -37,7 +37,7 @@ const FILTER_CATEGORIES = [
 
 const FILTER_COLOR_MAP: Record<string, string> = {
   normal: '#8E95A5',
-  teal_orange: '#00F2FE',
+  teal_orange: '#FFFFFF',
   cyberpunk: '#D946EF',
   vintage: '#D97706',
   noir: '#FFFFFF',
@@ -50,7 +50,7 @@ const FILTER_COLOR_MAP: Record<string, string> = {
   matrix_code: '#22C55E',
   sepia_antique: '#B45309',
   high_contrast: '#60A5FA',
-  polaroid_fade: '#CBD5E1',
+  polaroid_fade: '#E4E4E7',
   solar_pop: '#A855F7',
 };
 
@@ -177,7 +177,7 @@ function FiltersModalComponent({
               style={[
                 styles.categoryPill,
                 {
-                  borderColor: '#00F2FE',
+                  borderColor: '#FFFFFF',
                   backgroundColor: '#18181A',
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -186,11 +186,11 @@ function FiltersModalComponent({
               onPress={handleResetToNormal}
               activeOpacity={0.7}
             >
-              <Ionicons name="refresh-outline" size={10} color="#00F2FE" style={{ marginRight: 3 }} />
+              <Ionicons name="refresh-outline" size={10} color="#FFFFFF" style={{ marginRight: 3 }} />
               <Text
                 style={[
                   styles.categoryPillText,
-                  { color: '#00F2FE', fontWeight: '600', flexShrink: 0 },
+                  { color: '#FFFFFF', fontWeight: '600', flexShrink: 0 },
                   Platform.OS === 'web' ? ({ whiteSpace: 'nowrap' } as any) : null,
                 ]}
                 numberOfLines={1}
@@ -467,7 +467,7 @@ const styles: any = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   unifiedHeader: {
     flexDirection: 'row',
@@ -476,8 +476,8 @@ const styles: any = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
-    backgroundColor: '#121214',
+    borderBottomColor: '#1C1C1E',
+    backgroundColor: '#0A0A0C',
   },
   closeBtnCircle: {
     width: 32,
@@ -505,13 +505,13 @@ const styles: any = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderTopLeftRadius: 10,
     borderTopRightRadius: 10,
     maxHeight: Platform.OS === 'web' ? '72%' : '80%',
     paddingBottom: Platform.OS === 'ios' ? 12 : 4,
     borderTopWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: '#1C1C1E',
   },
   sheetHandle: {
     width: 28,
@@ -528,8 +528,8 @@ const styles: any = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
-    backgroundColor: '#121214',
+    borderBottomColor: '#1C1C1E',
+    backgroundColor: '#0A0A0C',
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -550,10 +550,10 @@ const styles: any = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   resetText: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontSize: 9.5,
     fontWeight: '500',
     flexShrink: 0,
@@ -571,8 +571,8 @@ const styles: any = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
-    backgroundColor: '#121214',
+    borderBottomColor: '#1C1C1E',
+    backgroundColor: '#0A0A0C',
   },
   categoryScroll: {
     gap: 4,
@@ -590,7 +590,7 @@ const styles: any = StyleSheet.create({
   },
   categoryPillActive: {
     backgroundColor: '#18181A',
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   categoryPillText: {
     color: '#8E8E93',
@@ -600,7 +600,7 @@ const styles: any = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ whiteSpace: 'nowrap' } as any) : {}),
   },
   categoryPillTextActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   sheetBody: {
@@ -618,7 +618,7 @@ const styles: any = StyleSheet.create({
     paddingVertical: 2,
     backgroundColor: '#141416',
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
     marginBottom: 2,
   },
   sectionHeader: {
@@ -644,7 +644,7 @@ const styles: any = StyleSheet.create({
     alignItems: 'center',
   },
   cardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#18181A',
   },
   faceFrame: {
@@ -687,7 +687,7 @@ const styles: any = StyleSheet.create({
     textAlign: 'center',
   },
   filterNameActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
     fontWeight: '500',
   },
   filterDescText: {

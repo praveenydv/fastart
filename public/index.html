@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, shrink-to-fit=no" />
     <title>%WEB_TITLE%</title>
     <!-- Enable Cross-Origin Isolation (SharedArrayBuffer & multi-threaded WebAssembly / WebGPU) on GitHub Pages -->
     <script>
@@ -27,20 +27,35 @@
     </script>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
-      /* These styles make the body full-height */
+      /* These styles make the body full-height and optimize mobile touch/viewport behavior */
       html,
       body {
         height: 100%;
+        height: 100dvh;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        background-color: #09090B;
+        overscroll-behavior: none;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+        touch-action: manipulation;
       }
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {
         overflow: hidden;
+        position: fixed;
+        inset: 0;
       }
       /* These styles make the root element full-height */
       #root {
         display: flex;
         height: 100%;
+        height: 100dvh;
         flex: 1;
+        box-sizing: border-box;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+        overscroll-behavior: none;
       }
     </style>
   </head>

@@ -1,7 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from "react";
 import { View, Text, StyleSheet, Platform, ScrollView } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "./TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -85,7 +85,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     alignItems: "center",
     justifyContent: "center",
     padding: 20,
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   retryBtnText: {
-    color: "#121214",
+    color: "#0A0A0C",
     fontSize: 12,
     fontWeight: "600",
   },

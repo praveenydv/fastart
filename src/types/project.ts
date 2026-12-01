@@ -54,7 +54,7 @@ export interface CustomLutConfig {
   name: string;
   cssFilter?: string;
   size?: number;
-  data?: number[]; // RGB matrix if 3D cube
+  data?: number[] | Float32Array; // RGB matrix if 3D cube
 }
 
 export interface TrajectoryPoint {
@@ -143,6 +143,58 @@ export type HSLColorChannel =
   | 'magenta';
 
 export type HSLAdjustments = Partial<Record<HSLColorChannel, HSLChannelConfig>>;
+
+export interface ColorWheelValue {
+  /** Normalized horizontal offset on color wheel (-100..100) */
+  x: number;
+  /** Normalized vertical offset on color wheel (-100..100) */
+  y: number;
+  /** Luminance / lift-gamma-gain master offset (-100..100) */
+  luma: number;
+}
+
+export interface ColorWheelsConfig {
+  shadows?: ColorWheelValue;
+  midtones?: ColorWheelValue;
+  highlights?: ColorWheelValue;
+}
+
+export interface CurvePoint {
+  /** Normalized input level (0..1) */
+  x: number;
+  /** Normalized output level (0..1) */
+  y: number;
+}
+
+export type ToneCurveChannel = 'rgb' | 'r' | 'g' | 'b';
+
+export interface ToneCurvesConfig {
+  rgb?: CurvePoint[];
+  r?: CurvePoint[];
+  g?: CurvePoint[];
+  b?: CurvePoint[];
+}
+
+export interface ColorGradingValues {
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  exposure?: number;
+  temperature?: number;
+  tint?: number;
+  highlights?: number;
+  shadows?: number;
+  whites?: number;
+  blacks?: number;
+  vibrance?: number;
+  fade?: number;
+  vignette?: number;
+  sharpness?: number;
+  colorWheels?: ColorWheelsConfig;
+  toneCurves?: ToneCurvesConfig;
+  hslAdjustments?: HSLAdjustments;
+  gradingBypass?: boolean;
+}
 
 export type VoiceEffectId =
   | 'none'
@@ -253,6 +305,23 @@ export interface VideoClip {
   cutout?: CutoutConfig;
   blendMode?: BlendMode;
   hslAdjustments?: HSLAdjustments;
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  exposure?: number;
+  temperature?: number;
+  tint?: number;
+  highlights?: number;
+  shadows?: number;
+  whites?: number;
+  blacks?: number;
+  vibrance?: number;
+  fade?: number;
+  vignette?: number;
+  sharpness?: number;
+  colorWheels?: ColorWheelsConfig;
+  toneCurves?: ToneCurvesConfig;
+  gradingBypass?: boolean;
   voiceEffect?: VoiceEffectId;
   keyframes?: KeyframePoint[];
   maskKeyframes?: MaskKeyframePoint[];
@@ -419,8 +488,18 @@ export interface EffectClip {
   saturation?: number;
   exposure?: number;
   temperature?: number;
+  tint?: number;
+  highlights?: number;
+  shadows?: number;
+  whites?: number;
+  blacks?: number;
+  vibrance?: number;
+  fade?: number;
   vignette?: number;
   sharpness?: number;
+  colorWheels?: ColorWheelsConfig;
+  toneCurves?: ToneCurvesConfig;
+  gradingBypass?: boolean;
 }
 
 export interface ProjectTracks {

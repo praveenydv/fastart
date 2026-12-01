@@ -12,7 +12,7 @@ import {
   StatusBar,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import Header from "../Header";
 import Player from "../Player";
 import Timeline from "../Timeline";
@@ -34,7 +34,7 @@ import { THEME_COLORS } from "../../constants/designConstants";
 import { mediaHasAudioTrack } from "../../utils/mediaAudioDetector";
 import { reconnectLinkedMedia } from "../../utils/largeMediaStorage";
 import { pauseActiveVideoRenderer } from "../../utils/videoRenderer";
-import { pauseAllAudio } from "../Player/usePlayerAudioSync";
+import { pauseAllAudio, unlockWebAudio } from "../Player/usePlayerAudioSync";
 import { getPlaybackTime } from "../../utils/playbackTimeStore";
 import { ErrorBoundary } from "../Common/ErrorBoundary";
 import { ModalHeader } from "../Common";
@@ -1114,6 +1114,9 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
       setIsDraggingBottom(true);
 
       const onPointerMove = (moveEvt: any) => {
+        if (moveEvt.cancelable && moveEvt.preventDefault) {
+          moveEvt.preventDefault();
+        }
         const clientY = getPointerClientY(moveEvt);
         const dy = clientY - startY;
         lastDy = dy;
@@ -1291,6 +1294,79 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
   }, [project?.tracks?.video, setSelectedClipId, setSelectedClipType]);
 
   // Unified Toolbar renderer (horizontal at bottom for mobile, vertical on whole left for laptop)
+  const handleOpenBackgroundFallback = useCallback(
+    () => openModal("background"),
+    [openModal],
+  );
+  const handleOpenTransitionsSelected = useCallback(
+    () => handleOpenTransitionsModal(selectedClipId || ""),
+    [handleOpenTransitionsModal, selectedClipId],
+  );
+  const handleToolbarApplyRatio = useCallback(
+    (ratio: string) =>
+      updateProjectWithHistory({ ...project, aspectRatio: ratio }),
+    [project, updateProjectWithHistory],
+  );
+  const handleToolbarApplyCanvasBg = useCallback(
+    (bg: string) =>
+      updateProjectWithHistory({ ...project, canvasBackground: bg }),
+    [project, updateProjectWithHistory],
+  );
+  const handleToolbarAddText = useCallback(
+    (txt: string, col?: string) => handleAddText(txt, col),
+    [handleAddText],
+  );
+  const handleToolbarAddSticker = useCallback(
+    (stk: string) => handleAddSticker(stk),
+    [handleAddSticker],
+  );
+  const handleToolbarAddEffect = useCallback(
+    (eff: string) => handleAddEffect(eff),
+    [handleAddEffect],
+  );
+  const handleSelectDesktopMediaTab = useCallback(
+    (tab: DesktopResourceTab) => {
+      setDesktopTab(tab);
+      setIsMediaPanelCollapsed(false);
+    },
+    [],
+  );
+  const handleOpenOpacityModal = useCallback(
+    () => openModal("opacity"),
+    [openModal],
+  );
+  const handleOpenAnimationModal = useCallback(
+    () => openModal("animation"),
+    [openModal],
+  );
+  const handleOpenAudioEffectsModal = useCallback(
+    () => openModal("audio_effects"),
+    [openModal],
+  );
+  const handleOpenBlendModal = useCallback(
+    () => openModal("blend"),
+    [openModal],
+  );
+  const handleOpenHSLModal = useCallback(() => openModal("hsl"), [openModal]);
+  const handleOpenAdjustModal = useCallback(
+    () => openModal("adjust"),
+    [openModal],
+  );
+  const handleOpenAutoReframeModal = useCallback(
+    () => openModal("reframe"),
+    [openModal],
+  );
+  const handleOpenHistoryModal = useCallback(() => setIsHistoryOpen(true), []);
+  const handleOpenShortcutsModal = useCallback(
+    () => setIsShortcutsOpen(true),
+    [],
+  );
+  const handleToggleMagnetic = useCallback(() => {
+    updateProjectWithHistory({
+      magneticTimeline: !(project?.magneticTimeline !== false),
+    });
+  }, [project?.magneticTimeline, updateProjectWithHistory]);
+
   const renderToolbar = (
     orientation: "horizontal" | "vertical" = "horizontal",
   ) => (
@@ -1326,41 +1402,32 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
       onOpenAutoCut={handleOpenAutoCut}
       onOpenCanvasModal={handleOpenCanvasModal}
       onOpenBackgroundModal={
-        handleOpenBackgroundModal || (() => openModal("background"))
+        handleOpenBackgroundModal || handleOpenBackgroundFallback
       }
       onOpenCutoutModal={handleOpenCutoutModal}
       onOpenMotionTracking={handleOpenMotionTracking}
       onOpenKeyframeModal={onOpenKeyframeModal}
       onOpenAutoCaptions={handleOpenAutoCaptions}
-      onOpenTransitionsModal={() =>
-        handleOpenTransitionsModal(selectedClipId || "")
-      }
+      onOpenTransitionsModal={handleOpenTransitionsSelected}
       onToggleDenoise={handleToggleDenoise}
       onExtractAudio={handleExtractAudio}
       project={project}
       onApplyFilter={handleApplyFilter}
       onApplySpeed={handleApplySpeed}
       onApplyVolume={handleApplyVolume}
-      onApplyRatio={(ratio) =>
-        updateProjectWithHistory({ ...project, aspectRatio: ratio })
-      }
-      onApplyCanvasBg={(bg) =>
-        updateProjectWithHistory({ ...project, canvasBackground: bg })
-      }
-      onAddText={(txt, col) => handleAddText(txt, col)}
-      onAddSticker={(stk) => handleAddSticker(stk)}
-      onAddEffect={(eff) => handleAddEffect(eff)}
-      onSelectDesktopTab={(tab) => {
-        setDesktopTab(tab);
-        setIsMediaPanelCollapsed(false);
-      }}
-      onOpenOpacityModal={() => openModal("opacity")}
-      onOpenAnimationModal={() => openModal("animation")}
-      onOpenAudioEffectsModal={() => openModal("audio_effects")}
-      onOpenBlendModal={() => openModal("blend")}
-      onOpenHSLModal={() => openModal("hsl")}
-      onOpenAdjustModal={() => openModal("adjust")}
-      onOpenAutoReframeModal={() => openModal("reframe")}
+      onApplyRatio={handleToolbarApplyRatio}
+      onApplyCanvasBg={handleToolbarApplyCanvasBg}
+      onAddText={handleToolbarAddText}
+      onAddSticker={handleToolbarAddSticker}
+      onAddEffect={handleToolbarAddEffect}
+      onSelectDesktopTab={handleSelectDesktopMediaTab}
+      onOpenOpacityModal={handleOpenOpacityModal}
+      onOpenAnimationModal={handleOpenAnimationModal}
+      onOpenAudioEffectsModal={handleOpenAudioEffectsModal}
+      onOpenBlendModal={handleOpenBlendModal}
+      onOpenHSLModal={handleOpenHSLModal}
+      onOpenAdjustModal={handleOpenAdjustModal}
+      onOpenAutoReframeModal={handleOpenAutoReframeModal}
       onCloseModal={handleCloseMenu}
       onBackToHome={onBackToHome}
     />
@@ -1447,7 +1514,6 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
       resizeHandleProps={timelineResizeProps}
       handleResetResizeHeight={handleResetResizeHeight}
       project={project}
-      currentTime={getPlaybackTime()}
       suspendHeavyContent={isDraggingBottom || isTimelineResizing}
       totalDuration={totalDuration}
       isPlaying={isPlaying}
@@ -1477,11 +1543,7 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
       onUndo={onUndo}
       onRedo={onRedo}
       isMagnetic={project?.magneticTimeline !== false}
-      onToggleMagnetic={() =>
-        updateProjectWithHistory({
-          magneticTimeline: !(project?.magneticTimeline !== false),
-        })
-      }
+      onToggleMagnetic={handleToggleMagnetic}
       onTimelineHeightChange={setCurrentTimelineHeight}
       onOpenEditModal={handleOpenEditModal}
       onAddMedia={handleAddMediaCb}
@@ -1491,116 +1553,189 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
     />
   );
 
-  const handleUpdateClipMotionTrack = (track: MotionTrackConfig) => {
-    if (!project || !selectedClipId) return;
-    const current = { ...project };
-    const vIdx = (current.tracks.video || []).findIndex(
-      (v) => v.id === selectedClipId,
-    );
-    if (vIdx >= 0) {
-      const video = [...current.tracks.video];
-      video[vIdx] = { ...video[vIdx], motionTrack: track };
-      updateProjectWithHistory({
-        ...current,
-        tracks: { ...current.tracks, video },
-      });
-      return;
-    }
-    const tIdx = (current.tracks.text || []).findIndex(
-      (t) => t.id === selectedClipId,
-    );
-    if (tIdx >= 0) {
-      const text = [...current.tracks.text];
-      text[tIdx] = { ...text[tIdx], motionTrack: track };
-      updateProjectWithHistory({
-        ...current,
-        tracks: { ...current.tracks, text },
-      });
-      return;
-    }
-    const sIdx = (current.tracks.stickers || []).findIndex(
-      (s) => s.id === selectedClipId,
-    );
-    if (sIdx >= 0) {
-      const stickers = [...current.tracks.stickers];
-      stickers[sIdx] = { ...stickers[sIdx], motionTrack: track };
-      updateProjectWithHistory({
-        ...current,
-        tracks: { ...current.tracks, stickers },
-      });
-      return;
-    }
-    const cIdx = (current.tracks.captions || []).findIndex(
-      (c) => c.id === selectedClipId,
-    );
-    if (cIdx >= 0) {
-      const captions = [...current.tracks.captions];
-      captions[cIdx] = { ...captions[cIdx], motionTrack: track };
-      updateProjectWithHistory({
-        ...current,
-        tracks: { ...current.tracks, captions },
-      });
-      return;
-    }
-  };
-
-  const handleRelinkClip = (
-    clipId: string,
-    clipType: string,
-    newUrl: string,
-    sourceMediaId?: string,
-  ) => {
-    if (!project) return;
-    let changed = false;
-    const targetSourceId = sourceMediaId || clipId;
-
-    const updatedVideo = (project.tracks.video || []).map((c: any) => {
-      const match =
-        c.id === clipId ||
-        c.sourceMediaId === targetSourceId ||
-        (sourceMediaId && c.sourceMediaId === sourceMediaId);
-      if (match) {
-        changed = true;
-        return {
-          ...c,
-          url: newUrl,
-          sourceMediaId: targetSourceId,
-          isMissing: false,
-          needsPermission: false,
-        };
+  const handleUpdateClipMotionTrack = useCallback(
+    (track: MotionTrackConfig) => {
+      if (!project || !selectedClipId) return;
+      const current = { ...project };
+      const vIdx = (current.tracks.video || []).findIndex(
+        (v) => v.id === selectedClipId,
+      );
+      if (vIdx >= 0) {
+        const video = [...current.tracks.video];
+        video[vIdx] = { ...video[vIdx], motionTrack: track };
+        updateProjectWithHistory({
+          ...current,
+          tracks: { ...current.tracks, video },
+        });
+        return;
       }
-      return c;
-    });
-
-    const updatedAudio = (project.tracks.audio || []).map((c: any) => {
-      const match =
-        c.id === clipId ||
-        c.sourceMediaId === targetSourceId ||
-        (sourceMediaId && c.sourceMediaId === sourceMediaId);
-      if (match) {
-        changed = true;
-        return {
-          ...c,
-          url: newUrl,
-          sourceMediaId: targetSourceId,
-          isMissing: false,
-          needsPermission: false,
-        };
+      const tIdx = (current.tracks.text || []).findIndex(
+        (t) => t.id === selectedClipId,
+      );
+      if (tIdx >= 0) {
+        const text = [...current.tracks.text];
+        text[tIdx] = { ...text[tIdx], motionTrack: track };
+        updateProjectWithHistory({
+          ...current,
+          tracks: { ...current.tracks, text },
+        });
+        return;
       }
-      return c;
-    });
+      const sIdx = (current.tracks.stickers || []).findIndex(
+        (s) => s.id === selectedClipId,
+      );
+      if (sIdx >= 0) {
+        const stickers = [...current.tracks.stickers];
+        stickers[sIdx] = { ...stickers[sIdx], motionTrack: track };
+        updateProjectWithHistory({
+          ...current,
+          tracks: { ...current.tracks, stickers },
+        });
+        return;
+      }
+      const cIdx = (current.tracks.captions || []).findIndex(
+        (c) => c.id === selectedClipId,
+      );
+      if (cIdx >= 0) {
+        const captions = [...current.tracks.captions];
+        captions[cIdx] = { ...captions[cIdx], motionTrack: track };
+        updateProjectWithHistory({
+          ...current,
+          tracks: { ...current.tracks, captions },
+        });
+        return;
+      }
+    },
+    [project, selectedClipId, updateProjectWithHistory],
+  );
 
-    if (changed) {
-      updateProjectWithHistory({
-        ...project,
-        tracks: {
-          ...project.tracks,
-          video: updatedVideo,
-          audio: updatedAudio,
-        },
+  const handleRelinkClip = useCallback(
+    (
+      clipId: string,
+      clipType: string,
+      newUrl: string,
+      sourceMediaId?: string,
+    ) => {
+      if (!project) return;
+      let changed = false;
+      const targetSourceId = sourceMediaId || clipId;
+
+      const updatedVideo = (project.tracks.video || []).map((c: any) => {
+        const match =
+          c.id === clipId ||
+          c.sourceMediaId === targetSourceId ||
+          (sourceMediaId && c.sourceMediaId === sourceMediaId);
+        if (match) {
+          changed = true;
+          return {
+            ...c,
+            url: newUrl,
+            sourceMediaId: targetSourceId,
+            isMissing: false,
+            needsPermission: false,
+          };
+        }
+        return c;
       });
+
+      const updatedAudio = (project.tracks.audio || []).map((c: any) => {
+        const match =
+          c.id === clipId ||
+          c.sourceMediaId === targetSourceId ||
+          (sourceMediaId && c.sourceMediaId === sourceMediaId);
+        if (match) {
+          changed = true;
+          return {
+            ...c,
+            url: newUrl,
+            sourceMediaId: targetSourceId,
+            isMissing: false,
+            needsPermission: false,
+          };
+        }
+        return c;
+      });
+
+      if (changed) {
+        updateProjectWithHistory({
+          ...project,
+          tracks: {
+            ...project.tracks,
+            video: updatedVideo,
+            audio: updatedAudio,
+          },
+        });
+      }
+    },
+    [project, updateProjectWithHistory],
+  );
+
+  const handleToggleFullscreenCb = useCallback(
+    () => setIsFullscreen((prev) => !prev),
+    [setIsFullscreen],
+  );
+
+  const handleTogglePlayCb = useCallback(() => {
+    if (totalDuration <= 0) {
+      pauseActiveVideoRenderer();
+      pauseAllAudio();
+      setIsPlaying(false);
+      setCurrentTime(0);
+      return;
     }
-  };
+    if (isPlaying) {
+      pauseActiveVideoRenderer();
+      pauseAllAudio();
+      setIsPlaying(false);
+    } else {
+      unlockWebAudio();
+      const needsPermClips = [
+        ...(project?.tracks?.video || []),
+        ...(project?.tracks?.audio || []),
+      ].filter((c: any) => c.needsPermission);
+      for (const c of needsPermClips) {
+        const lookupId = c.sourceMediaId || c.id;
+        reconnectLinkedMedia(lookupId, c.title).then((res) => {
+          if (res) {
+            handleRelinkClip(
+              c.id,
+              (c as any).type || "video",
+              res.url,
+              lookupId,
+            );
+          }
+        });
+      }
+      if (
+        getPlaybackTime() >= totalDuration - 0.05 ||
+        getPlaybackTime() >= totalDuration
+      ) {
+        setCurrentTime(0);
+      }
+      setIsPlaying(true);
+    }
+  }, [totalDuration, isPlaying, project, setIsPlaying, setCurrentTime, handleRelinkClip]);
+
+  const handlePlayerSeekCb = useCallback(
+    (t: number) => setCurrentTime(t),
+    [setCurrentTime],
+  );
+
+  const handlePlayerToggleMaskPreviewCb = useCallback(
+    (val: boolean) => {
+      if (!val) {
+        handleCloseMenu();
+      }
+    },
+    [handleCloseMenu],
+  );
+
+  const handlePlayerUpdateClipMaskCb = useCallback(
+    (clipId: string, mask: any, isFinal?: boolean) =>
+      handleUpdateClipMask &&
+      handleUpdateClipMask(clipId, mask, isFinal, getPlaybackTime()),
+    [handleUpdateClipMask],
+  );
 
   // Player JSX shared between desktop and mobile
   const renderPlayer = () => {
@@ -1619,7 +1754,6 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
       <ErrorBoundary fallbackTitle="Player Preview">
         <Player
           project={project}
-          currentTime={getPlaybackTime()}
           isPlaying={isPlaying}
           totalDuration={totalDuration}
           fullscreen={isFullscreen}
@@ -1628,79 +1762,30 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
           containerWidth={expectedContainerWidth}
           containerHeight={expectedContainerHeight}
           processingMessage={processingMessage}
-          onToggleFullscreen={() => setIsFullscreen((prev) => !prev)}
-          onTogglePlay={() => {
-            if (totalDuration <= 0) {
-              pauseActiveVideoRenderer();
-              pauseAllAudio();
-              setIsPlaying(false);
-              setCurrentTime(0);
-              return;
-            }
-            if (isPlaying) {
-              pauseActiveVideoRenderer();
-              pauseAllAudio();
-              setIsPlaying(false);
-            } else {
-              const needsPermClips = [
-                ...(project?.tracks?.video || []),
-                ...(project?.tracks?.audio || []),
-              ].filter((c: any) => c.needsPermission);
-              for (const c of needsPermClips) {
-                const lookupId = c.sourceMediaId || c.id;
-                reconnectLinkedMedia(lookupId, c.title).then((res) => {
-                  if (res) {
-                    handleRelinkClip(
-                      c.id,
-                      (c as any).type || "video",
-                      res.url,
-                      lookupId,
-                    );
-                  }
-                });
-              }
-              if (
-                getPlaybackTime() >= totalDuration - 0.05 ||
-                getPlaybackTime() >= totalDuration
-              ) {
-                setCurrentTime(0);
-              }
-              setIsPlaying(true);
-            }
-          }}
-          onSeek={(t) => setCurrentTime(t)}
+          onToggleFullscreen={handleToggleFullscreenCb}
+          onTogglePlay={handleTogglePlayCb}
+          onSeek={handlePlayerSeekCb}
           onAddKeyframe={onAddKeyframe}
           onOpenKeyframeModal={onOpenKeyframeModal}
           hasKeyframeAtCurrentTime={isKeyframeAtPlayhead}
-          onOpenMediaPicker={() => openModal("media")}
+          onOpenMediaPicker={handleOpenMediaModal}
           selectedClipId={selectedClipId}
           selectedClipType={selectedClipType}
-          onSelectClip={(id, type) => handleSelectClipWithMenuSwitch(id, type)}
+          onSelectClip={handleSelectClipWithMenuSwitch}
           onUpdateClipTransform={handleUpdateClipTransform}
           onOpenEditModal={handleOpenEditModal}
-          onDeleteClip={(clipId, clipType) => {
-            handleDeleteClip(clipId, clipType);
-          }}
-          onDuplicateClip={(clipId, clipType) => {
-            handleDuplicateClip(clipId, clipType);
-          }}
+          onDeleteClip={handleDeleteClip}
+          onDuplicateClip={handleDuplicateClip}
           onSplitClip={handleSplitClip}
           onOpenCropModal={handleOpenCropModal}
           onOpenMaskModal={handleOpenMaskModal}
-          onOpenAnimationModal={() => openModal("animation")}
+          onOpenAnimationModal={handleOpenAnimationModal}
           isCroppingPreview={isCroppingPreview}
           onToggleCropPreview={setIsCroppingPreview}
           onUpdateClipCrop={handleUpdateClipCrop}
           isMaskingPreview={activeModal === "mask"}
-          onToggleMaskPreview={(val) => {
-            if (!val) {
-              handleCloseMenu();
-            }
-          }}
-          onUpdateClipMask={(clipId, mask, isFinal) =>
-            handleUpdateClipMask &&
-            handleUpdateClipMask(clipId, mask, isFinal, getPlaybackTime())
-          }
+          onToggleMaskPreview={handlePlayerToggleMaskPreviewCb}
+          onUpdateClipMask={handlePlayerUpdateClipMaskCb}
           activeModal={activeModal}
           onUpdateClipMotionTrack={handleUpdateClipMotionTrack}
           onRelinkClip={handleRelinkClip}
@@ -1763,8 +1848,8 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
               onRedo={onRedo}
               onOpenExport={onOpenExport}
               onOpenCanvasModal={handleOpenCanvasModal}
-              onOpenUndoHistory={() => setIsHistoryOpen(true)}
-              onOpenKeyboardShortcuts={() => setIsShortcutsOpen(true)}
+              onOpenUndoHistory={handleOpenHistoryModal}
+              onOpenKeyboardShortcuts={handleOpenShortcutsModal}
             />
           )}
 
@@ -2254,7 +2339,7 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
               >
-                <Ionicons name="eye-off-outline" size={13} color="#00F2FE" />
+                <Ionicons name="eye-off-outline" size={13} color="#FFFFFF" />
                 <Text style={styles.desktopTimelineCollapsedText}>
                   Timeline Hidden
                 </Text>
@@ -2262,7 +2347,7 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
                   • Click to show
                 </Text>
               </View>
-              <Ionicons name="chevron-up" size={13} color="#00F2FE" />
+              <Ionicons name="chevron-up" size={13} color="#FFFFFF" />
             </TouchableOpacity>
           ) : (
             <View style={styles.desktopTimelineArea}>
@@ -2308,8 +2393,8 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
           onRedo={onRedo}
           onOpenExport={onOpenExport}
           onOpenCanvasModal={handleOpenCanvasModal}
-          onOpenUndoHistory={() => setIsHistoryOpen(true)}
-          onOpenKeyboardShortcuts={() => setIsShortcutsOpen(true)}
+          onOpenUndoHistory={handleOpenHistoryModal}
+          onOpenKeyboardShortcuts={handleOpenShortcutsModal}
         />
       )}
 
@@ -2341,11 +2426,11 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
               activeOpacity={0.8}
               accessibilityLabel="Show timeline"
             >
-              <Ionicons name="eye-off-outline" size={12} color="#00F2FE" />
+              <Ionicons name="eye-off-outline" size={12} color="#FFFFFF" />
               <Text style={styles.mobileTimelineCollapsedText}>
                 Timeline Hidden • Tap to show
               </Text>
-              <Ionicons name="chevron-up" size={12} color="#00F2FE" />
+              <Ionicons name="chevron-up" size={12} color="#FFFFFF" />
             </TouchableOpacity>
           ) : (
             <>
@@ -2393,6 +2478,9 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
                     title={getConfigPanelTitle()}
                     onClose={onCancelModal || handleCloseMenu}
                     closeAriaLabel="Close tool"
+                    onDone={onApplyModal || handleCloseMenu}
+                    doneText="Done"
+                    doneAriaLabel="Done editing"
                   />
 
                   <View style={styles.modalBodyWrap}>
@@ -2467,7 +2555,7 @@ const styles = StyleSheet.create({
     width: 62,
     backgroundColor: "#141416",
     borderRightWidth: 1,
-    borderRightColor: "#1F1F23",
+    borderRightColor: "#1C1C1E",
     paddingVertical: 6,
     alignItems: "center",
     overflowY: "auto" as any,
@@ -2778,32 +2866,32 @@ const styles = StyleSheet.create({
   desktopTimelineCollapsedRail: {
     height: 28,
     width: "100%",
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderTopWidth: 1,
-    borderTopColor: "#1F1F23",
+    borderTopColor: "#1C1C1E",
     flexDirection: "row" as const,
     alignItems: "center" as const,
     justifyContent: "space-between" as const,
     paddingHorizontal: 12,
   },
   desktopTimelineCollapsedText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 10.5,
     fontWeight: "600" as const,
   },
   mobileTimelineCollapsedRail: {
     height: 30,
     width: "100%",
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderTopWidth: 1,
-    borderTopColor: "#1F1F23",
+    borderTopColor: "#1C1C1E",
     flexDirection: "row" as const,
     alignItems: "center" as const,
     justifyContent: "center" as const,
     gap: 8,
   },
   mobileTimelineCollapsedText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 10.5,
     fontWeight: "600" as const,
   },
@@ -2837,7 +2925,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 14,
     overflow: "hidden" as any,
     borderTopWidth: 1,
-    borderTopColor: "#1F1F23",
+    borderTopColor: "#1C1C1E",
     flexShrink: 0,
     zIndex: 30,
   },
@@ -2846,7 +2934,7 @@ const styles = StyleSheet.create({
     width: "100%",
     backgroundColor: "#141416",
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
     alignItems: "center" as const,
     justifyContent: "center" as const,
     cursor: "row-resize",
@@ -2881,7 +2969,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#1F1F23",
+    borderBottomColor: "#1C1C1E",
     backgroundColor: "#141416",
   },
   modalHeaderBtn: {

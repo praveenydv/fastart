@@ -6,6 +6,30 @@ import { getInterpolatedTransform } from "../keyframeEngine";
 import { resolveCompositeOperation } from "./rendererClip";
 import { getContextualEmoji } from "../karaokeEngine";
 
+// Fast bounded cache for multi-line wrapped text measurements and badge shaping
+const textLinesCache = new Map<string, { lines: string[]; textWidth: number; textHeight: number }>();
+const wordWidthCache = new Map<string, number>();
+
+function getCachedWordWidth(
+  ctx: CanvasRenderingContext2D,
+  word: string,
+  fontSize: number,
+  fontFamily: string,
+  fontWeight: string,
+  fontStyle: string = "normal",
+): number {
+  const key = `${word}_${fontSize}_${fontFamily}_${fontWeight}_${fontStyle}`;
+  const cached = wordWidthCache.get(key);
+  if (cached !== undefined) return cached;
+  const w = ctx.measureText(word).width;
+  if (wordWidthCache.size >= 500) {
+    const firstKey = wordWidthCache.keys().next().value;
+    if (firstKey) wordWidthCache.delete(firstKey);
+  }
+  wordWidthCache.set(key, w);
+  return w;
+}
+
 export function drawSticker(
   ctx: CanvasRenderingContext2D,
   stk: StickerClip,
@@ -81,8 +105,8 @@ export function drawSticker(
     const badgeFontSize = Math.round(20 * previewScale);
     ctx.font =
       `bold ${badgeFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto`;
-    const metrics = ctx.measureText(charText);
-    const badgeW = metrics.width + 24 * previewScale;
+    const badgeTextWidth = getCachedWordWidth(ctx, charText, badgeFontSize, "badge-system", "bold");
+    const badgeW = badgeTextWidth + 24 * previewScale;
     const badgeH = 38 * previewScale;
 
     ctx.shadowColor = "rgba(0, 242, 254, 0.4)";
@@ -116,10 +140,6 @@ export function drawSticker(
   ctx.restore();
 }
 
-// Fast bounded cache for multi-line wrapped text measurements to avoid repeated ctx.measureText CPU stalls
-const textLinesCache = new Map<string, { lines: string[]; textWidth: number; textHeight: number }>();
-const wordWidthCache = new Map<string, number>();
-
 interface CachedSubtitleWord {
   word: string;
   width: number;
@@ -140,26 +160,6 @@ interface CachedCaptionLayout {
 }
 
 const captionLayoutCache = new Map<string, CachedCaptionLayout>();
-
-function getCachedWordWidth(
-  ctx: CanvasRenderingContext2D,
-  word: string,
-  fontSize: number,
-  fontFamily: string,
-  fontWeight: string,
-  fontStyle: string = "normal",
-): number {
-  const key = `${word}_${fontSize}_${fontFamily}_${fontWeight}_${fontStyle}`;
-  const cached = wordWidthCache.get(key);
-  if (cached !== undefined) return cached;
-  const w = ctx.measureText(word).width;
-  if (wordWidthCache.size >= 500) {
-    const firstKey = wordWidthCache.keys().next().value;
-    if (firstKey) wordWidthCache.delete(firstKey);
-  }
-  wordWidthCache.set(key, w);
-  return w;
-}
 
 function getWrappedLines(
   ctx: CanvasRenderingContext2D,

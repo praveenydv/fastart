@@ -80,7 +80,7 @@ export const canvasStyles = {
   floatingHudContentCompact: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(14, 17, 24, 0.94)",
+    backgroundColor: "rgba(18, 18, 20, 0.94)",
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 20,
@@ -110,7 +110,7 @@ export const canvasStyles = {
     overflow: "hidden" as any,
     position: "relative",
     borderWidth: 1,
-    borderColor: "#1E2333",
+    borderColor: "rgba(255, 255, 255, 0.08)",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.5,

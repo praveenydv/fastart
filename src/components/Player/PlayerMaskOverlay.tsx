@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import { View, Text, StyleSheet, PanResponder } from "react-native";
 import Svg, { Path, Polygon } from "react-native-svg";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { MaskConfig } from "../../types/project";
 import { getInterpolatedMask } from "../../utils/keyframeEngine";
 import { THEME_COLORS } from "../../constants/designConstants";

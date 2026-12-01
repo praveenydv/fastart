@@ -5,7 +5,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
   },
   inlineSheetContainer: {
     flex: 1,
@@ -23,13 +23,13 @@ export const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     maxHeight: Platform.OS === 'web' ? '76%' : '84%',
     paddingBottom: 10,
     borderWidth: 1,
-    borderColor: '#1F1F23',
+    borderColor: '#1C1C1E',
   },
   sheetHandle: {
     width: 32,
@@ -45,9 +45,9 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    backgroundColor: '#121214',
+    backgroundColor: '#0A0A0C',
     borderBottomWidth: 1,
-    borderBottomColor: '#1F1F23',
+    borderBottomColor: '#1C1C1E',
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -126,7 +126,7 @@ export const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   templateCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#141416',
   },
   templateHeader: {
@@ -142,7 +142,7 @@ export const styles = StyleSheet.create({
     marginBottom: 1,
   },
   templateNameActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
   },
   templateDesc: {
     color: '#8E8E93',
@@ -181,7 +181,7 @@ export const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   clipCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
   },
   clipThumb: {
     width: '100%',
@@ -226,7 +226,7 @@ export const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   paceCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#141416',
   },
   paceLabel: {
@@ -235,7 +235,7 @@ export const styles = StyleSheet.create({
     fontWeight: '500',
   },
   paceLabelActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
   },
   paceDesc: {
     color: '#8E8E93',
@@ -259,7 +259,7 @@ export const styles = StyleSheet.create({
     borderColor: '#27272A',
   },
   audioCardActive: {
-    borderColor: '#00F2FE',
+    borderColor: '#FFFFFF',
     backgroundColor: '#141416',
   },
   audioIconCircle: {
@@ -279,7 +279,7 @@ export const styles = StyleSheet.create({
     fontWeight: '500',
   },
   audioTitleActive: {
-    color: '#00F2FE',
+    color: '#FFFFFF',
   },
   audioArtist: {
     color: '#8E8E93',
@@ -294,7 +294,7 @@ export const styles = StyleSheet.create({
     paddingTop: 4,
   },
   generateBtn: {
-    backgroundColor: '#00F2FE',
+    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -303,7 +303,7 @@ export const styles = StyleSheet.create({
     gap: 5,
   },
   generateBtnText: {
-    color: '#08090E',
+    color: '#000000',
     fontSize: 11,
     fontWeight: '600',
   },

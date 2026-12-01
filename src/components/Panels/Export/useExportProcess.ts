@@ -91,6 +91,21 @@ export function useExportProcess(
     setErrorMessage(null);
   };
 
+  const activeExportBlobUrlRef = useRef<string | null>(null);
+  const revokeActiveExportUrl = () => {
+    const prevUrl = activeExportBlobUrlRef.current;
+    if (prevUrl && prevUrl.startsWith("blob:") && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      try { URL.revokeObjectURL(prevUrl); } catch {}
+    }
+    activeExportBlobUrlRef.current = null;
+  };
+
+  useEffect(() => {
+    return () => {
+      revokeActiveExportUrl();
+    };
+  }, []);
+
   useEffect(() => {
     if (visible) {
       setMediaType("mp4");
@@ -103,6 +118,9 @@ export function useExportProcess(
       lastSeenProgressRef.current = 0;
     } else {
       isCancelledRef.current = true;
+      revokeActiveExportUrl();
+      setExportedResult(null);
+      setExportedUrl(null);
     }
   }, [visible]);
 
@@ -166,6 +184,9 @@ export function useExportProcess(
   const handleStartExport = async () => {
     isCancelledRef.current = false;
     lastSeenProgressRef.current = 0;
+    revokeActiveExportUrl();
+    setExportedResult(null);
+    setExportedUrl(null);
     setStatus("rendering");
     setErrorMessage(null);
     setProgress(0);
@@ -291,6 +312,10 @@ export function useExportProcess(
       if (isCancelledRef.current || !result) return;
 
       updateProgressMonotonic(100);
+      revokeActiveExportUrl();
+      if (result.videoUrl && result.videoUrl.startsWith("blob:")) {
+        activeExportBlobUrlRef.current = result.videoUrl;
+      }
       setExportedResult(result);
       setExportedUrl(result.videoUrl);
       setStatus("done");

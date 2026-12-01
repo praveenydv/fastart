@@ -7,7 +7,7 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { TactileTouchable } from "./TactileTouchable";
 
 export interface PresetGridCardProps {
@@ -56,19 +56,19 @@ export function PresetGridCard({
           <Ionicons
             name={icon}
             size={24}
-            color={isSelected ? "#00F2FE" : "#71717A"}
+            color={isSelected ? "#FFFFFF" : "#71717A"}
           />
         ) : (
           <Ionicons
             name="cube-outline"
             size={24}
-            color={isSelected ? "#00F2FE" : "#71717A"}
+            color={isSelected ? "#FFFFFF" : "#71717A"}
           />
         )}
 
         {isSelected && (
           <View style={styles.selectedBadge}>
-            <Ionicons name="checkmark" size={10} color="#08090E" />
+            <Ionicons name="checkmark" size={10} color="#000000" />
           </View>
         )}
 
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   cardActive: {
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
     borderWidth: 1.5,
     backgroundColor: "#18181A",
   },
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -137,10 +137,10 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   topBadgeText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 8.5,
     fontWeight: "700",
   },
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   labelActive: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
 });

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { Platform } from "react-native";
 import { FastArtProject, VoiceEffectId } from "../../types/project";
 import { setCachedMediaDuration } from "../../utils/mediaDuration";
 import { setMediaHasAudio, mediaHasAudioTrack, subscribeMediaAudioChange } from "../../utils/mediaAudioDetector";
 import { evaluateSpeedCurve } from "../../utils/renderer/rendererEffects";
+import { getPlaybackTime, subscribePlaybackTime } from "../../utils/playbackTimeStore";
 
 interface UsePlayerAudioSyncProps {
   project: FastArtProject;
@@ -11,8 +12,25 @@ interface UsePlayerAudioSyncProps {
   isPlaying: boolean;
 }
 
-// Global registry of active Web Audio elements for 0ms instantaneous hardware pause
+// Global registry of active Web Audio elements & shared context for 0ms iOS/Chrome mobile unlock
 export const globalActiveAudioElements = new Set<HTMLAudioElement>();
+let activeWebAudioContext: any = null;
+
+export function unlockWebAudio(): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (!activeWebAudioContext || activeWebAudioContext.state === "closed") {
+      const AudioCtxClass =
+        (window as any).AudioContext || (window as any).webkitAudioContext;
+      if (AudioCtxClass) {
+        activeWebAudioContext = new AudioCtxClass();
+      }
+    }
+    if (activeWebAudioContext && activeWebAudioContext.state === "suspended") {
+      activeWebAudioContext.resume().catch(() => {});
+    }
+  } catch {}
+}
 
 export function pauseAllAudio() {
   if (typeof window === "undefined") return;
@@ -150,16 +168,19 @@ export function usePlayerAudioSync({
     });
 
     // Initialize or resume shared Web Audio Context
-    let actx = audioCtxRef.current;
+    let actx = audioCtxRef.current || activeWebAudioContext;
     if (!actx || actx.state === "closed") {
       try {
         const AudioCtxClass =
           (window as any).AudioContext || (window as any).webkitAudioContext;
         if (AudioCtxClass) {
           actx = new AudioCtxClass();
-          audioCtxRef.current = actx;
         }
       } catch {}
+    }
+    if (actx) {
+      audioCtxRef.current = actx;
+      activeWebAudioContext = actx;
     }
 
     allSoundSources.forEach((clip) => {
@@ -417,41 +438,73 @@ export function usePlayerAudioSync({
     };
   }, [allSoundSources]);
 
+  const projectRef = useRef(project);
+  projectRef.current = project;
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+  const allSoundSourcesRef = useRef(allSoundSources);
+  allSoundSourcesRef.current = allSoundSources;
+
   // 3. High-performance Playback Time Synchronization and Volume/DSP control
-  useEffect(() => {
+  // Runs directly off playbackTimeStore subscriptions without React render churn.
+  const syncAudioAtTime = useCallback((syncTime: number) => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
 
+    const liveProject = projectRef.current;
+    const playing = isPlayingRef.current;
+    const sources = allSoundSourcesRef.current;
     const now = Date.now();
     const wasPlaying = wasPlayingRef.current;
-    if (wasPlaying && !isPlaying) {
+    if (wasPlaying && !playing) {
       pauseTimestampRef.current = now;
     }
-    wasPlayingRef.current = isPlaying;
-    const isWithinPauseGracePeriod = !isPlaying && now - pauseTimestampRef.current < 250;
+    wasPlayingRef.current = playing;
+    const isWithinPauseGracePeriod = !playing && now - pauseTimestampRef.current < 250;
 
     const actx = audioCtxRef.current;
-    if (actx && actx.state === "suspended" && isPlaying) {
+    if (actx && actx.state === "suspended" && playing) {
       actx.resume().catch(() => {});
     }
 
-    allSoundSources.forEach((clip) => {
+    // Compute speech ducking once per tick instead of re-scanning tracks per audio clip
+    let speechActiveAtTime: boolean | null = null;
+    const isSpeechActive = () => {
+      if (speechActiveAtTime !== null) return speechActiveAtTime;
+      speechActiveAtTime =
+        (liveProject.tracks.audio || []).some(
+          (a) =>
+            a.isVoiceover &&
+            a.volume > 0 &&
+            syncTime >= a.startTime &&
+            syncTime <= a.startTime + a.duration,
+        ) ||
+        (liveProject.tracks.video || []).some(
+          (v) =>
+            (v.volume === undefined || v.volume > 0) &&
+            syncTime >= v.startTime &&
+            syncTime <= v.startTime + v.duration,
+        );
+      return speechActiveAtTime;
+    };
+
+    sources.forEach((clip) => {
       const el = audioElementsRef.current[clip.id];
       if (!el) return;
 
       const clipStart = clip.startTime || 0;
       const clipEnd = clipStart + (clip.duration || 0);
       const isInside = (clip as any).hasAdjacentAudio
-        ? currentTime >= clipStart && currentTime < clipEnd
-        : currentTime >= clipStart && currentTime <= clipEnd;
+        ? syncTime >= clipStart && syncTime < clipEnd
+        : syncTime >= clipStart && syncTime <= clipEnd;
 
       let effSpeed = Math.max(0.1, clip.speed || 1.0);
       if (clip.speedCurve) {
-        const localProg = Math.max(0, Math.min(1, (currentTime - clipStart) / Math.max(0.05, clip.duration || 1)));
+        const localProg = Math.max(0, Math.min(1, (syncTime - clipStart) / Math.max(0.05, clip.duration || 1)));
         effSpeed = evaluateSpeedCurve(clip.speedCurve, localProg);
       }
 
-      if (isPlaying && isInside) {
-        const audioOffset = (currentTime - clipStart) * effSpeed + (clip.trimIn || 0);
+      if (playing && isInside) {
+        const audioOffset = (syncTime - clipStart) * effSpeed + (clip.trimIn || 0);
         if (el.paused || Math.abs(el.currentTime - audioOffset) > 0.25) {
           if (Math.abs(el.currentTime - audioOffset) > 0.04) {
             el.currentTime = Math.max(0, audioOffset);
@@ -461,41 +514,25 @@ export function usePlayerAudioSync({
         // Calculate dynamic volume with fade-in and fade-out
         let effVol = Math.max(0, Math.min(1.0, clip.volume));
         if (clip.fadeIn > 0) {
-          const elapsed = currentTime - clipStart;
+          const elapsed = syncTime - clipStart;
           if (elapsed < clip.fadeIn) {
             effVol *= Math.max(0, elapsed / clip.fadeIn);
           }
         }
         if (clip.fadeOut > 0) {
-          const remaining = clipEnd - currentTime;
+          const remaining = clipEnd - syncTime;
           if (remaining < clip.fadeOut) {
             effVol *= Math.max(0, remaining / clip.fadeOut);
           }
         }
 
-        // Smart Audio Ducking: automatically attenuate background audio when voiceover or dialogue is active
-        if (project.audioDucking && !clip.isVoiceover) {
-          const hasActiveSpeech =
-            (project.tracks.audio || []).some(
-              (a) =>
-                a.isVoiceover &&
-                a.volume > 0 &&
-                currentTime >= a.startTime &&
-                currentTime <= a.startTime + a.duration
-            ) ||
-            (project.tracks.video || []).some(
-              (v) =>
-                (v.volume === undefined || v.volume > 0) &&
-                currentTime >= v.startTime &&
-                currentTime <= v.startTime + v.duration
-            );
-          if (hasActiveSpeech) {
-            const duckLevel =
-              typeof project.audioDuckingLevel === "number"
-                ? project.audioDuckingLevel
-                : 0.3;
-            effVol *= duckLevel;
-          }
+        // Smart Audio Ducking
+        if (liveProject.audioDucking && !clip.isVoiceover && isSpeechActive()) {
+          const duckLevel =
+            typeof liveProject.audioDuckingLevel === "number"
+              ? liveProject.audioDuckingLevel
+              : 0.3;
+          effVol *= duckLevel;
         }
 
         const nodes = audioNodesRef.current[clip.id];
@@ -671,11 +708,11 @@ export function usePlayerAudioSync({
         // If we just paused from active playback, hold the exact audio playhead: DO NOT rewind to lagging state!
         // Only seek if the user is scrubbing while paused (outside the pause settling window).
         if (!isWithinPauseGracePeriod && isInside) {
-          const audioOffset = (currentTime - clipStart) * effSpeed + (clip.trimIn || 0);
+          const audioOffset = (syncTime - clipStart) * effSpeed + (clip.trimIn || 0);
           if (Math.abs(el.currentTime - audioOffset) > 0.04) {
             el.currentTime = Math.max(0, audioOffset);
           }
-        } else if (isPlaying && currentTime < clipStart && clipStart - currentTime <= 1.0) {
+        } else if (playing && syncTime < clipStart && clipStart - syncTime <= 1.0) {
           // Pre-warm and pre-seek upcoming audio clip so it starts with 0ms latency at the cut
           const startTarget = clip.trimIn || 0;
           if (Math.abs(el.currentTime - startTarget) > 0.04) {
@@ -686,17 +723,27 @@ export function usePlayerAudioSync({
         }
       }
     });
+  }, []);
 
-    return () => {
-      if (!isPlaying) {
+  useEffect(() => {
+    syncAudioAtTime(isPlaying ? getPlaybackTime() : currentTime);
+    if (!isPlaying) {
+      return () => {
         Object.values(audioElementsRef.current).forEach((el: any) => {
           try {
             el.pause();
           } catch {}
         });
-      }
-    };
-  }, [isPlaying, currentTime, allSoundSources]);
+      };
+    }
+  }, [isPlaying, allSoundSources, currentTime, syncAudioAtTime]);
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    return subscribePlaybackTime(() => {
+      syncAudioAtTime(getPlaybackTime());
+    });
+  }, [syncAudioAtTime]);
 
   return { audioElementsRef };
 }

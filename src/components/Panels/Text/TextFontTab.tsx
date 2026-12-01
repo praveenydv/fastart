@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, ScrollView } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { FONT_OPTIONS } from "./textModalConstants";
 import { FontDefinition, loadGoogleFont } from "../../../utils/fontCatalog";
 import { styles } from "./TextModalStyles";
@@ -94,7 +94,7 @@ export default function TextFontTab({
               }}
               activeOpacity={0.7}
             >
-              <Ionicons name="remove" size={14} color="#94A3B8" />
+              <Ionicons name="remove" size={14} color="#8E8E93" />
             </TouchableOpacity>
             <Text style={styles.stepperValue}>{selectedFontSize}px</Text>
             <TouchableOpacity
@@ -104,7 +104,7 @@ export default function TextFontTab({
               }}
               activeOpacity={0.7}
             >
-              <Ionicons name="add" size={14} color="#94A3B8" />
+              <Ionicons name="add" size={14} color="#8E8E93" />
             </TouchableOpacity>
           </View>
 

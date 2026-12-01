@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import { View, Text, Platform, ActivityIndicator } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "./Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { PlayerProps, TransientTransformState } from "./Player/playerTypes";
 import {
   getItemBaseDimensions,
@@ -31,7 +31,7 @@ import { getExportResolutionDimensions } from "./Panels/Export/exportTypes";
 import { THEME_COLORS } from "../constants/designConstants";
 import { relinkMediaFile, reconnectLinkedMedia } from "../utils/largeMediaStorage";
 import { MaskConfig } from "../types/project";
-import { usePlaybackTime } from "../utils/playbackTimeStore";
+import { getPlaybackTime, usePlaybackTime } from "../utils/playbackTimeStore";
 import { cleanAndSortMaskKeyframes, cleanAndSortKeyframes } from "../utils/keyframeEngine";
 
 const EMPTY_ARRAY: any[] = Object.freeze([]) as any[];
@@ -98,6 +98,21 @@ function queryTimedIntervalIndex<T extends TimedItem>(
   return matches.map(({ item }) => item);
 }
 
+const PlayerAudioSyncBridge = React.memo<{
+  project: PlayerProps["project"];
+  isPlaying: boolean;
+  fallbackTime: number;
+}>(({ project, isPlaying, fallbackTime }) => {
+  // Audio sync subscribes directly to playbackTimeStore without React tick renders.
+  usePlayerAudioSync({
+    project,
+    currentTime: fallbackTime,
+    isPlaying,
+  });
+  return null;
+});
+PlayerAudioSyncBridge.displayName = "PlayerAudioSyncBridge";
+
 function Player({
   project,
   isPlaying,
@@ -138,7 +153,13 @@ function Player({
   isTimelineHidden = false,
   onToggleHideTimeline,
 }: PlayerProps) {
-  const currentTime = usePlaybackTime();
+  const subscribePlayerTicks =
+    Platform.OS !== "web" ||
+    !isPlaying ||
+    Boolean(isMaskingPreviewProp) ||
+    Boolean(isCroppingPreviewProp) ||
+    activeModal === "tracking";
+  const currentTime = usePlaybackTime(subscribePlayerTicks);
   const prevCaptionsRef = useRef<any[]>(EMPTY_ARRAY);
   const prevTextsRef = useRef<any[]>(EMPTY_ARRAY);
   const prevStickersRef = useRef<any[]>(EMPTY_ARRAY);
@@ -209,7 +230,7 @@ function Player({
 
   const dpr =
     typeof window !== "undefined"
-      ? Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2.0)
+      ? Math.min(window.devicePixelRatio || 1, isMobile ? (isPlaying ? 1.0 : 1.5) : 2.0)
       : 1;
 
   const canvasBufferWidth = Math.round(canvasWidth * dpr);
@@ -233,11 +254,10 @@ function Player({
     isPlaying,
     boxWidth,
     canvasHeight,
+    canvasBufferWidth,
+    canvasBufferHeight,
     isResizing,
   });
-
-  // Audio synchronization hook
-  usePlayerAudioSync({ project, currentTime, isPlaying });
 
   const hasAnyTrackContent = Boolean(
     (project.tracks.video && project.tracks.video.length > 0) ||
@@ -559,7 +579,7 @@ function Player({
       const pixels = (clip.width || clip.naturalWidth || 0) * (clip.height || clip.naturalHeight || 0);
       return active && clip.type !== "photo" && pixels >= 3840 * 2160;
     });
-    const decoderBudget = activeHas4KSource ? 2 : 4;
+    const decoderBudget = activeHas4KSource ? 2 : 3;
     const bufferedVideoDecoders = filtered
       .filter((clip) => clip.type !== "photo")
       .slice(0, decoderBudget);
@@ -771,7 +791,7 @@ function Player({
   const handleKeyframePress = useCallback(() => {
     const res = (onAddKeyframe as any)?.();
     if (res && res.action) {
-      const timeSec = res.time ?? currentTime;
+      const timeSec = res.time ?? getPlaybackTime();
       const min = Math.floor(timeSec / 60);
       const sec = timeSec % 60;
       const timeStr = `${min < 10 ? "0" : ""}${min}:${sec < 10 ? "0" : ""}${sec.toFixed(1)}`;
@@ -787,7 +807,7 @@ function Player({
         setKfToast(null);
       }, 1800);
     }
-  }, [onAddKeyframe, currentTime]);
+  }, [onAddKeyframe]);
 
   // Active clip for keyframe navigation
   const activeClip = useMemo(() => {
@@ -852,9 +872,10 @@ function Player({
       return;
     }
     const fps = 30;
+    const baseTime = getPlaybackTime();
     const nextTime = Math.max(
       0,
-      Math.min(totalDuration, currentTime + frames / fps),
+      Math.min(totalDuration, baseTime + frames / fps),
     );
     onSeek(nextTime);
   };
@@ -879,6 +900,11 @@ function Player({
           : undefined,
       ]}
     >
+      <PlayerAudioSyncBridge
+        project={project}
+        isPlaying={isPlaying}
+        fallbackTime={currentTime}
+      />
       {/* Floating Exit Fullscreen Button */}
       {fullscreen && (
         <TouchableOpacity
@@ -1110,7 +1136,7 @@ function Player({
                   paddingVertical: 2,
                   borderRadius: 4,
                   borderWidth: 1,
-                  borderColor: "rgba(0, 242, 254, 0.4)",
+                  borderColor: "rgba(255, 255, 255, 0.4)",
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 3,
@@ -1135,7 +1161,7 @@ function Player({
                   left: 0,
                   right: 0,
                   height: 1,
-                  backgroundColor: "rgba(0, 242, 254, 0.5)",
+                  backgroundColor: "rgba(255, 255, 255, 0.5)",
                 }}
               />
               <View
@@ -1145,7 +1171,7 @@ function Player({
                   top: 0,
                   bottom: 0,
                   width: 1,
-                  backgroundColor: "rgba(0, 242, 254, 0.5)",
+                  backgroundColor: "rgba(255, 255, 255, 0.5)",
                 }}
               />
               <View
@@ -1228,7 +1254,7 @@ function Player({
                   paddingVertical: 3,
                   borderRadius: 4,
                   borderWidth: 1,
-                  borderColor: "rgba(0, 242, 254, 0.4)",
+                  borderColor: "rgba(255, 255, 255, 0.4)",
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 4,
@@ -1275,7 +1301,7 @@ function Player({
                     {
                       paddingHorizontal: cardPadH,
                       paddingVertical: cardPadV,
-                      borderColor: isMissing ? "rgba(239, 68, 68, 0.35)" : "rgba(0, 242, 254, 0.28)",
+                      borderColor: isMissing ? "rgba(239, 68, 68, 0.35)" : "rgba(255, 255, 255, 0.28)",
                     },
                   ]}
                 >
@@ -1286,11 +1312,11 @@ function Player({
                       borderRadius: iconCircleSize / 2,
                       backgroundColor: isMissing
                         ? "rgba(239, 68, 68, 0.15)"
-                        : "rgba(0, 242, 254, 0.12)",
+                        : "rgba(255, 255, 255, 0.12)",
                       borderWidth: 1.5,
                       borderColor: isMissing
                         ? "rgba(239, 68, 68, 0.45)"
-                        : "rgba(0, 242, 254, 0.4)",
+                        : "rgba(255, 255, 255, 0.4)",
                       justifyContent: "center",
                       alignItems: "center",
                       marginBottom: isUltraCompact ? 4 : isCompact ? 6 : 8,

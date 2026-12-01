@@ -5,11 +5,11 @@ import {
   TextInput,
   ScrollView,
   Platform,
-  Alert,
 } from "react-native";
+import { showAlert } from "../../utils/platformAlert";
 import { TactileTouchable as TouchableOpacity } from "../Common/TactileTouchable";
 import { ModalHeader } from "../Common";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { TextClip } from "../../types/project";
 import {
   startLiveSpeechRecognition,
@@ -132,13 +132,13 @@ export default function TextModal({
         recognitionSessionRef.current = session;
         setIsListening(true);
       } else {
-        Alert.alert(
+        showAlert(
           "Microphone Unavailable",
           "Speech recognition could not be started. Please check microphone permissions."
         );
       }
     } else {
-      Alert.alert(
+      showAlert(
         "Speech to Text",
         "Live speech-to-text dictation is supported in modern browsers like Chrome, Edge, and Safari."
       );
@@ -408,6 +408,7 @@ export default function TextModal({
         style={[styles.sheetBody, isInline && { paddingTop: 4 }]}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* 1. INPUT ROW + SPEECH DICTATION + INLINE ACTION */}
         <View
@@ -426,7 +427,7 @@ export default function TextModal({
             placeholder={
               isListening ? "Listening... Speak now" : "Type text..."
             }
-            placeholderTextColor={isListening ? "#FF0050" : "#64748B"}
+            placeholderTextColor={isListening ? "#FF0050" : "#636366"}
             multiline={true}
             scrollEnabled={true}
             returnKeyType="default"
@@ -487,9 +488,9 @@ export default function TextModal({
                 disabled={!inputText.trim()}
                 activeOpacity={0.8}
               >
-                <Ionicons name="add" size={13} color="#08090E" />
+                <Ionicons name="add" size={13} color="#000000" />
                 <Text
-                  style={{ color: "#08090E", fontSize: 10.5, fontWeight: "700" }}
+                  style={{ color: "#000000", fontSize: 10.5, fontWeight: "700" }}
                 >
                   Add
                 </Text>
@@ -646,7 +647,7 @@ export default function TextModal({
                     width: 14,
                     height: 1.5,
                     backgroundColor:
-                      selectedTextAlign === "left" ? "#00F2FE" : "#8E9AA8",
+                      selectedTextAlign === "left" ? "#FFFFFF" : "#8E9AA8",
                     borderRadius: 1,
                   }}
                 />
@@ -655,7 +656,7 @@ export default function TextModal({
                     width: 9,
                     height: 1.5,
                     backgroundColor:
-                      selectedTextAlign === "left" ? "#00F2FE" : "#8E9AA8",
+                      selectedTextAlign === "left" ? "#FFFFFF" : "#8E9AA8",
                     borderRadius: 1,
                   }}
                 />
@@ -664,7 +665,7 @@ export default function TextModal({
                     width: 12,
                     height: 1.5,
                     backgroundColor:
-                      selectedTextAlign === "left" ? "#00F2FE" : "#8E9AA8",
+                      selectedTextAlign === "left" ? "#FFFFFF" : "#8E9AA8",
                     borderRadius: 1,
                   }}
                 />
@@ -687,7 +688,7 @@ export default function TextModal({
                     width: 14,
                     height: 1.5,
                     backgroundColor:
-                      selectedTextAlign === "center" ? "#00F2FE" : "#8E9AA8",
+                      selectedTextAlign === "center" ? "#FFFFFF" : "#8E9AA8",
                     borderRadius: 1,
                   }}
                 />
@@ -696,7 +697,7 @@ export default function TextModal({
                     width: 9,
                     height: 1.5,
                     backgroundColor:
-                      selectedTextAlign === "center" ? "#00F2FE" : "#8E9AA8",
+                      selectedTextAlign === "center" ? "#FFFFFF" : "#8E9AA8",
                     borderRadius: 1,
                   }}
                 />
@@ -705,7 +706,7 @@ export default function TextModal({
                     width: 12,
                     height: 1.5,
                     backgroundColor:
-                      selectedTextAlign === "center" ? "#00F2FE" : "#8E9AA8",
+                      selectedTextAlign === "center" ? "#FFFFFF" : "#8E9AA8",
                     borderRadius: 1,
                   }}
                 />
@@ -728,7 +729,7 @@ export default function TextModal({
                     width: 14,
                     height: 1.5,
                     backgroundColor:
-                      selectedTextAlign === "right" ? "#00F2FE" : "#8E9AA8",
+                      selectedTextAlign === "right" ? "#FFFFFF" : "#8E9AA8",
                     borderRadius: 1,
                   }}
                 />
@@ -737,7 +738,7 @@ export default function TextModal({
                     width: 9,
                     height: 1.5,
                     backgroundColor:
-                      selectedTextAlign === "right" ? "#00F2FE" : "#8E9AA8",
+                      selectedTextAlign === "right" ? "#FFFFFF" : "#8E9AA8",
                     borderRadius: 1,
                   }}
                 />
@@ -746,7 +747,7 @@ export default function TextModal({
                     width: 12,
                     height: 1.5,
                     backgroundColor:
-                      selectedTextAlign === "right" ? "#00F2FE" : "#8E9AA8",
+                      selectedTextAlign === "right" ? "#FFFFFF" : "#8E9AA8",
                     borderRadius: 1,
                   }}
                 />
@@ -772,7 +773,7 @@ export default function TextModal({
               <Ionicons
                 name="text"
                 size={12}
-                color={colorMode === "text" ? "#00F2FE" : "#8E9AA8"}
+                color={colorMode === "text" ? "#FFFFFF" : "#8E9AA8"}
               />
               <Text
                 style={[
@@ -807,7 +808,7 @@ export default function TextModal({
               <Ionicons
                 name="brush-outline"
                 size={12}
-                color={colorMode === "stroke" ? "#00F2FE" : "#8E9AA8"}
+                color={colorMode === "stroke" ? "#FFFFFF" : "#8E9AA8"}
               />
               <Text
                 style={[
@@ -827,7 +828,7 @@ export default function TextModal({
                         ? selectedStrokeColor
                         : "transparent",
                     borderWidth: selectedStrokeWidth > 0 ? 0 : 1,
-                    borderColor: "#64748B",
+                    borderColor: "#636366",
                   },
                 ]}
               />
@@ -844,7 +845,7 @@ export default function TextModal({
               <Ionicons
                 name="square"
                 size={11}
-                color={colorMode === "bg" ? "#00F2FE" : "#8E9AA8"}
+                color={colorMode === "bg" ? "#FFFFFF" : "#8E9AA8"}
               />
               <Text
                 style={[
@@ -865,7 +866,7 @@ export default function TextModal({
                         : "transparent",
                     borderWidth:
                       selectedBg && selectedBg !== "transparent" && selectedBg !== "none" ? 0 : 1,
-                    borderColor: "#64748B",
+                    borderColor: "#636366",
                   },
                 ]}
               />
@@ -882,7 +883,7 @@ export default function TextModal({
               <Ionicons
                 name="square-outline"
                 size={11}
-                color={colorMode === "border" ? "#00F2FE" : "#8E9AA8"}
+                color={colorMode === "border" ? "#FFFFFF" : "#8E9AA8"}
               />
               <Text
                 style={[
@@ -902,7 +903,7 @@ export default function TextModal({
                         ? selectedBorderColor
                         : "transparent",
                     borderWidth: selectedBorderWidth > 0 ? 0 : 1,
-                    borderColor: "#64748B",
+                    borderColor: "#636366",
                   },
                 ]}
               />
@@ -952,7 +953,7 @@ export default function TextModal({
                     color={
                       selectedColor === "transparent" || selectedColor === "none"
                         ? "#EF4444"
-                        : "#64748B"
+                        : "#636366"
                     }
                   />
                 </TouchableOpacity>
@@ -1044,7 +1045,7 @@ export default function TextModal({
                       selectedStrokeColor === "none" ||
                       !selectedStrokeColor
                         ? "#EF4444"
-                        : "#64748B"
+                        : "#636366"
                     }
                   />
                 </TouchableOpacity>
@@ -1150,7 +1151,7 @@ export default function TextModal({
                     color={
                       !selectedBg || selectedBg === "transparent" || selectedBg === "none"
                         ? "#EF4444"
-                        : "#64748B"
+                        : "#636366"
                     }
                   />
                 </TouchableOpacity>
@@ -1194,7 +1195,7 @@ export default function TextModal({
                   max={40}
                   step={1}
                   unit="px"
-                  accentColor="#00F2FE"
+                  accentColor="#FFFFFF"
                   showSteppers
                   onChange={setSelectedBorderRadius}
                 />
@@ -1259,7 +1260,7 @@ export default function TextModal({
                       selectedBorderColor === "none" ||
                       selectedBorderColor === "transparent"
                         ? "#EF4444"
-                        : "#64748B"
+                        : "#636366"
                     }
                   />
                 </TouchableOpacity>
@@ -1309,7 +1310,7 @@ export default function TextModal({
                   max={10}
                   step={1}
                   unit="px"
-                  accentColor="#00F2FE"
+                  accentColor="#FFFFFF"
                   showSteppers
                   onChange={(val) => {
                     setSelectedBorderWidth(val);

@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { View, Text, TextInput, useWindowDimensions } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../../Common/TactileTouchable";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ExportFormat } from "../../../utils/videoRenderer";
 import {
   MEDIA_FORMATS,
@@ -112,7 +112,7 @@ export default function ExportIdleSettings({
           value={exportFilename}
           onChangeText={setExportFilename}
           placeholder="File name..."
-          placeholderTextColor="#64748B"
+          placeholderTextColor="#636366"
           maxLength={60}
           selectTextOnFocus
         />
@@ -145,7 +145,7 @@ export default function ExportIdleSettings({
                 <Ionicons
                   name={fmt.icon}
                   size={14}
-                  color={isSelected ? "#00F2FE" : "#8E8E93"}
+                  color={isSelected ? "#FFFFFF" : "#8E8E93"}
                 />
                 <Text
                   style={[
@@ -342,7 +342,7 @@ export default function ExportIdleSettings({
         onPress={onStartExport}
         activeOpacity={0.8}
       >
-        <Ionicons name="arrow-up-circle-outline" size={19} color="#08090E" />
+        <Ionicons name="arrow-up-circle-outline" size={19} color="#000000" />
         <Text style={styles.exportCtaText}>
           Export {selectedFormatConfig.shortLabel}
           {mediaType !== "wav" && mediaType !== "png" ? ` (${resolution})` : ""}

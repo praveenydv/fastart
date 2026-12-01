@@ -6,7 +6,7 @@ import {
   StyleProp,
   ViewStyle,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { TactileTouchable } from "./TactileTouchable";
 
 export interface ModalActionFooterProps {
@@ -53,7 +53,7 @@ export function ModalActionFooter({
               ]}
             >
               {applyToAllChecked && (
-                <Ionicons name="checkmark" size={12} color="#08090E" />
+                <Ionicons name="checkmark" size={12} color="#000000" />
               )}
             </View>
             <Text style={styles.applyToAllText}>{applyToAllLabel}</Text>
@@ -66,7 +66,7 @@ export function ModalActionFooter({
             style={styles.secondaryBtn}
             accessibilityRole="button"
           >
-            <Ionicons name="refresh-outline" size={13} color="#00F2FE" />
+            <Ionicons name="refresh-outline" size={13} color="#FFFFFF" />
             <Text style={styles.secondaryBtnText}>{resetLabel}</Text>
           </TactileTouchable>
         )}
@@ -105,9 +105,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 10,
-    backgroundColor: "#121214",
+    backgroundColor: "#0A0A0C",
     borderTopWidth: 1,
-    borderTopColor: "#1F1F23",
+    borderTopColor: "#1C1C1E",
   },
   leftSection: {
     flexDirection: "row",
@@ -136,11 +136,11 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   checkboxActive: {
-    backgroundColor: "#00F2FE",
-    borderColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#FFFFFF",
   },
   applyToAllText: {
-    color: "#94A3B8",
+    color: "#8E8E93",
     fontSize: 10,
     fontWeight: "400",
   },
@@ -153,10 +153,10 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: "#18181A",
     borderWidth: 1,
-    borderColor: "#00F2FE",
+    borderColor: "#FFFFFF",
   },
   secondaryBtnText: {
-    color: "#00F2FE",
+    color: "#FFFFFF",
     fontSize: 10,
     fontWeight: "500",
   },
@@ -175,13 +175,13 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 3,
-    backgroundColor: "#00F2FE",
+    backgroundColor: "#FFFFFF",
   },
   applyBtnDisabled: {
     opacity: 0.35,
   },
   applyBtnText: {
-    color: "#08090E",
+    color: "#000000",
     fontSize: 10.5,
     fontWeight: "700",
   },

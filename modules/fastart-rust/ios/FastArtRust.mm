@@ -1,7 +1,10 @@
 #import "FastArtRust.h"
 #import <onnxruntime_objc/onnxruntime_objc.h>
 #import <AVFoundation/AVFoundation.h>
+#import <AudioToolbox/AudioToolbox.h>
 #import <CoreGraphics/CoreGraphics.h>
+#import <CoreMedia/CoreMedia.h>
+#import <CoreVideo/CoreVideo.h>
 #import <UIKit/UIKit.h>
 #import <vector>
 #include <cstdint>
@@ -52,7 +55,7 @@ static NSData *FastArtInferModnetAlpha(NSData *rgba, NSInteger width, NSInteger 
   return alpha;
 }
 
-static CGImageRef FastArtCopyVideoFrameAtTime(NSString *videoUri, double timeSeconds, CGSize maxSize, NSError **error) {
+static CGImageRef FastArtCopyVideoFrameAtTime(NSString *videoUri, double timeSeconds, CGSize maxSize, BOOL exactTiming, NSError **error) {
   [gVideoDecodeLock lock];
   if (![gVideoDecodeUri isEqualToString:videoUri] || !gVideoImageGenerator) {
     NSURL *url = [NSURL URLWithString:videoUri];
@@ -60,10 +63,11 @@ static CGImageRef FastArtCopyVideoFrameAtTime(NSString *videoUri, double timeSec
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:nil];
     gVideoImageGenerator = [[AVAssetImageGenerator alloc] initWithAsset:asset];
     gVideoImageGenerator.appliesPreferredTrackTransform = YES;
-    gVideoImageGenerator.requestedTimeToleranceBefore = kCMTimeZero;
-    gVideoImageGenerator.requestedTimeToleranceAfter = kCMTimeZero;
     gVideoDecodeUri = [videoUri copy];
   }
+  CMTime tol = exactTiming ? kCMTimeZero : CMTimeMakeWithSeconds(0.033, 600);
+  gVideoImageGenerator.requestedTimeToleranceBefore = tol;
+  gVideoImageGenerator.requestedTimeToleranceAfter = tol;
   gVideoImageGenerator.maximumSize = maxSize;
   CGImageRef image = [gVideoImageGenerator copyCGImageAtTime:CMTimeMakeWithSeconds(MAX(0, timeSeconds), 600) actualTime:nil error:error];
   [gVideoDecodeLock unlock];
@@ -254,7 +258,7 @@ RCT_EXPORT_METHOD(processVideoFrameNative:(NSString *)videoUri clipId:(NSString 
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
     @autoreleasepool {
       NSError *error = nil;
-      CGImageRef image = FastArtCopyVideoFrameAtTime(videoUri, timeSeconds, CGSizeMake(512, 512), &error);
+      CGImageRef image = FastArtCopyVideoFrameAtTime(videoUri, timeSeconds, CGSizeMake(512, 512), YES, &error);
       if (!image) { reject(@"VIDEO_DECODE", error.localizedDescription ?: @"Could not decode video frame", error); return; }
 
       const size_t width = CGImageGetWidth(image), height = CGImageGetHeight(image), pixels = width * height;
@@ -267,22 +271,19 @@ RCT_EXPORT_METHOD(processVideoFrameNative:(NSString *)videoUri clipId:(NSString 
       CGContextRelease(context);
       CGImageRelease(image);
 
-      NSMutableData *cutoutRgba = nil;
+      NSMutableData *cutoutRgba = rgba;
       if ([mode isEqualToString:@"chroma"]) {
         unsigned int color = 0;
         NSScanner *scanner = [NSScanner scannerWithString:[keyColor stringByReplacingOccurrencesOfString:@"#" withString:@""]];
         [scanner scanHexInt:&color];
-        NSMutableData *processed = [rgba mutableCopy];
-        fastart_ios_process_chroma((uint8_t *)processed.mutableBytes, processed.length, width, height,
+        fastart_ios_process_chroma((uint8_t *)cutoutRgba.mutableBytes, cutoutRgba.length, width, height,
                                    (color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff,
                                    (float)threshold, (float)feather, true);
-        cutoutRgba = processed;
       } else {
         [gModnetLock lock];
         NSData *alpha = FastArtInferModnetAlpha(rgba, width, height, (float)threshold, (float)feather, &error);
         [gModnetLock unlock];
         if (!alpha) { reject(@"ORT_INFERENCE", error.localizedDescription ?: @"MODNet inference failed", error); return; }
-        cutoutRgba = [rgba mutableCopy];
         uint8_t *outBytes = (uint8_t *)cutoutRgba.mutableBytes;
         const uint8_t *a = (const uint8_t *)alpha.bytes;
         for (size_t i = 0; i < pixels; i++) {
@@ -368,7 +369,7 @@ RCT_EXPORT_METHOD(getVideoFrameInfo:(NSString *)videoUri resolver:(RCTPromiseRes
 RCT_EXPORT_METHOD(sampleVideoPixel:(NSString *)videoUri timeSeconds:(double)timeSeconds normX:(double)normX normY:(double)normY resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
     NSError *error = nil;
-    CGImageRef image = FastArtCopyVideoFrameAtTime(videoUri, timeSeconds, CGSizeMake(256, 256), &error);
+    CGImageRef image = FastArtCopyVideoFrameAtTime(videoUri, timeSeconds, CGSizeMake(256, 256), NO, &error);
     if (!image) { resolve(@"#00FF00"); return; }
 
     const size_t width = CGImageGetWidth(image), height = CGImageGetHeight(image);
@@ -393,7 +394,7 @@ RCT_EXPORT_METHOD(sampleVideoPixel:(NSString *)videoUri timeSeconds:(double)time
 RCT_EXPORT_METHOD(detectBackdropColor:(NSString *)videoUri timeSeconds:(double)timeSeconds resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
     NSError *error = nil;
-    CGImageRef image = FastArtCopyVideoFrameAtTime(videoUri, timeSeconds, CGSizeMake(64, 64), &error);
+    CGImageRef image = FastArtCopyVideoFrameAtTime(videoUri, timeSeconds, CGSizeMake(64, 64), NO, &error);
     if (!image) { resolve(@"#00FF00"); return; }
 
     const size_t width = CGImageGetWidth(image), height = CGImageGetHeight(image);
@@ -684,6 +685,219 @@ RCT_EXPORT_METHOD(exportWav:(NSString *)projectJson sampleRate:(NSInteger)sample
   });
 }
 
+// Encode composite frames via VideoToolbox hardware H.264 + AAC AVAssetWriter
+// when available, keeping the Rust software muxer as a clean fallback.
+static bool FastArtExportHardwareMp4(const char *cJson, uint32_t fps, uint32_t width, uint32_t height, double duration, NSString *destPath) {
+  if (!cJson || !destPath || [destPath length] == 0) return false;
+  uint32_t safeFps = (fps >= 1 && fps <= 120) ? fps : 30u;
+  uint32_t hwW = (width >= 16) ? ((width + 1u) & ~1u) : 16u;
+  uint32_t hwH = (height >= 16) ? ((height + 1u) & ~1u) : 16u;
+  double safeDuration = (duration > 0.05) ? duration : 0.1;
+
+  NSFileManager *fm = [NSFileManager defaultManager];
+  [fm removeItemAtPath:destPath error:nil];
+  NSString *parentDir = [destPath stringByDeletingLastPathComponent];
+  if (parentDir && [parentDir length] > 0) {
+    [fm createDirectoryAtPath:parentDir withIntermediateDirectories:YES attributes:nil error:nil];
+  }
+
+  NSError *writerErr = nil;
+  AVAssetWriter *writer = [AVAssetWriter assetWriterWithURL:[NSURL fileURLWithPath:destPath]
+                                                   fileType:AVFileTypeMPEG4
+                                                      error:&writerErr];
+  if (!writer || writerErr) return false;
+
+  long long targetBitrate = (long long)hwW * (long long)hwH * (long long)safeFps / 4;
+  if (targetBitrate < 1500000) targetBitrate = 1500000;
+  if (targetBitrate > 24000000) targetBitrate = 24000000;
+
+  NSDictionary *videoSettings = @{
+    AVVideoCodecKey: AVVideoCodecTypeH264,
+    AVVideoWidthKey: @(hwW),
+    AVVideoHeightKey: @(hwH),
+    AVVideoCompressionPropertiesKey: @{
+      AVVideoAverageBitRateKey: @(targetBitrate),
+      AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+      AVVideoMaxKeyFrameIntervalKey: @(safeFps * 2),
+    },
+  };
+  AVAssetWriterInput *videoInput = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo
+                                                                      outputSettings:videoSettings];
+  videoInput.expectsMediaDataInRealTime = NO;
+
+  NSDictionary *pixelAttrs = @{
+    (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+    (id)kCVPixelBufferWidthKey: @(hwW),
+    (id)kCVPixelBufferHeightKey: @(hwH),
+    (id)kCVPixelBufferCGImageCompatibilityKey: @YES,
+    (id)kCVPixelBufferCGBitmapContextCompatibilityKey: @YES,
+  };
+  AVAssetWriterInputPixelBufferAdaptor *adaptor =
+    [AVAssetWriterInputPixelBufferAdaptor assetWriterInputPixelBufferAdaptorWithAssetWriterInput:videoInput
+                                                                     sourcePixelBufferAttributes:pixelAttrs];
+  if (![writer canAddInput:videoInput]) return false;
+  [writer addInput:videoInput];
+
+  NSString *tmpWavPath = [NSTemporaryDirectory()
+    stringByAppendingPathComponent:[NSString stringWithFormat:@"fastart_hw_audio_%@.wav", [[NSUUID UUID] UUIDString]]];
+  bool hasWav = fastart_ios_export_wav_file(cJson, 44100, safeDuration, [tmpWavPath UTF8String]);
+  AVAssetReader *audioReader = nil;
+  AVAssetReaderTrackOutput *audioReaderOutput = nil;
+  AVAssetWriterInput *audioInput = nil;
+
+  if (hasWav) {
+    AVURLAsset *wavAsset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:tmpWavPath] options:nil];
+    AVAssetTrack *wavTrack = [[wavAsset tracksWithMediaType:AVMediaTypeAudio] firstObject];
+    if (wavTrack) {
+      NSDictionary *pcmSettings = @{
+        AVFormatIDKey: @(kAudioFormatLinearPCM),
+        AVLinearPCMBitDepthKey: @16,
+        AVLinearPCMIsBigEndianKey: @NO,
+        AVLinearPCMIsFloatKey: @NO,
+        AVLinearPCMIsNonInterleaved: @NO,
+        AVSampleRateKey: @44100,
+        AVNumberOfChannelsKey: @2,
+      };
+      NSError *readerErr = nil;
+      AVAssetReader *candReader = [AVAssetReader assetReaderWithAsset:wavAsset error:&readerErr];
+      AVAssetReaderTrackOutput *candOut =
+        [AVAssetReaderTrackOutput assetReaderTrackOutputWithTrack:wavTrack outputSettings:pcmSettings];
+      NSDictionary *aacSettings = @{
+        AVFormatIDKey: @(kAudioFormatMPEG4AAC),
+        AVNumberOfChannelsKey: @2,
+        AVSampleRateKey: @44100,
+        AVEncoderBitRateKey: @128000,
+      };
+      AVAssetWriterInput *candInput = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio
+                                                                         outputSettings:aacSettings];
+      candInput.expectsMediaDataInRealTime = NO;
+      if (candReader && !readerErr && [candReader canAddOutput:candOut] && [writer canAddInput:candInput]) {
+        [candReader addOutput:candOut];
+        [writer addInput:candInput];
+        audioReader = candReader;
+        audioReaderOutput = candOut;
+        audioInput = candInput;
+      }
+    }
+  }
+
+  if (![writer startWriting]) {
+    if (hasWav) [fm removeItemAtPath:tmpWavPath error:nil];
+    return false;
+  }
+  [writer startSessionAtSourceTime:kCMTimeZero];
+
+  NSInteger totalFrames = MAX((NSInteger)1, (NSInteger)llround(safeDuration * (double)safeFps));
+  size_t expectedBytes = (size_t)hwW * (size_t)hwH * 4u;
+  bool writeOk = true;
+
+  for (NSInteger frameIdx = 0; frameIdx < totalFrames && writeOk; frameIdx++) {
+    @autoreleasepool {
+      while (!videoInput.isReadyForMoreMediaData) {
+        if (writer.status != AVAssetWriterStatusWriting) {
+          writeOk = false;
+          break;
+        }
+        usleep(1000);
+      }
+      if (!writeOk) break;
+
+      size_t rgbaLen = 0;
+      double tSec = (double)frameIdx / (double)safeFps;
+      uint8_t *rgba = fastart_ios_render_frame_rgba(cJson, tSec, hwW, hwH, &rgbaLen);
+      if (!rgba || rgbaLen < expectedBytes) {
+        if (rgba) fastart_ios_free_bytes(rgba, rgbaLen);
+        writeOk = false;
+        break;
+      }
+
+      CVPixelBufferRef px = NULL;
+      if (adaptor.pixelBufferPool != NULL) {
+        CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, adaptor.pixelBufferPool, &px);
+      }
+      if (px == NULL) {
+        CVPixelBufferCreate(kCFAllocatorDefault, hwW, hwH, kCVPixelFormatType_32BGRA,
+                            (__bridge CFDictionaryRef)pixelAttrs, &px);
+      }
+      if (px == NULL) {
+        fastart_ios_free_bytes(rgba, rgbaLen);
+        writeOk = false;
+        break;
+      }
+
+      CVPixelBufferLockBaseAddress(px, 0);
+      uint8_t *baseAddr = (uint8_t *)CVPixelBufferGetBaseAddress(px);
+      size_t dstStride = CVPixelBufferGetBytesPerRow(px);
+      size_t srcStride = (size_t)hwW * 4u;
+      for (uint32_t y = 0; y < hwH; y++) {
+        const uint8_t *srcRow = rgba + (size_t)y * srcStride;
+        uint8_t *dstRow = baseAddr + (size_t)y * dstStride;
+        for (uint32_t x = 0; x < hwW; x++) {
+          size_t si = (size_t)x * 4u;
+          dstRow[si + 0] = srcRow[si + 2];
+          dstRow[si + 1] = srcRow[si + 1];
+          dstRow[si + 2] = srcRow[si + 0];
+          dstRow[si + 3] = srcRow[si + 3];
+        }
+      }
+      CVPixelBufferUnlockBaseAddress(px, 0);
+      fastart_ios_free_bytes(rgba, rgbaLen);
+
+      CMTime pts = CMTimeMake((int64_t)frameIdx, (int32_t)safeFps);
+      if (![adaptor appendPixelBuffer:px withPresentationTime:pts]) {
+        writeOk = false;
+      }
+      CVPixelBufferRelease(px);
+    }
+  }
+  [videoInput markAsFinished];
+
+  if (writeOk && audioInput && audioReader && audioReaderOutput) {
+    if ([audioReader startReading]) {
+      while (writeOk && audioReader.status == AVAssetReaderStatusReading) {
+        if (!audioInput.isReadyForMoreMediaData) {
+          if (writer.status != AVAssetWriterStatusWriting) {
+            writeOk = false;
+            break;
+          }
+          usleep(1000);
+          continue;
+        }
+        CMSampleBufferRef sample = [audioReaderOutput copyNextSampleBuffer];
+        if (!sample) break;
+        if (![audioInput appendSampleBuffer:sample]) {
+          writeOk = false;
+        }
+        CFRelease(sample);
+      }
+      if (audioReader.status == AVAssetReaderStatusReading) {
+        [audioReader cancelReading];
+      }
+    }
+    [audioInput markAsFinished];
+  }
+
+  if (!writeOk) {
+    [writer cancelWriting];
+    [fm removeItemAtPath:destPath error:nil];
+    if (hasWav) [fm removeItemAtPath:tmpWavPath error:nil];
+    return false;
+  }
+
+  dispatch_semaphore_t finishSem = dispatch_semaphore_create(0);
+  [writer finishWritingWithCompletionHandler:^{
+    dispatch_semaphore_signal(finishSem);
+  }];
+  dispatch_semaphore_wait(finishSem, DISPATCH_TIME_FOREVER);
+  if (hasWav) [fm removeItemAtPath:tmpWavPath error:nil];
+
+  if (writer.status != AVAssetWriterStatusCompleted) {
+    [fm removeItemAtPath:destPath error:nil];
+    return false;
+  }
+  return true;
+}
+
 RCT_EXPORT_METHOD(exportMp4:(NSString *)projectJson fps:(NSInteger)fps width:(NSInteger)width height:(NSInteger)height duration:(double)duration targetPath:(NSString *)targetPath resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
     NSString* destPath = targetPath;
@@ -695,11 +909,14 @@ RCT_EXPORT_METHOD(exportMp4:(NSString *)projectJson fps:(NSInteger)fps width:(NS
 
     const char* cJson = [projectJson UTF8String];
     const char* cPath = [destPath UTF8String];
-    bool ok = fastart_ios_export_mp4_file(cJson, (uint32_t)fps, (uint32_t)width, (uint32_t)height, duration, cPath);
+    bool ok = FastArtExportHardwareMp4(cJson, (uint32_t)fps, (uint32_t)width, (uint32_t)height, duration, destPath);
+    if (!ok) {
+      ok = fastart_ios_export_mp4_file(cJson, (uint32_t)fps, (uint32_t)width, (uint32_t)height, duration, cPath);
+    }
     if (ok) {
       resolve(destPath);
     } else {
-      reject(@"MP4_ERROR", @"Failed to export MP4 in Rust iOS core", nil);
+      reject(@"MP4_ERROR", @"Failed to export MP4 in iOS VideoToolbox / Rust core", nil);
     }
   });
 }

@@ -13,6 +13,11 @@ interface UsePlaybackLoopParams {
   currentTimeRef: React.MutableRefObject<number>;
 }
 
+const isMobileWebRuntime =
+  Platform.OS === "web" &&
+  typeof navigator !== "undefined" &&
+  /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
+
 const getNow = () =>
   typeof performance !== "undefined" && typeof performance.now === "function"
     ? performance.now()
@@ -108,7 +113,10 @@ export function usePlaybackLoop({
       // Keep the native preview and timeline responsive without invalidating
       // the full editor tree on every display frame. The playhead coordinator
       // above continues to receive every animation frame (locked 60-120 FPS).
-      const reactUpdateInterval = Platform.OS === "web" ? 1000 / 15 : 1000 / 30;
+      const reactUpdateInterval =
+        Platform.OS === "web"
+          ? (isMobileWebRuntime ? 1000 / 10 : 1000 / 15)
+          : 1000 / 20;
       if (currentTimeStamp - lastReactUpdateRef.current >= reactUpdateInterval) {
         lastReactUpdateRef.current = currentTimeStamp;
         setCurrentTimeRef.current(nextTime);
