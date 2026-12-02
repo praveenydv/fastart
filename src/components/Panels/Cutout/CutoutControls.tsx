@@ -538,51 +538,6 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                       </View>
                     )}
 
-                    {/* Edge Smoothness & AI Hair Refinement */}
-                    <View style={{ marginTop: 6, marginBottom: 8 }}>
-                      <CompactSliderInput
-                        label="Smoothness"
-                        value={shadow}
-                        unit="%"
-                        min={0}
-                        max={100}
-                        step={1}
-                        onChange={(v) => onChange({ ...config, enabled: true, mode: "auto", shadow: v })}
-                      />
-                    </View>
-
-                    {/* AI Hair & Edge Refinement Toggle */}
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        backgroundColor: "#16181F",
-                        paddingHorizontal: 10,
-                        paddingVertical: 7,
-                        borderRadius: 8,
-                        borderWidth: 1,
-                        borderColor: config?.edgeRefine ? "rgba(255, 255, 255, 0.4)" : "rgba(255, 255, 255, 0.08)",
-                        marginBottom: 8,
-                      }}
-                    >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                        <Ionicons name="sparkles" size={13} color={config?.edgeRefine ? "#FFFFFF" : "#8E8E93"} />
-                        <Text style={{ fontSize: 11, color: config?.edgeRefine ? "#FFFFFF" : "#EDEDED", fontWeight: "600" }}>
-                          AI Hair & Edge Refine
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={[sc.togglePill, config?.edgeRefine && sc.togglePillActive]}
-                        onPress={() => onChange({ ...config, enabled: true, mode: "auto", edgeRefine: !config?.edgeRefine })}
-                        activeOpacity={0.8}
-                      >
-                        <Text style={[sc.togglePillText, config?.edgeRefine && sc.togglePillTextActive]}>
-                          {config?.edgeRefine ? "ON" : "OFF"}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-
                     {(!isAlreadyProcessed || isVideoClip) && (
                       <TouchableOpacity
                         onPress={() => {
@@ -1614,26 +1569,6 @@ const sc = StyleSheet.create({
   outlineStyleLabelActive: {
     color: "#FFFFFF",
     fontWeight: "700",
-  },
-  togglePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    borderRadius: 10,
-    backgroundColor: "#141416",
-    borderWidth: 1,
-    borderColor: "#27272A",
-  },
-  togglePillActive: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#00E5FF",
-  },
-  togglePillText: {
-    fontSize: 9,
-    fontWeight: "700",
-    color: "#71717A",
-  },
-  togglePillTextActive: {
-    color: "#000000",
   },
 });
 

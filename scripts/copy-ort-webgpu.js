@@ -6,6 +6,7 @@ const packageDist = path.join(__dirname, "..", "node_modules", "onnxruntime-web"
 const publicDir = path.join(__dirname, "..", "public", "onnxruntime");
 const runtimeFiles = [
   "ort.all.min.js",
+  "ort.wasm.min.js",
   "ort-wasm-simd-threaded.mjs",
   "ort-wasm-simd-threaded.wasm",
   "ort-wasm-simd-threaded.jsep.mjs",

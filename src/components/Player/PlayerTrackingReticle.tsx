@@ -180,12 +180,14 @@ const PlayerTrackingReticleComponent: React.FC<PlayerTrackingReticleProps> = ({
     if (Platform.OS === "web" && typeof window !== "undefined" && typeof window.addEventListener === "function") {
       window.addEventListener('pointermove', handlePointerMove);
       window.addEventListener('pointerup', handlePointerUp);
+      window.addEventListener('pointercancel', handlePointerUp);
     }
 
     return () => {
       if (Platform.OS === "web" && typeof window !== "undefined" && typeof window.removeEventListener === "function") {
         window.removeEventListener('pointermove', handlePointerMove);
         window.removeEventListener('pointerup', handlePointerUp);
+        window.removeEventListener('pointercancel', handlePointerUp);
       }
     };
   }, [videoW, videoH, onChangeTargetRect]);
@@ -203,7 +205,9 @@ const PlayerTrackingReticleComponent: React.FC<PlayerTrackingReticleProps> = ({
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         startRectRef.current = { ...rectRef.current };
       },
@@ -232,7 +236,9 @@ const PlayerTrackingReticleComponent: React.FC<PlayerTrackingReticleProps> = ({
   const resizePanResponderSE = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         startRectRef.current = { ...rectRef.current };
       },
@@ -261,7 +267,9 @@ const PlayerTrackingReticleComponent: React.FC<PlayerTrackingReticleProps> = ({
   const resizePanResponderSW = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         startRectRef.current = { ...rectRef.current };
       },
@@ -291,7 +299,9 @@ const PlayerTrackingReticleComponent: React.FC<PlayerTrackingReticleProps> = ({
   const resizePanResponderNE = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         startRectRef.current = { ...rectRef.current };
       },
@@ -321,7 +331,9 @@ const PlayerTrackingReticleComponent: React.FC<PlayerTrackingReticleProps> = ({
   const resizePanResponderNW = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         startRectRef.current = { ...rectRef.current };
       },
@@ -354,12 +366,7 @@ const PlayerTrackingReticleComponent: React.FC<PlayerTrackingReticleProps> = ({
     return {
       onPointerDown: (e: any) => {
         e.stopPropagation?.();
-        if (e.preventDefault) e.preventDefault();
-        startDrag(handle, e.clientX, e.clientY);
-      },
-      onMouseDown: (e: any) => {
-        e.stopPropagation?.();
-        if (e.preventDefault) e.preventDefault();
+        if (e.preventDefault && e.cancelable) e.preventDefault();
         startDrag(handle, e.clientX, e.clientY);
       },
     };
@@ -418,9 +425,9 @@ const PlayerTrackingReticleComponent: React.FC<PlayerTrackingReticleProps> = ({
             height: pxH,
             transform: currentRotation ? [{ rotate: `${currentRotation}deg` }] : undefined,
           },
+          Platform.OS === 'web' ? ({ touchAction: 'none', cursor: 'move' } as any) : null,
         ]}
-        {...panResponder.panHandlers}
-        {...webDragProps('pan')}
+        {...(Platform.OS !== 'web' ? panResponder.panHandlers : webDragProps('pan'))}
       >
         {/* Crisp Dashed Outline (SVG for sharp cross-platform dashed stroke) */}
         <Svg
@@ -503,36 +510,52 @@ const PlayerTrackingReticleComponent: React.FC<PlayerTrackingReticleProps> = ({
         {/* 4 Interactive Corner Resize Pinch Handles */}
         {/* Top-Left (NW) */}
         <View
-          style={[styles.handle, styles.handleNW, { borderColor: accentColor }]}
-          {...resizePanResponderNW.panHandlers}
-          {...webDragProps('nw')}
+          style={[
+            styles.handle,
+            styles.handleNW,
+            { borderColor: accentColor },
+            Platform.OS === 'web' ? ({ touchAction: 'none', cursor: 'nwse-resize' } as any) : null,
+          ]}
+          {...(Platform.OS !== 'web' ? resizePanResponderNW.panHandlers : webDragProps('nw'))}
         >
           <View style={[styles.handleInner, { backgroundColor: accentColor }]} />
         </View>
 
         {/* Top-Right (NE) */}
         <View
-          style={[styles.handle, styles.handleNE, { borderColor: accentColor }]}
-          {...resizePanResponderNE.panHandlers}
-          {...webDragProps('ne')}
+          style={[
+            styles.handle,
+            styles.handleNE,
+            { borderColor: accentColor },
+            Platform.OS === 'web' ? ({ touchAction: 'none', cursor: 'nesw-resize' } as any) : null,
+          ]}
+          {...(Platform.OS !== 'web' ? resizePanResponderNE.panHandlers : webDragProps('ne'))}
         >
           <View style={[styles.handleInner, { backgroundColor: accentColor }]} />
         </View>
 
         {/* Bottom-Left (SW) */}
         <View
-          style={[styles.handle, styles.handleSW, { borderColor: accentColor }]}
-          {...resizePanResponderSW.panHandlers}
-          {...webDragProps('sw')}
+          style={[
+            styles.handle,
+            styles.handleSW,
+            { borderColor: accentColor },
+            Platform.OS === 'web' ? ({ touchAction: 'none', cursor: 'nesw-resize' } as any) : null,
+          ]}
+          {...(Platform.OS !== 'web' ? resizePanResponderSW.panHandlers : webDragProps('sw'))}
         >
           <View style={[styles.handleInner, { backgroundColor: accentColor }]} />
         </View>
 
         {/* Bottom-Right (SE) */}
         <View
-          style={[styles.handle, styles.handleSE, { borderColor: accentColor }]}
-          {...resizePanResponderSE.panHandlers}
-          {...webDragProps('se')}
+          style={[
+            styles.handle,
+            styles.handleSE,
+            { borderColor: accentColor },
+            Platform.OS === 'web' ? ({ touchAction: 'none', cursor: 'nwse-resize' } as any) : null,
+          ]}
+          {...(Platform.OS !== 'web' ? resizePanResponderSE.panHandlers : webDragProps('se'))}
         >
           <View style={[styles.handleInner, { backgroundColor: accentColor }]} />
         </View>

@@ -2590,13 +2590,16 @@ class RustCoreBridgeService {
       const isInteractive = (isScrubbing || isPlaying) && !isExporting;
       const isMobileWeb =
         typeof navigator !== "undefined" &&
-        /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
+        (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "") ||
+          (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1));
       const maxDim = isExporting
         ? (isMobileWeb ? (options.mode === "auto" ? 960 : 720) : 3840)
         : isScrubbing
         ? 720
         : isInteractive
         ? 960
+        : isMobileWeb
+        ? 720
         : 1280;
       const scaleDown = 1.0;
       const targetProcW = Math.round(Math.abs(dw) * (scaleDown * currentScaleX));
@@ -2798,10 +2801,14 @@ class RustCoreBridgeService {
 
           let refinedWithGuided = false;
 
-          // Run Studio RGB-Guided Edge Snapping + Edge Color Decontamination on desktop exports and settled frames.
-          // Skip synchronous GPU->CPU readback during interactive playback and real-time mobile browser exports
-          // so mobile GPU/video pipelines never stall for 3-4s per frame.
-          if ((!isInteractive || (isExporting && !isMobileWeb)) && typeof document !== "undefined") {
+          // Run Studio RGB-Guided Edge Snapping + Edge Color Decontamination on desktop exports and settled paused frames.
+          // Skip synchronous GPU->CPU readback during interactive playback/scrubbing so GPU pipelines stay 60 FPS;
+          // on settled mobile paused frames (<= 640px maxDim), run bounded guided snapping + color defringe for crisp hair/edges.
+          if (
+            ((!isInteractive && (!isMobileWeb || procW * procH <= 520_000)) ||
+              (isExporting && !isMobileWeb)) &&
+            typeof document !== "undefined"
+          ) {
             const guidedCacheKey = !isExporting
               ? `${options.clipId || ""}|${effectiveSourceTime.toFixed(3)}|${procW}x${procH}|${options.intensity ?? 45}|${options.shadow ?? 25}|${Math.round(mSx)},${Math.round(mSy)},${Math.round(mSw)},${Math.round(mSh)}|${humanMask.width}x${humanMask.height}`
               : "";
@@ -2833,8 +2840,14 @@ class RustCoreBridgeService {
 
                   const maskImgData = guidedMaskScratchCtx.getImageData(0, 0, procW, procH);
                   const guideImgData = offCtx.getImageData(0, 0, procW, procH);
-                  const guidedRadius = Math.max(5, Math.min(10, Math.round(Math.max(procW, procH) / 200)));
-                  const guidedSubsample = isMobileWeb || (!isExporting && procW * procH > 450_000) || (isExporting && procW * procH > 350_000) ? 2 : 1;
+                  const baseRadius = Math.max(5, Math.min(10, Math.round(Math.max(procW, procH) / 200)));
+                  const guidedRadius = Math.max(baseRadius, 7);
+                  const guidedSubsample =
+                    !isInteractive && !isExporting
+                      ? 1
+                      : isMobileWeb || (!isExporting && procW * procH > 450_000) || (isExporting && procW * procH > 350_000)
+                      ? 2
+                      : 1;
 
                   if (
                     this.refineAndDefringeCutout(

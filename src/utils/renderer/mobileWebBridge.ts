@@ -1217,20 +1217,18 @@ export function generateCanvasBridgeHtml(
               dw = width;
               dh = width / mAspect;
             }
-            const margin = Math.max(48, blurPx * 2.5);
-            const scale = Math.max((width + margin * 2) / dw, (height + margin * 2) / dh, 1.25);
-            const fw = dw * scale;
-            const fh = dh * scale;
+            const fw = dw;
+            const fh = dh;
             const fx = (width - fw) / 2;
             const fy = (height - fh) / 2;
 
-            // Downsample blur background to <=160px before CSS filter to avoid full-res GPU blur OOM & stalls
+            // High-res offscreen blur buffer (480px) so exported blur is smooth and not pixelated
             if (!blurBgCanvas) {
               blurBgCanvas = document.createElement("canvas");
               blurBgCtx = blurBgCanvas.getContext("2d");
             }
-            const thumbW = 160;
-            const thumbH = Math.max(64, Math.round(thumbW * (height / width)));
+            const thumbW = 480;
+            const thumbH = Math.max(120, Math.round(thumbW * (height / width)));
             if (blurBgCanvas.width !== thumbW || blurBgCanvas.height !== thumbH) {
               blurBgCanvas.width = thumbW;
               blurBgCanvas.height = thumbH;

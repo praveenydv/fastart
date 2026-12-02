@@ -40,6 +40,7 @@ import {
   MediaSyncContext,
   isMotionTrackingActive,
   setMotionTrackingActive,
+  globalActiveVideoElements,
 } from "./renderer/rendererMediaSync";
 import { drawClip as renderClipItem, TransitionRenderState } from "./renderer/rendererClip";
 import { setOnMaskUpdated, registerMediaProvider, isCutoutProcessingActive, cancelLiveSegmentation } from "../services/selfieSegmentationService";
@@ -108,10 +109,19 @@ export function setLivePlayerCanvasSnapshot(uri: string | null) {
 }
 
 export function getActiveMediaElement(urlOrId: string): HTMLVideoElement | HTMLImageElement | null {
-  if (!activeVideoRenderer || !urlOrId) return null;
-  const fromExact = activeVideoRenderer.videoElements.get(urlOrId);
-  if (fromExact) return fromExact;
-  for (const [key, el] of activeVideoRenderer.videoElements.entries()) {
+  if (!urlOrId) return null;
+  if (activeVideoRenderer) {
+    const fromExact = activeVideoRenderer.videoElements.get(urlOrId);
+    if (fromExact) return fromExact;
+    for (const [key, el] of activeVideoRenderer.videoElements.entries()) {
+      if (key.includes(urlOrId) || urlOrId.includes(key)) {
+        return el;
+      }
+    }
+  }
+  const globalExact = globalActiveVideoElements.get(urlOrId);
+  if (globalExact) return globalExact;
+  for (const [key, el] of globalActiveVideoElements.entries()) {
     if (key.includes(urlOrId) || urlOrId.includes(key)) {
       return el;
     }
@@ -685,6 +695,7 @@ export class VideoRenderer {
         }
       }
 
+      const activeFilterClip = activeEffects.find((e) => e.filter || e.type?.startsWith("filter_"));
       const canvasBg = (project.canvasBackground && project.canvasBackground.trim()) || "#000000";
 
       const drawBackground = () => {
@@ -734,36 +745,41 @@ export class VideoRenderer {
 
         if (canvasBg.startsWith("blur:")) {
           const blurPx = parseInt(canvasBg.split(":")[1]) || 25;
-          const findReadyMedia = (clips: any[], skipCutout: boolean): any => {
+          const findReadyMedia = (
+            clips: any[],
+            skipCutout: boolean,
+          ): { media: any; clip: any } | null => {
             for (const vid of clips) {
               if (skipCutout && vid.cutout?.enabled) continue;
               const el: any = this.videoElements.get(vid.id) || this.videoElements.get(vid.url);
               if (el) {
                 if (el instanceof HTMLVideoElement && (el.readyState >= 1 || el.videoWidth > 0)) {
-                  return el;
+                  return { media: el, clip: vid };
                 } else if (el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0) {
-                  return el;
+                  return { media: el, clip: vid };
                 } else if (
                   (typeof VideoFrame !== "undefined" && el instanceof VideoFrame) ||
                   (typeof HTMLCanvasElement !== "undefined" && el instanceof HTMLCanvasElement && el.width > 0)
                 ) {
-                  return el;
+                  return { media: el, clip: vid };
                 }
               }
               const thumb = this.thumbnailElements.get(vid.id);
               if (thumb && thumb.complete && thumb.naturalWidth > 0) {
-                return thumb;
+                return { media: thumb, clip: vid };
               }
             }
             return null;
           };
 
           // Prefer non-cutout clips first, then fall back to any active/project clip (e.g. cutout with blurred bg)
-          const media =
+          const found =
             findReadyMedia(activeVideos, true) ||
             findReadyMedia(activeVideos, false) ||
             findReadyMedia(videoClips, true) ||
             findReadyMedia(videoClips, false);
+          const media = found?.media;
+          const bgClip = found?.clip;
 
           if (media) {
             const mw = (media as any).videoWidth || (media as any).naturalWidth || (media as any).displayWidth || (media as any).codedWidth || (media as any).width || w;
@@ -781,65 +797,111 @@ export class VideoRenderer {
               drawH = w / mediaAspect;
             }
 
-            // Margin and scale so blur expands beyond canvas boundaries without edge feathering
-            const margin = Math.max(48, blurPx * 2.5);
-            const scale = Math.max((w + margin * 2) / drawW, (h + margin * 2) / drawH, 1.25);
-            const finalW = drawW * scale;
-            const finalH = drawH * scale;
+            const finalW = drawW;
+            const finalH = drawH;
             const finalX = (w - finalW) / 2;
             const finalY = (h - finalH) / 2;
 
-            // Prefer WebGL2 single-pass GPU blur background (works on Safari/WebKit without ctx.filter)
-            const gpuBlurredBg = webglShaderPipeline.processEffectPass(
-              media as any,
-              "blur_bg",
-              Math.max(0.5, blurPx / 6),
-              0,
-              160,
-              90,
-            );
-            if (gpuBlurredBg) {
-              ctx.save();
-              ctx.imageSmoothingEnabled = true;
-              ctx.imageSmoothingQuality = (this.isExporting || !isPlaying) ? "high" : "medium";
-              ctx.drawImage(gpuBlurredBg, finalX, finalY, finalW, finalH);
-              ctx.restore();
-              return;
-            }
+            // High-resolution offscreen blur buffer (480px long side) so blur is silky smooth, never pixelated
+            const maxThumb = 480;
+            const thumbW = mediaAspect >= 1
+              ? maxThumb
+              : Math.max(120, Math.round(maxThumb * mediaAspect));
+            const thumbH = mediaAspect >= 1
+              ? Math.max(120, Math.round(maxThumb / mediaAspect))
+              : maxThumb;
 
-            // Fast downscaled offscreen blur fallback when WebGL2 is unavailable
+            // Match the playing clip's active color filter / LUT / HSL / adjustments
+            const effectiveFilter =
+              bgClip?.filter ||
+              activeFilterClip?.filter ||
+              (activeFilterClip ? activeFilterClip.type.replace(/^filter_/, "") : undefined) ||
+              project.filter;
+            const effectiveCustomLut =
+              bgClip?.customLut || activeFilterClip?.customLut || project.customLut;
+
+            // True Gaussian blur via Canvas 2D filter (smooth, non-pixelated, preserves clip filters & adjustments)
             if (typeof document !== "undefined") {
               if (!this.blurCanvas) {
                 this.blurCanvas = document.createElement("canvas");
-                this.blurCanvas.width = 160;
-                this.blurCanvas.height = 90;
                 this.blurCtx = this.blurCanvas.getContext("2d");
               }
+              if (this.blurCanvas.width !== thumbW || this.blurCanvas.height !== thumbH) {
+                this.blurCanvas.width = thumbW;
+                this.blurCanvas.height = thumbH;
+              }
               const bCtx = this.blurCtx;
-              if (bCtx) {
+              if (bCtx && supportsCanvasFilter(bCtx)) {
+                bCtx.save();
                 bCtx.imageSmoothingEnabled = true;
-                bCtx.imageSmoothingQuality = "low";
-                bCtx.clearRect(0, 0, 160, 90);
-                if (supportsCanvasFilter(bCtx)) {
-                  bCtx.filter = `blur(${Math.max(2, Math.round(blurPx / 8))}px) brightness(0.72) saturate(1.2)`;
+                bCtx.imageSmoothingQuality = "high";
+                bCtx.clearRect(0, 0, thumbW, thumbH);
+
+                // Apply clip color filter / LUT / HSL first so we can read its filter string
+                applyColorFilter(
+                  bCtx,
+                  effectiveFilter,
+                  effectiveCustomLut,
+                  bgClip?.hslAdjustments,
+                  bgClip?.filterIntensity !== undefined ? bgClip.filterIntensity : 1.0,
+                );
+                const clipFilterStr =
+                  bCtx.filter && bCtx.filter !== "none" ? `${bCtx.filter} ` : "";
+
+                const adj = bgClip?.adjustments;
+                const adjParts: string[] = [];
+                if (adj) {
+                  if (adj.brightness) adjParts.push(`brightness(${Math.max(0.1, 1 + adj.brightness / 100)})`);
+                  if (adj.contrast) adjParts.push(`contrast(${Math.max(0.1, 1 + adj.contrast / 100)})`);
+                  if (adj.saturation) adjParts.push(`saturate(${Math.max(0, 1 + adj.saturation / 100)})`);
                 }
-                bCtx.drawImage(media as any, 0, 0, 160, 90);
+                const adjStr = adjParts.length > 0 ? `${adjParts.join(" ")} ` : "";
+
+                const scaledBlur = Math.max(2, Math.round(blurPx * (thumbW / Math.max(1, finalW))));
+                bCtx.filter = `${clipFilterStr}${adjStr}blur(${scaledBlur}px) brightness(0.78) saturate(1.12)`;
+                bCtx.drawImage(media as any, 0, 0, thumbW, thumbH);
+                bCtx.restore();
 
                 ctx.save();
                 ctx.imageSmoothingEnabled = true;
-                ctx.imageSmoothingQuality = (this.isExporting || !isPlaying) ? "high" : "medium";
+                ctx.imageSmoothingQuality = "high";
                 ctx.drawImage(this.blurCanvas, finalX, finalY, finalW, finalH);
                 ctx.restore();
                 return;
               }
             }
 
+            // Safari/WebKit fallback: multi-pass WebGL2 blur at 480px (no ctx.filter needed, no grid artifacts)
+            const pass1 = webglShaderPipeline.processEffectPass(
+              media as any,
+              "blur_bg",
+              Math.max(0.4, blurPx / 10),
+              0,
+              thumbW,
+              thumbH,
+            );
+            const gpuBlurredBg = pass1
+              ? webglShaderPipeline.processEffectPass(
+                  pass1 as any,
+                  "blur",
+                  Math.max(0.4, blurPx / 12),
+                  0,
+                  thumbW,
+                  thumbH,
+                ) || pass1
+              : null;
+            if (gpuBlurredBg) {
+              ctx.save();
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = "high";
+              ctx.drawImage(gpuBlurredBg, finalX, finalY, finalW, finalH);
+              ctx.restore();
+              return;
+            }
+
             ctx.save();
             ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = (this.isExporting || !isPlaying) ? "high" : "medium";
-            if (supportsCanvasFilter(ctx)) {
-              ctx.filter = `blur(${blurPx}px) brightness(0.72) saturate(1.2)`;
-            }
+            ctx.imageSmoothingQuality = "high";
             ctx.drawImage(media as any, finalX, finalY, finalW, finalH);
             ctx.restore();
             return;
@@ -983,7 +1045,6 @@ export class VideoRenderer {
 
       visualItems.sort((a, b) => a.trackIndex - b.trackIndex);
 
-      const activeFilterClip = activeEffects.find((e) => e.filter || e.type?.startsWith("filter_"));
       const projectVideoClips = project.tracks.video || [];
 
       for (let i = 0; i < visualItems.length; i++) {

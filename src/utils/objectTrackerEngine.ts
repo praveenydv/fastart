@@ -189,6 +189,263 @@ export class ObjectTrackerEngine {
   private static _cachedJpegJs: any = null;
   private static _nativeSxLut: Int32Array | null = null;
   private static _nativeSxLutKey = "";
+  private static aiCanvas: HTMLCanvasElement | null = null;
+  private static aiCtx: CanvasRenderingContext2D | null = null;
+  private static _aiReadyChecked = false;
+  private static _aiAvailable = false;
+
+  /**
+   * General AI Appearance Descriptor: Extracts a kernel-weighted 8x8x8 quantized RGB
+   * color histogram of the target box so any object (car, product, pet, logo, person)
+   * can be tracked even under rotation, motion blur, or non-rigid deformation.
+   */
+  private static extractColorHistogram(
+    imgData: ImageData,
+    cx: number,
+    cy: number,
+    w: number,
+    h: number
+  ): Float32Array {
+    const hist = new Float32Array(512); // 8 x 8 x 8 bins
+    const fw = imgData.width;
+    const fh = imgData.height;
+    const data = imgData.data;
+
+    const halfW = Math.max(4, w / 2);
+    const halfH = Math.max(4, h / 2);
+    const x0 = Math.max(0, Math.floor(cx - halfW));
+    const x1 = Math.min(fw - 1, Math.ceil(cx + halfW));
+    const y0 = Math.max(0, Math.floor(cy - halfH));
+    const y1 = Math.min(fh - 1, Math.ceil(cy + halfH));
+
+    let sumW = 0;
+    for (let y = y0; y <= y1; y += 2) {
+      const ny = (y - cy) / halfH;
+      for (let x = x0; x <= x1; x += 2) {
+        const nx = (x - cx) / halfW;
+        const r2 = nx * nx + ny * ny;
+        if (r2 > 1.0) continue;
+        // Epanechnikov spatial kernel weights center pixels higher than edges
+        const weight = 1.0 - r2;
+        const idx = (y * fw + x) * 4;
+        const rBin = data[idx] >> 5;
+        const gBin = data[idx + 1] >> 5;
+        const bBin = data[idx + 2] >> 5;
+        hist[(rBin << 6) | (gBin << 3) | bBin] += weight;
+        sumW += weight;
+      }
+    }
+
+    if (sumW > 0) {
+      for (let i = 0; i < 512; i++) {
+        hist[i] /= sumW;
+      }
+    }
+    return hist;
+  }
+
+  /**
+   * Mean-Shift / Bhattacharyya appearance search around (predX, predY) for general objects.
+   */
+  private static searchAppearanceHistogram(
+    imgData: ImageData,
+    targetHist: Float32Array,
+    predX: number,
+    predY: number,
+    boxW: number,
+    boxH: number,
+    searchRadius: number
+  ): { x: number; y: number; confidence: number } {
+    const fw = imgData.width;
+    const fh = imgData.height;
+    let bestX = predX;
+    let bestY = predY;
+    let bestScore = 0;
+
+    const step = Math.max(4, Math.round(searchRadius / 4));
+    for (let dy = -searchRadius; dy <= searchRadius; dy += step) {
+      const cy = predY + dy;
+      if (cy < 4 || cy >= fh - 4) continue;
+      for (let dx = -searchRadius; dx <= searchRadius; dx += step) {
+        const cx = predX + dx;
+        if (cx < 4 || cx >= fw - 4) continue;
+        const candHist = this.extractColorHistogram(imgData, cx, cy, boxW, boxH);
+        // Bhattacharyya coefficient (0..1)
+        let bhat = 0;
+        for (let i = 0; i < 512; i++) {
+          bhat += Math.sqrt(targetHist[i] * candHist[i]);
+        }
+        if (bhat > bestScore) {
+          bestScore = bhat;
+          bestX = cx;
+          bestY = cy;
+        }
+      }
+    }
+
+    return { x: bestX, y: bestY, confidence: bestScore };
+  }
+
+  private static async ensureNeuralTrackerReady(): Promise<boolean> {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return false;
+    if (this._aiReadyChecked) return this._aiAvailable;
+    this._aiReadyChecked = true;
+    try {
+      const seg = await import('../services/selfieSegmentationService');
+      const ready = await Promise.race([
+        seg.ensureCutoutModelReady(false),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 6000)),
+      ]);
+      this._aiAvailable = Boolean(ready);
+    } catch {
+      this._aiAvailable = false;
+    }
+    return this._aiAvailable;
+  }
+
+  /**
+   * Runs real neural AI subject detection (FaceDetector / MODNet ONNX segmentation)
+   * on a 320x180 frame and returns the subject center & box in pixel coordinates.
+   */
+  private static async detectNeuralSubjectCenter(
+    frameImg: ImageData,
+    mode: 'auto' | 'face' | 'body' | 'object',
+    hintX: number,
+    hintY: number,
+    hintW: number,
+    hintH: number,
+    globalSearch = false
+  ): Promise<{ x: number; y: number; w: number; h: number; confidence: number } | null> {
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || mode === 'object') {
+      return null;
+    }
+
+    const fw = frameImg.width;
+    const fh = frameImg.height;
+    if (fw <= 0 || fh <= 0) return null;
+
+    if (!this.aiCanvas) {
+      this.aiCanvas = document.createElement('canvas');
+      this.aiCanvas.width = fw;
+      this.aiCanvas.height = fh;
+      this.aiCtx = this.aiCanvas.getContext('2d', { willReadFrequently: true });
+    } else {
+      if (this.aiCanvas.width !== fw) this.aiCanvas.width = fw;
+      if (this.aiCanvas.height !== fh) this.aiCanvas.height = fh;
+    }
+    if (!this.aiCtx) return null;
+    this.aiCtx.putImageData(frameImg, 0, 0);
+
+    // 1. Hardware-accelerated FaceDetector API if available and face/auto mode
+    if ((mode === 'face' || mode === 'auto') && typeof window !== 'undefined' && (window as any).FaceDetector) {
+      try {
+        const detector = new (window as any).FaceDetector({ fastMode: true, maxDetectedFaces: 4 });
+        const faces = await detector.detect(this.aiCanvas);
+        if (Array.isArray(faces) && faces.length > 0) {
+          let bestFace = faces[0];
+          let bestDist = Infinity;
+          for (const f of faces) {
+            const bb = f.boundingBox;
+            if (!bb) continue;
+            const cx = bb.x + bb.width / 2;
+            const cy = bb.y + bb.height / 2;
+            const d = Math.hypot(cx - hintX, cy - hintY);
+            if (d < bestDist) {
+              bestDist = d;
+              bestFace = f;
+            }
+          }
+          const bb = bestFace?.boundingBox;
+          if (bb && bb.width > 4 && bb.height > 4) {
+            return {
+              x: bb.x + bb.width / 2,
+              y: bb.y + bb.height / 2,
+              w: bb.width,
+              h: bb.height,
+              confidence: 0.94,
+            };
+          }
+        }
+      } catch {}
+    }
+
+    // 2. MODNet Neural Segmentation (ONNX) for person / subject / face-head lock
+    try {
+      const seg = await import('../services/selfieSegmentationService');
+      if (!this._aiAvailable) {
+        const ok = await this.ensureNeuralTrackerReady();
+        if (!ok) return null;
+      }
+      const maskCanvas = await seg.segmentWithStudioEngine(
+        this.aiCanvas,
+        0.48,
+        0.08,
+        undefined,
+        undefined,
+        { quality: "fast" }
+      );
+      if (!maskCanvas) return null;
+
+      const mCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+      if (!mCtx) return null;
+      const mw = maskCanvas.width;
+      const mh = maskCanvas.height;
+      const mData = mCtx.getImageData(0, 0, mw, mh).data;
+
+      const scaleX = mw / fw;
+      const scaleY = mh / fh;
+      const searchMinX = globalSearch ? 0 : Math.max(0, Math.floor((hintX - hintW * 1.4) * scaleX));
+      const searchMaxX = globalSearch ? mw - 1 : Math.min(mw - 1, Math.ceil((hintX + hintW * 1.4) * scaleX));
+      const searchMinY = globalSearch ? 0 : Math.max(0, Math.floor((hintY - hintH * 1.4) * scaleY));
+      const searchMaxY = globalSearch ? mh - 1 : Math.min(mh - 1, Math.ceil((hintY + hintH * 1.4) * scaleY));
+
+      let sumX = 0;
+      let sumY = 0;
+      let weightSum = 0;
+      let minX = mw;
+      let maxX = 0;
+      let minY = mh;
+      let maxY = 0;
+
+      for (let y = searchMinY; y <= searchMaxY; y += 2) {
+        for (let x = searchMinX; x <= searchMaxX; x += 2) {
+          const a = mData[(y * mw + x) * 4 + 3];
+          if (a > 128) {
+            const w = a / 255;
+            sumX += x * w;
+            sumY += y * w;
+            weightSum += w;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      if (weightSum < 12) return null;
+
+      const cx = (sumX / weightSum) / scaleX;
+      const cy = (sumY / weightSum) / scaleY;
+      const bw = Math.max(16, (maxX - minX) / scaleX);
+      const bh = Math.max(16, (maxY - minY) / scaleY);
+
+      // For 'face' mode on MODNet silhouette, bias toward upper-third (head/face region)
+      const faceBiasY = mode === 'face' ? (minY / scaleY) + bh * 0.24 : cy;
+      const faceBiasH = mode === 'face' ? Math.max(18, bh * 0.38) : bh;
+      const faceBiasW = mode === 'face' ? Math.max(18, Math.min(bw * 0.65, faceBiasH * 1.1)) : bw;
+
+      return {
+        x: cx,
+        y: faceBiasY,
+        w: faceBiasW,
+        h: faceBiasH,
+        confidence: 0.9,
+      };
+    } catch {
+      return null;
+    }
+  }
 
   private static getCanvas(w = 320, h = 180): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return null;
@@ -355,7 +612,12 @@ export class ObjectTrackerEngine {
         }
       };
 
+      let seekTimer: any = null;
       const onSeeked = () => {
+        if (seekTimer) {
+          clearTimeout(seekTimer);
+          seekTimer = null;
+        }
         videoEl.removeEventListener('seeked', onSeeked);
         // Small 25ms tick allows the hardware video decoder / GPU compositor to commit the newly seeked texture
         setTimeout(finishCapture, 25);
@@ -370,11 +632,12 @@ export class ObjectTrackerEngine {
         return;
       }
 
-      // Failsafe timeout in case seek stalls
-      setTimeout(() => {
+      // Failsafe timeout (1500ms) for slower mobile decoders; fast seeks resolve immediately via onSeeked
+      seekTimer = setTimeout(() => {
+        seekTimer = null;
         videoEl.removeEventListener('seeked', onSeeked);
         finishCapture();
-      }, 350);
+      }, 1500);
     });
   }
 
@@ -1114,11 +1377,12 @@ export class ObjectTrackerEngine {
    * Runs end-to-end CapCut-grade Object Tracking on a clip
    */
   public static async trackClip(options: TrackOptions): Promise<TrajectoryPoint[]> {
-    const {
+      const {
       clip,
       sourceVideoClip,
       project,
       targetRect,
+      aiTarget = 'auto',
       sampleFps = 4,
       smoothness = 75,
       trackScale = true,
@@ -1173,6 +1437,7 @@ export class ObjectTrackerEngine {
 
     // Locate active video element in the DOM
     let activeVid: HTMLVideoElement | null = null;
+    let tempCreatedVid: HTMLVideoElement | null = null;
     let freezeOverlay: HTMLCanvasElement | null = null;
     let originalTime = 0;
     const effectiveUrl = bgVideoClip?.url || clip?.url;
@@ -1318,6 +1583,48 @@ export class ObjectTrackerEngine {
       );
     }
 
+    // If neither WebCodecs MP4 stream nor an active DOM <video> is ready on web,
+    // create a temporary offscreen <video> element so frame sampling never returns null.
+    if (
+      Platform.OS === 'web' &&
+      typeof document !== 'undefined' &&
+      !mp4TrackSrc &&
+      !activeVid &&
+      effectiveUrl &&
+      bgVideoClip?.type !== 'photo'
+    ) {
+      try {
+        const tmp = document.createElement('video');
+        if (!effectiveUrl.startsWith('blob:') && !effectiveUrl.startsWith('data:')) {
+          tmp.crossOrigin = 'anonymous';
+        }
+        tmp.muted = true;
+        tmp.playsInline = true;
+        tmp.preload = 'auto';
+        tmp.src = effectiveUrl;
+        tmp.load();
+        await new Promise<void>((resolve) => {
+          if (tmp.readyState >= 2) {
+            resolve();
+            return;
+          }
+          const t = setTimeout(() => resolve(), 2500);
+          tmp.onloadeddata = () => {
+            clearTimeout(t);
+            resolve();
+          };
+          tmp.onerror = () => {
+            clearTimeout(t);
+            resolve();
+          };
+        });
+        if (tmp.readyState >= 2 && tmp.videoWidth > 0) {
+          activeVid = tmp;
+          tempCreatedVid = tmp;
+        }
+      } catch {}
+    }
+
     try {
       // Unified frame fetcher: prefers hardware WebCodecs MP4 stream on web to avoid DOM seek waits
       const fetchFrameAtTime = async (timeSec: number): Promise<ImageData | null> => {
@@ -1342,7 +1649,30 @@ export class ObjectTrackerEngine {
       };
 
       // Step 1: Sample frame at anchor time and extract initial anchor template
+      const useNeuralAI = Platform.OS === 'web';
+      if (useNeuralAI) {
+        await this.ensureNeuralTrackerReady();
+      }
       let anchorFrameImg: ImageData | null = await fetchFrameAtTime(anchorTimelineTime);
+      let neuralSubjectLocked = false;
+      if (useNeuralAI && this._aiAvailable && anchorFrameImg) {
+        const anchorAi = await this.detectNeuralSubjectCenter(
+          anchorFrameImg,
+          aiTarget,
+          initialPixelX,
+          initialPixelY,
+          boxW,
+          boxH,
+          false
+        );
+        // Only lock onto neural person/face segmentation if it overlaps the user's selected target box
+        if (anchorAi) {
+          const dist = Math.hypot(anchorAi.x - initialPixelX, anchorAi.y - initialPixelY);
+          if (dist <= Math.max(boxW, boxH) * 0.75) {
+            neuralSubjectLocked = true;
+          }
+        }
+      }
 
       let initialTemplate: TemplatePatch | null = null;
       let initialAngle = 0;
@@ -1359,11 +1689,32 @@ export class ObjectTrackerEngine {
       }
 
       let initialCorners: FeatureKeypoint[] = [];
+      let initialHist: Float32Array | null = null;
       if (anchorFrameImg) {
         initialCorners = this.detectShiTomasiCorners(
           anchorFrameImg,
           { x: initialPixelX - boxW / 2, y: initialPixelY - boxH / 2, w: boxW, h: boxH },
           32
+        );
+        // If target box is smooth/low-texture (< 4 corners), expand search region 1.35x to seed stable KLT features
+        if (initialCorners.length < 4) {
+          initialCorners = this.detectShiTomasiCorners(
+            anchorFrameImg,
+            {
+              x: initialPixelX - (boxW * 1.35) / 2,
+              y: initialPixelY - (boxH * 1.35) / 2,
+              w: boxW * 1.35,
+              h: boxH * 1.35,
+            },
+            32
+          );
+        }
+        initialHist = this.extractColorHistogram(
+          anchorFrameImg,
+          initialPixelX,
+          initialPixelY,
+          boxW,
+          boxH
         );
       }
 
@@ -1519,6 +1870,52 @@ export class ObjectTrackerEngine {
           }
         }
 
+        // 2.5 General AI Appearance (Color-Histogram) & Neural Subject Anchor
+        if (frameImg && initialHist && (!opticalFlowUsed || conf < 0.62)) {
+          const histMatch = this.searchAppearanceHistogram(
+            frameImg,
+            initialHist,
+            trackedX,
+            trackedY,
+            boxW * matchedScale,
+            boxH * matchedScale,
+            Math.max(24, Math.round(Math.max(boxW, boxH) * 0.75))
+          );
+          if (histMatch.confidence > 0.62) {
+            const hBlend = !opticalFlowUsed ? 0.7 : 0.35;
+            trackedX = trackedX * (1 - hBlend) + histMatch.x * hBlend;
+            trackedY = trackedY * (1 - hBlend) + histMatch.y * hBlend;
+            conf = Math.max(conf, histMatch.confidence * 0.92);
+          }
+        }
+
+        if (
+          neuralSubjectLocked &&
+          this._aiAvailable &&
+          frameImg &&
+          (frameIdx % 3 === 0 || conf < 0.52)
+        ) {
+          const aiDetection = await this.detectNeuralSubjectCenter(
+            frameImg,
+            aiTarget,
+            trackedX,
+            trackedY,
+            boxW * matchedScale,
+            boxH * matchedScale,
+            false
+          );
+          if (aiDetection && aiDetection.confidence >= 0.8) {
+            const dist = Math.hypot(aiDetection.x - trackedX, aiDetection.y - trackedY);
+            const maxJump = Math.max(40, boxW * 1.4);
+            if (dist <= maxJump) {
+              const blend = conf < 0.5 ? 0.65 : 0.35;
+              trackedX = trackedX * (1 - blend) + aiDetection.x * blend;
+              trackedY = trackedY * (1 - blend) + aiDetection.y * blend;
+              conf = Math.max(conf, aiDetection.confidence);
+            }
+          }
+        }
+
         // 3. Kalman Filter Measurement Fusion
         state.kalman.update(trackedX, trackedY, matchedScale, conf);
         trackedX = state.kalman.x;
@@ -1665,8 +2062,23 @@ export class ObjectTrackerEngine {
           }
         }
       }
+      if (onProgress) {
+        onProgress({
+          percent: 100,
+          currentSec: clipDur,
+          totalSec: clipDur,
+          statusText: 'Tracking Complete 100%',
+        });
+      }
     } finally {
       mp4TrackSrc?.close();
+      if (tempCreatedVid) {
+        try {
+          tempCreatedVid.pause();
+          tempCreatedVid.removeAttribute('src');
+          tempCreatedVid.load();
+        } catch (_) {}
+      }
       setMotionTrackingActive(false);
       // Remove freeze overlay and restore video element to anchor time (paused)
       if (freezeOverlay && freezeOverlay.parentElement) {

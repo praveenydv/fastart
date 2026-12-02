@@ -11,7 +11,6 @@ import { CutoutControls } from "./Cutout/CutoutControls";
 import {
   processVideoUnified,
   processClipUnified,
-  updateActiveFrameMatteParams,
   hasClipMasks,
   getClipProcessedCount,
   clearClipMasks,
@@ -312,6 +311,9 @@ function CutoutModalComponent({
         previewConfig.mode === "chroma" ? "chroma" : "auto",
         previewConfig.keyColor || "#00FF00",
         clip.type === "video" ? "video" : "photo",
+        {
+          quality: previewConfig.quality,
+        },
       );
       if (generationAtStart !== resetGenerationRef.current) {
         clearPreviewFrame(id);
@@ -368,17 +370,7 @@ function CutoutModalComponent({
     const targetIdx = isVideoClip ? frameIdx : 0;
     const targetTime = isVideoClip ? mediaTime : 0;
 
-    // Fast path: instant edge smoothness update on active frame without re-running neural network
-    let instantUpdated = false;
-    if (newConfig.mode === "auto" && newConfig.shadow !== config.shadow) {
-      const sNorm = Math.max(0, Math.min(1, (newConfig.shadow ?? 25) / 100));
-      instantUpdated = updateActiveFrameMatteParams(clipId, targetIdx, 0.45, sNorm);
-      if (instantUpdated) {
-        notifyMaskUpdated();
-      }
-    }
-
-    // Trigger preview when enabling cutout, switching modes, or adjusting chroma parameters on native
+    // Trigger preview when enabling cutout, switching modes, changing quality, or adjusting chroma parameters on native
     if (newConfig.enabled && newConfig.mode !== "none" && selectedClip?.url) {
       const modeChanged =
         newConfig.mode !== config.mode || (!config.enabled && newConfig.enabled);
@@ -387,12 +379,13 @@ function CutoutModalComponent({
         (newConfig.keyColor !== config.keyColor ||
           newConfig.intensity !== config.intensity ||
           newConfig.shadow !== config.shadow);
-      const autoSmoothnessNeedsPreview =
-        !isChroma &&
-        !instantUpdated &&
-        newConfig.shadow !== config.shadow;
+      const qualityChanged = !isChroma && newConfig.quality !== config.quality;
 
-      if (modeChanged || autoSmoothnessNeedsPreview || (chromaParamChanged && Platform.OS !== "web")) {
+      if (
+        modeChanged ||
+        qualityChanged ||
+        (chromaParamChanged && Platform.OS !== "web")
+      ) {
         if (!isChroma && getCutoutModelState().status !== "ready") {
           void checkCutoutModelAvailability();
           return;

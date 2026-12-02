@@ -1501,7 +1501,6 @@ const PlayerNativeCompositorComponent: React.FC<PlayerNativeCompositorProps> = (
                 {
                   overflow: "hidden",
                   opacity: 0.75,
-                  transform: [{ scale: 1.45 }],
                 },
                 Platform.OS === "web"
                   ? ({ filter: `blur(${blurAmount}px)` } as any)
@@ -1531,7 +1530,7 @@ const PlayerNativeCompositorComponent: React.FC<PlayerNativeCompositorProps> = (
               source={{ uri: mediaUri }}
               style={[
                 StyleSheet.absoluteFill,
-                { opacity: 0.72, transform: [{ scale: 1.45 }] },
+                { opacity: 0.72 },
                 Platform.OS === 'web' ? ({ filter: `blur(${blurAmount}px)` } as any) : null,
               ]}
               blurRadius={blurAmount}

@@ -663,6 +663,104 @@ pub fn smooth_modnet_alpha_cropped_rgba(
         }
     }
 
+    // Step 4b: Fill enclosed interior dropout holes inside the human silhouette (e.g. shiny forehead/skin highlights
+    // where MODNet raw alpha dips slightly below cutoff). Flood-fill exterior background from the crop borders first,
+    // then recover enclosed non-border pockets.
+    let mut hole_filled = vec![false; total];
+    let mut ext_visited = vec![false; total];
+    queue.clear();
+    for x in min_x..=max_x {
+        let top_idx = min_y * MODNET_SIZE + x;
+        if !is_human[top_idx] && !ext_visited[top_idx] {
+            ext_visited[top_idx] = true;
+            queue.push(top_idx);
+        }
+        let bot_idx = max_y * MODNET_SIZE + x;
+        if !is_human[bot_idx] && !ext_visited[bot_idx] {
+            ext_visited[bot_idx] = true;
+            queue.push(bot_idx);
+        }
+    }
+    for y in min_y..=max_y {
+        let left_idx = y * MODNET_SIZE + min_x;
+        if !is_human[left_idx] && !ext_visited[left_idx] {
+            ext_visited[left_idx] = true;
+            queue.push(left_idx);
+        }
+        let right_idx = y * MODNET_SIZE + max_x;
+        if !is_human[right_idx] && !ext_visited[right_idx] {
+            ext_visited[right_idx] = true;
+            queue.push(right_idx);
+        }
+    }
+    let mut q_ext = 0;
+    while q_ext < queue.len() {
+        let cur = queue[q_ext];
+        q_ext += 1;
+        let cy = cur / MODNET_SIZE;
+        let cx = cur % MODNET_SIZE;
+        if cy > min_y {
+            let n = cur - MODNET_SIZE;
+            if !is_human[n] && !ext_visited[n] { ext_visited[n] = true; queue.push(n); }
+        }
+        if cy < max_y {
+            let n = cur + MODNET_SIZE;
+            if !is_human[n] && !ext_visited[n] { ext_visited[n] = true; queue.push(n); }
+        }
+        if cx > min_x {
+            let n = cur - 1;
+            if !is_human[n] && !ext_visited[n] { ext_visited[n] = true; queue.push(n); }
+        }
+        if cx < max_x {
+            let n = cur + 1;
+            if !is_human[n] && !ext_visited[n] { ext_visited[n] = true; queue.push(n); }
+        }
+    }
+    for y in min_y..=max_y {
+        let row = y * MODNET_SIZE;
+        for x in min_x..=max_x {
+            let idx = row + x;
+            if !is_human[idx] && !ext_visited[idx] {
+                queue.clear();
+                ext_visited[idx] = true;
+                queue.push(idx);
+                let mut h = 0;
+                let mut alpha_sum = 0.0f32;
+                while h < queue.len() {
+                    let cur = queue[h];
+                    h += 1;
+                    alpha_sum += alpha[cur];
+                    let cy = cur / MODNET_SIZE;
+                    let cx = cur % MODNET_SIZE;
+                    if cy > min_y {
+                        let n = cur - MODNET_SIZE;
+                        if !is_human[n] && !ext_visited[n] { ext_visited[n] = true; queue.push(n); }
+                    }
+                    if cy < max_y {
+                        let n = cur + MODNET_SIZE;
+                        if !is_human[n] && !ext_visited[n] { ext_visited[n] = true; queue.push(n); }
+                    }
+                    if cx > min_x {
+                        let n = cur - 1;
+                        if !is_human[n] && !ext_visited[n] { ext_visited[n] = true; queue.push(n); }
+                    }
+                    if cx < max_x {
+                        let n = cur + 1;
+                        if !is_human[n] && !ext_visited[n] { ext_visited[n] = true; queue.push(n); }
+                    }
+                }
+                let pocket_size = queue.len();
+                let mean_a = alpha_sum / pocket_size.max(1) as f32;
+                if pocket_size <= 3500 || (pocket_size <= 12000 && mean_a >= 0.12f32) {
+                    for &p in &queue {
+                        is_human[p] = true;
+                        hole_filled[p] = true;
+                    }
+                }
+            }
+        }
+    }
+
     // Step 5: Two-Pass Euclidean Distance Transform bounded strictly to the active video frame.
     // Active frame boundaries (y == min_y, y == max_y, x == min_x, x == max_x) bordering human
     // are treated as off-camera subject extensions, preventing bottom pants/legs from being eroded!
@@ -738,7 +836,7 @@ pub fn smooth_modnet_alpha_cropped_rgba(
             let idx = row + x;
             if is_human[idx] {
                 let d = dist[idx];
-                let r = alpha[idx];
+                let r = if hole_filled[idx] { 0.94f32 } else { alpha[idx] };
                 if d >= 2.5f32 {
                     phi[idx] = r.max(0.85f32);
                 } else if d >= 1.0f32 {
@@ -839,26 +937,28 @@ pub fn defringe_rgba(rgba: &mut [u8], width: usize, height: usize) {
         return;
     }
 
-    let mut has_transition = false;
+    let mut has_boundary = false;
     for i in 0..total {
         let a = rgba[i * 4 + 3];
-        if a >= 4 && a <= 250 {
-            has_transition = true;
+        if (a >= 6 && a <= 250) || (i > 0 && (a > 250) != (rgba[(i - 1) * 4 + 3] > 250)) {
+            has_boundary = true;
             break;
         }
     }
-    if !has_transition {
+    if !has_boundary {
         for i in 0..total {
-            if rgba[i * 4 + 3] < 4 {
+            if rgba[i * 4 + 3] < 6 {
                 rgba[i * 4 + 3] = 0;
             }
         }
         return;
     }
 
-    // Adaptive search radius based on render resolution (e.g. 5px at 1080p, 3px at 480p)
+    // Adaptive search radius based on render resolution (e.g. 6px at 1080p, 4px at 540p)
     let max_dim = width.max(height);
-    let r = ((max_dim as f32 / 300.0).round() as usize).clamp(3, 7);
+    let r = ((max_dim as f32 / 150.0).round() as usize).clamp(4, 8);
+    let orig_alpha: Vec<u8> = rgba.chunks_exact(4).take(total).map(|p| p[3]).collect();
+    let orig_rgb: Vec<u8> = rgba.iter().copied().take(total * 4).collect();
 
     for y in 0..height {
         let row_idx = y * width;
@@ -866,60 +966,170 @@ pub fn defringe_rgba(rgba: &mut [u8], width: usize, height: usize) {
         let y_max = (y + r).min(height - 1);
 
         for x in 0..width {
-            let idx = (row_idx + x) * 4;
-            let a = rgba[idx + 3];
+            let p_idx = row_idx + x;
+            let idx = p_idx * 4;
+            let a = orig_alpha[p_idx];
 
-            if a < 4 {
+            if a < 6 {
                 rgba[idx + 3] = 0;
                 continue;
             }
+
+            // For opaque pixels (a > 250), only inspect the outermost 2px border adjacent to transparency.
+            let mut is_outer_solid_rim = false;
             if a > 250 {
-                continue;
+                let by0 = y.saturating_sub(2);
+                let by1 = (y + 2).min(height - 1);
+                let bx0 = x.saturating_sub(2);
+                let bx1 = (x + 2).min(width - 1);
+                'rim_scan: for ny in by0..=by1 {
+                    let n_row = ny * width;
+                    for nx in bx0..=bx1 {
+                        if orig_alpha[n_row + nx] < 180 {
+                            is_outer_solid_rim = true;
+                            break 'rim_scan;
+                        }
+                    }
+                }
+                if !is_outer_solid_rim {
+                    continue;
+                }
             }
 
             let x_min = x.saturating_sub(r);
             let x_max = (x + r).min(width - 1);
 
-            let mut fg_r = 0.0f32;
-            let mut fg_g = 0.0f32;
-            let mut fg_b = 0.0f32;
-            let mut fg_weight = 0.0f32;
+            let mut deep_fg_r = 0.0f32;
+            let mut deep_fg_g = 0.0f32;
+            let mut deep_fg_b = 0.0f32;
+            let mut deep_fg_weight = 0.0f32;
+
+            let mut near_fg_r = 0.0f32;
+            let mut near_fg_g = 0.0f32;
+            let mut near_fg_b = 0.0f32;
+            let mut near_fg_weight = 0.0f32;
+
+            let mut bg_r = 0.0f32;
+            let mut bg_g = 0.0f32;
+            let mut bg_b = 0.0f32;
+            let mut bg_weight = 0.0f32;
 
             for ny in y_min..=y_max {
                 let n_row = ny * width;
                 let dy = (ny as isize - y as isize) as f32;
                 for nx in x_min..=x_max {
-                    let n_idx = (n_row + nx) * 4;
-                    let na = rgba[n_idx + 3];
-                    if na >= 235 {
-                        let dx = (nx as isize - x as isize) as f32;
-                        let dist_sq = dx * dx + dy * dy;
-                        let w = 1.0f32 / (1.0f32 + dist_sq);
-                        fg_r += (rgba[n_idx] as f32) * w;
-                        fg_g += (rgba[n_idx + 1] as f32) * w;
-                        fg_b += (rgba[n_idx + 2] as f32) * w;
-                        fg_weight += w;
+                    let n_p = n_row + nx;
+                    let n_idx = n_p * 4;
+                    let na = orig_alpha[n_p];
+                    let dx = (nx as isize - x as isize) as f32;
+                    let dist_sq = dx * dx + dy * dy;
+                    let w = 1.0f32 / (1.0f32 + dist_sq);
+
+                    if na >= 250 {
+                        let is_strict_interior = nx >= 2
+                            && nx + 2 < width
+                            && ny >= 2
+                            && ny + 2 < height
+                            && orig_alpha[(ny - 2) * width + nx] >= 235
+                            && orig_alpha[(ny + 2) * width + nx] >= 235
+                            && orig_alpha[ny * width + (nx - 2)] >= 235
+                            && orig_alpha[ny * width + (nx + 2)] >= 235;
+                        if is_strict_interior {
+                            deep_fg_r += (orig_rgb[n_idx] as f32) * w;
+                            deep_fg_g += (orig_rgb[n_idx + 1] as f32) * w;
+                            deep_fg_b += (orig_rgb[n_idx + 2] as f32) * w;
+                            deep_fg_weight += w;
+                        } else if na >= 242 {
+                            near_fg_r += (orig_rgb[n_idx] as f32) * w;
+                            near_fg_g += (orig_rgb[n_idx + 1] as f32) * w;
+                            near_fg_b += (orig_rgb[n_idx + 2] as f32) * w;
+                            near_fg_weight += w;
+                        }
+                    } else if na >= 242 {
+                        near_fg_r += (orig_rgb[n_idx] as f32) * w;
+                        near_fg_g += (orig_rgb[n_idx + 1] as f32) * w;
+                        near_fg_b += (orig_rgb[n_idx + 2] as f32) * w;
+                        near_fg_weight += w;
+                    } else if na <= 24
+                        && (orig_rgb[n_idx] | orig_rgb[n_idx + 1] | orig_rgb[n_idx + 2]) > 0
+                    {
+                        bg_r += (orig_rgb[n_idx] as f32) * w;
+                        bg_g += (orig_rgb[n_idx + 1] as f32) * w;
+                        bg_b += (orig_rgb[n_idx + 2] as f32) * w;
+                        bg_weight += w;
                     }
                 }
             }
+
+            let (fg_r, fg_g, fg_b, fg_weight) = if deep_fg_weight > 0.0 {
+                (deep_fg_r, deep_fg_g, deep_fg_b, deep_fg_weight)
+            } else {
+                (near_fg_r, near_fg_g, near_fg_b, near_fg_weight)
+            };
 
             if fg_weight > 0.0 {
                 let avg_r = (fg_r / fg_weight).clamp(0.0, 255.0);
                 let avg_g = (fg_g / fg_weight).clamp(0.0, 255.0);
                 let avg_b = (fg_b / fg_weight).clamp(0.0, 255.0);
 
-                let cur_r = rgba[idx] as f32;
-                let cur_g = rgba[idx + 1] as f32;
-                let cur_b = rgba[idx + 2] as f32;
+                let cur_r = orig_rgb[idx] as f32;
+                let cur_g = orig_rgb[idx + 1] as f32;
+                let cur_b = orig_rgb[idx + 2] as f32;
 
-                // Edge decontamination weight: stronger blending on outer semi-transparent pixels
+                // Measure orthogonal projection along foreground->background spill vector when background RGB is known.
+                let mut bg_spill_t = 0.0f32;
+                if bg_weight > 0.0 {
+                    let b_avg_r = (bg_r / bg_weight).clamp(0.0, 255.0);
+                    let b_avg_g = (bg_g / bg_weight).clamp(0.0, 255.0);
+                    let b_avg_b = (bg_b / bg_weight).clamp(0.0, 255.0);
+                    let bx = b_avg_r - avg_r;
+                    let by = b_avg_g - avg_g;
+                    let bz = b_avg_b - avg_b;
+                    let b_len2 = bx * bx + by * by + bz * bz;
+                    if b_len2 > 400.0f32 {
+                        let dfx = cur_r - avg_r;
+                        let dfy = cur_g - avg_g;
+                        let dfz = cur_b - avg_b;
+                        bg_spill_t = ((dfx * bx + dfy * by + dfz * bz) / b_len2).clamp(0.0, 1.0);
+                    }
+                }
+
+                if is_outer_solid_rim {
+                    // Only touch opaque outer border pixels if they genuinely carry background color bleed.
+                    if bg_spill_t > 0.16f32 {
+                        let blend_w = (bg_spill_t * 1.45f32).clamp(0.0, 0.96f32);
+                        let inv_blend = 1.0f32 - blend_w;
+                        rgba[idx] = (cur_r * inv_blend + avg_r * blend_w).round().clamp(0.0, 255.0) as u8;
+                        rgba[idx + 1] = (cur_g * inv_blend + avg_g * blend_w).round().clamp(0.0, 255.0) as u8;
+                        rgba[idx + 2] = (cur_b * inv_blend + avg_b * blend_w).round().clamp(0.0, 255.0) as u8;
+                        if bg_spill_t > 0.38f32 {
+                            let alpha_scale = (1.0f32 - (bg_spill_t - 0.38f32) * 1.35f32).clamp(0.28f32, 1.0f32);
+                            rgba[idx + 3] = ((a as f32) * alpha_scale).round().clamp(1.0, 255.0) as u8;
+                        }
+                    }
+                    continue;
+                }
+
                 let alpha_norm = a as f32 / 255.0f32;
-                let blend_w = (1.0f32 - alpha_norm).powf(0.75f32) * 0.95f32;
+                let base_blend = (1.0f32 - alpha_norm).powf(0.45f32) * 0.98f32;
+                let spill_delta = (cur_r - avg_r).abs().max((cur_g - avg_g).abs()).max((cur_b - avg_b).abs());
+                let mut blend_w = if bg_spill_t > 0.16f32 {
+                    base_blend.max((bg_spill_t * 1.20f32).clamp(0.45f32, 0.96f32))
+                } else if spill_delta > 28.0f32 && a <= 238 {
+                    base_blend.max(0.86f32)
+                } else {
+                    base_blend
+                };
+                blend_w = blend_w.clamp(0.0, 0.98f32);
                 let inv_blend = 1.0f32 - blend_w;
 
                 rgba[idx] = (cur_r * inv_blend + avg_r * blend_w).round().clamp(0.0, 255.0) as u8;
                 rgba[idx + 1] = (cur_g * inv_blend + avg_g * blend_w).round().clamp(0.0, 255.0) as u8;
                 rgba[idx + 2] = (cur_b * inv_blend + avg_b * blend_w).round().clamp(0.0, 255.0) as u8;
+                if a <= 165 && bg_spill_t > 0.48f32 {
+                    let alpha_scale = (1.0f32 - (bg_spill_t - 0.48f32) * 1.25f32).clamp(0.25f32, 1.0f32);
+                    rgba[idx + 3] = ((a as f32) * alpha_scale).round().clamp(1.0, 255.0) as u8;
+                }
             }
         }
     }
@@ -1115,6 +1325,62 @@ mod tests {
         assert!(rgba[edge_idx] < 120, "Decontaminated red must be pulled towards denim: {}", rgba[edge_idx]);
         assert!(rgba[edge_idx + 1] < 135, "Decontaminated green must be pulled towards denim: {}", rgba[edge_idx + 1]);
         assert!(rgba[edge_idx + 2] < 155, "Decontaminated blue must be pulled towards denim: {}", rgba[edge_idx + 2]);
+    }
+
+    #[test]
+    fn test_defringe_strips_outer_solid_rim_background_spill() {
+        let width = 16;
+        let height = 16;
+        let mut rgba = vec![0u8; width * height * 4];
+        for y in 0..height {
+            for x in 0..width {
+                let idx = (y * width + x) * 4;
+                if x >= 8 {
+                    rgba[idx] = 20;
+                    rgba[idx + 1] = 30;
+                    rgba[idx + 2] = 75;
+                    rgba[idx + 3] = 255;
+                } else if x == 7 {
+                    // Outermost soft-focus border pixel flagged opaque with 50% lavender background spill
+                    rgba[idx] = 95;
+                    rgba[idx + 1] = 100;
+                    rgba[idx + 2] = 150;
+                    rgba[idx + 3] = 255;
+                } else {
+                    // Exterior un-cleared background RGB with alpha = 0
+                    rgba[idx] = 170;
+                    rgba[idx + 1] = 170;
+                    rgba[idx + 2] = 225;
+                    rgba[idx + 3] = 0;
+                }
+            }
+        }
+
+        defringe_rgba(&mut rgba, width, height);
+
+        let rim_idx = (8 * width + 7) * 4;
+        assert!(rgba[rim_idx] < 55, "Outermost rim pixel spill should be stripped: {}", rgba[rim_idx]);
+        assert!(rgba[rim_idx + 2] < 115, "Blue channel spill should be stripped: {}", rgba[rim_idx + 2]);
+        // Deep interior pixel must remain untouched
+        let deep_idx = (8 * width + 11) * 4;
+        assert_eq!((rgba[deep_idx], rgba[deep_idx + 1], rgba[deep_idx + 2], rgba[deep_idx + 3]), (20, 30, 75, 255));
+    }
+
+    #[test]
+    fn test_fills_enclosed_interior_neural_dropout_hole() {
+        let total = MODNET_SIZE * MODNET_SIZE;
+        let mut alpha = vec![0.0f32; total];
+        for y in 120..380 {
+            for x in 180..330 {
+                // Enclosed specular highlight dropout inside head/torso (alpha drops to 0.15)
+                let in_hole = (200..235).contains(&y) && (235..265).contains(&x);
+                alpha[y * MODNET_SIZE + x] = if in_hole { 0.15 } else { 0.96 };
+            }
+        }
+        let mut output = vec![0u8; total];
+        smooth_modnet_alpha(&alpha, &mut output, 0.45, 0.25);
+        assert_eq!(output[215 * MODNET_SIZE + 250], 255, "Enclosed interior neural dropout hole must be filled solid");
+        assert_eq!(output[100 * MODNET_SIZE + 100], 0, "Exterior background must remain transparent");
     }
 
     #[test]

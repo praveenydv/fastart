@@ -127,9 +127,26 @@ export default function MotionTrackingModal({
   const [bakedSuccess, setBakedSuccess] = useState<boolean>(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const lastInitKeyRef = useRef<string>("");
 
+  // Sync targetRect from PlayerTrackingReticle drag without resetting modal tabs/settings
   useEffect(() => {
     if (!visible) return;
+    if (currentTrack?.targetRect) {
+      setTargetRect(currentTrack.targetRect);
+    }
+  }, [visible, currentTrack?.targetRect]);
+
+  // Only initialize full modal state when modal opens or selected clip changes
+  useEffect(() => {
+    if (!visible) {
+      lastInitKeyRef.current = "";
+      return;
+    }
+    const initKey = `${selectedClip?.id || "none"}:${isElementClip ? "el" : "vid"}`;
+    if (lastInitKeyRef.current === initKey) return;
+    lastInitKeyRef.current = initKey;
+
     if (currentTrack && ((currentTrack.trajectory && currentTrack.trajectory.length > 0) || currentTrack.enabled)) {
       setEnabled(currentTrack.enabled || false);
       if (currentTrack.targetRect) setTargetRect(currentTrack.targetRect);
@@ -179,7 +196,7 @@ export default function MotionTrackingModal({
       setCameraLockCenter(currentTrack?.cameraLockCenter !== false);
       setSmoothness(currentTrack?.smoothness ?? 75);
     }
-  }, [visible, selectedClip?.id, currentTrack, isElementClip]);
+  }, [visible, selectedClip?.id, isElementClip, currentTrack]);
 
   // Synchronize updates to parent clip
   const syncTracking = useCallback(
@@ -217,45 +234,52 @@ export default function MotionTrackingModal({
         lastTrackedAt: Date.now(),
       };
 
-      onApplyTracking(config);
-
-      // If pinning a specific clip and we have full project updater, sync tracking to pinned clip as well
+      // If pinning a specific clip and we have full project updater, update BOTH selectedClip and pinned clip atomically
       const effectivePinnedId = overrides?.pinnedClipId !== undefined ? overrides.pinnedClipId : pinnedClipId;
       if (project && updateProjectWithHistory && effectivePinnedId) {
         const proj = { ...project };
-        let changed = false;
         const texts = [...(proj.tracks.text || [])];
-        const tIdx = texts.findIndex((t) => t.id === effectivePinnedId);
-        if (tIdx >= 0) {
-          texts[tIdx] = { ...texts[tIdx], motionTrack: config };
-          proj.tracks = { ...proj.tracks, text: texts };
-          changed = true;
-        }
         const stickers = [...(proj.tracks.stickers || [])];
-        const sIdx = stickers.findIndex((s) => s.id === effectivePinnedId);
-        if (sIdx >= 0) {
-          stickers[sIdx] = { ...stickers[sIdx], motionTrack: config };
-          proj.tracks = { ...proj.tracks, stickers };
-          changed = true;
-        }
         const captions = [...(proj.tracks.captions || [])];
-        const cIdx = captions.findIndex((c) => c.id === effectivePinnedId);
-        if (cIdx >= 0) {
-          captions[cIdx] = { ...captions[cIdx], motionTrack: config };
-          proj.tracks = { ...proj.tracks, captions };
-          changed = true;
-        }
         const videos = [...(proj.tracks.video || [])];
-        const vIdx = videos.findIndex((v) => v.id === effectivePinnedId);
-        if (vIdx >= 0) {
-          videos[vIdx] = { ...videos[vIdx], motionTrack: config };
-          proj.tracks = { ...proj.tracks, video: videos };
-          changed = true;
+        let changed = false;
+
+        const applyToTrackArrays = (targetId: string) => {
+          const tIdx = texts.findIndex((t) => t.id === targetId);
+          if (tIdx >= 0) {
+            texts[tIdx] = { ...texts[tIdx], motionTrack: config };
+            changed = true;
+          }
+          const sIdx = stickers.findIndex((s) => s.id === targetId);
+          if (sIdx >= 0) {
+            stickers[sIdx] = { ...stickers[sIdx], motionTrack: config };
+            changed = true;
+          }
+          const cIdx = captions.findIndex((c) => c.id === targetId);
+          if (cIdx >= 0) {
+            captions[cIdx] = { ...captions[cIdx], motionTrack: config };
+            changed = true;
+          }
+          const vIdx = videos.findIndex((v) => v.id === targetId);
+          if (vIdx >= 0) {
+            videos[vIdx] = { ...videos[vIdx], motionTrack: config };
+            changed = true;
+          }
+        };
+
+        if (selectedClip?.id) {
+          applyToTrackArrays(selectedClip.id);
         }
+        applyToTrackArrays(effectivePinnedId);
+
         if (changed) {
+          proj.tracks = { ...proj.tracks, text: texts, stickers, captions, video: videos };
           updateProjectWithHistory(proj);
+          return;
         }
       }
+
+      onApplyTracking(config);
     },
     [
       enabled,
@@ -403,6 +427,8 @@ export default function MotionTrackingModal({
       });
 
       triggerHaptic("success");
+      setMotionTrackingActive(false);
+      setScanProgress(100);
       setTrajectory(generatedTrajectory);
       setEnabled(true);
       setIsScanning(false);
@@ -668,37 +694,6 @@ export default function MotionTrackingModal({
         />
       )}
 
-      {/* Inline Subheader / Quick Status bar */}
-      {isInline && (
-        <View style={styles.inlineStatusBar}>
-          <View style={styles.inlineStatusLeft}>
-            {hasTrajectory ? (
-              <View style={styles.statusBadge}>
-                <View style={styles.statusDotActive} />
-                <Text style={styles.statusBadgeText}>{trajectory.length} pts tracked</Text>
-              </View>
-            ) : (
-              <View style={styles.statusBadgeIdle}>
-                <View style={styles.statusDotIdle} />
-                <Text style={styles.statusBadgeIdleText}>Ready to Track</Text>
-              </View>
-            )}
-          </View>
-
-          {hasTrajectory && (
-            <TouchableOpacity
-              onPress={handleReset}
-              style={styles.clearBtn}
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name="trash-outline" size={11} color="#EF4444" style={{ marginRight: 3 }} />
-              <Text style={styles.clearBtnText}>Clear Track</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
-
       {/* Target Element Header Badge for Text / Sticker / Overlay Clip */}
       {isElementClip && (
         <View style={styles.elementHeaderCard}>
@@ -762,35 +757,27 @@ export default function MotionTrackingModal({
         ) : (
           /* Primary Tracking Action Bar */
           <View style={styles.actionBtnRow}>
-            {/* Start / Re-Track Target */}
             <TouchableOpacity
               style={[
                 styles.startTrackBtn,
                 hasTrajectory && styles.retrackBtn,
-                (hasTrajectory && !isInline) && { flex: 1.4 },
+                hasTrajectory && { flex: 1.4 },
               ]}
               onPress={handleStartTracking}
               activeOpacity={0.8}
             >
               <Ionicons
                 name={hasTrajectory ? "refresh" : "scan"}
-                size={isSmallScreen ? 14 : 16}
+                size={15}
                 color="#000000"
                 style={{ marginRight: 6 }}
               />
               <Text style={[styles.startTrackBtnText, isSmallScreen && { fontSize: 11.5 }]} numberOfLines={1}>
-                {hasTrajectory
-                  ? isSmallScreen
-                    ? "RE-TRACK"
-                    : "RE-TRACK CLIP"
-                  : isSmallScreen
-                  ? "TRACK CLIP"
-                  : "START TRACKING"}
+                {hasTrajectory ? "Re-Track" : "Track Target"}
               </Text>
             </TouchableOpacity>
 
-            {/* Clear Track Button: Only visible in standalone modal when tracked (in inline sheet, inlineStatusBar has it) */}
-            {hasTrajectory && !isInline && (
+            {hasTrajectory && (
               <TouchableOpacity
                 style={[styles.resetTrackActionBtn, isSmallScreen && { paddingHorizontal: 10 }]}
                 onPress={handleReset}
@@ -799,12 +786,12 @@ export default function MotionTrackingModal({
               >
                 <Ionicons
                   name="trash-outline"
-                  size={isSmallScreen ? 13 : 15}
+                  size={14}
                   color="#EF4444"
                   style={{ marginRight: 4 }}
                 />
                 <Text style={[styles.resetTrackActionBtnText, isSmallScreen && { fontSize: 10.5 }]} numberOfLines={1}>
-                  Clear Track
+                  Clear
                 </Text>
               </TouchableOpacity>
             )}
@@ -812,7 +799,7 @@ export default function MotionTrackingModal({
         )}
 
         {/* ─────────────────────────────────────────────
-            SECTION: WHAT TO DO AFTER TRACKING
+            SECTION: POST-TRACK ACTION & SETTINGS
             ───────────────────────────────────────────── */}
         <View style={styles.afterTrackingSection}>
           <View style={styles.afterTrackingHeaderRow}>
@@ -823,21 +810,19 @@ export default function MotionTrackingModal({
                 color={hasTrajectory ? "#10B981" : "#FFFFFF"}
               />
               <Text style={[styles.afterTrackingTitle, isSmallScreen && { fontSize: 10 }]} numberOfLines={1}>
-                {isSmallScreen ? "POST-TRACK ACTION" : "WHAT TO DO AFTER TRACKING"}
+                ACTION
               </Text>
             </View>
-            <View style={hasTrajectory ? styles.trackedBadgeActive : styles.trackedBadgeIdle}>
-              <Text style={hasTrajectory ? styles.trackedBadgeTextActive : styles.trackedBadgeTextIdle}>
-                {hasTrajectory
-                  ? isSmallScreen
-                    ? `${trajectory.length} pts`
-                    : `${trajectory.length} Pts Tracked`
-                  : "Ready"}
-              </Text>
-            </View>
+            {hasTrajectory && (
+              <View style={styles.trackedBadgeActive}>
+                <Text style={styles.trackedBadgeTextActive}>
+                  {trajectory.length} pts
+                </Text>
+              </View>
+            )}
           </View>
 
-          {/* Action Choice Tabs: Censor Blur, Pin Element, Lock Camera */}
+          {/* Action Choice Tabs: Blur, Pin, Follow */}
           <View style={styles.tabBar}>
             <TouchableOpacity
               style={[styles.tabBtn, activeTab === "censor" && styles.tabBtnActive]}
@@ -851,18 +836,17 @@ export default function MotionTrackingModal({
             >
               <Ionicons
                 name="eye-off-outline"
-                size={isSmallScreen ? 12 : 13}
+                size={13}
                 color={activeTab === "censor" ? "#FFFFFF" : "#8E8E93"}
               />
               <Text
                 style={[
                   styles.tabText,
-                  isSmallScreen && { fontSize: 10 },
                   activeTab === "censor" && styles.tabTextActive,
                 ]}
                 numberOfLines={1}
               >
-                {isSmallScreen ? "Blur" : "Censor Blur"}
+                Blur
               </Text>
             </TouchableOpacity>
 
@@ -878,18 +862,17 @@ export default function MotionTrackingModal({
             >
               <Ionicons
                 name="attach-outline"
-                size={isSmallScreen ? 12 : 13}
+                size={13}
                 color={activeTab === "pin" ? "#FFFFFF" : "#8E8E93"}
               />
               <Text
                 style={[
                   styles.tabText,
-                  isSmallScreen && { fontSize: 10 },
                   activeTab === "pin" && styles.tabTextActive,
                 ]}
                 numberOfLines={1}
               >
-                {isSmallScreen ? "Pin" : "Pin Element"}
+                Pin
               </Text>
             </TouchableOpacity>
 
@@ -905,26 +888,25 @@ export default function MotionTrackingModal({
             >
               <Ionicons
                 name="videocam-outline"
-                size={isSmallScreen ? 12 : 13}
+                size={13}
                 color={activeTab === "camera" ? "#FFFFFF" : "#8E8E93"}
               />
               <Text
                 style={[
                   styles.tabText,
-                  isSmallScreen && { fontSize: 10 },
                   activeTab === "camera" && styles.tabTextActive,
                 ]}
                 numberOfLines={1}
               >
-                {isSmallScreen ? "Camera" : "Lock Camera"}
+                Follow
               </Text>
             </TouchableOpacity>
           </View>
 
-          {/* ACTION 1: CENSOR BLUR SETTINGS */}
+          {/* ACTION 1: BLUR / MOSAIC SETTINGS */}
           {activeTab === "censor" && (
             <View style={styles.tabContentSection}>
-              {/* Shape Selection: Rectangle vs Circle */}
+              {/* Shape Selection: Rect vs Circle */}
               <View style={styles.styleSegmentRow}>
                 <TouchableOpacity
                   style={[styles.segmentBtn, mosaicShape === "rectangle" && styles.segmentBtnActive]}
@@ -938,15 +920,15 @@ export default function MotionTrackingModal({
                 >
                   <Ionicons
                     name="square-outline"
-                    size={isSmallScreen ? 12 : 14}
+                    size={13}
                     color={mosaicShape === "rectangle" ? "#FFFFFF" : "#8E8E93"}
                     style={{ marginRight: 4 }}
                   />
                   <Text
-                    style={[styles.segmentText, isSmallScreen && { fontSize: 10 }, mosaicShape === "rectangle" && styles.segmentTextActive]}
+                    style={[styles.segmentText, mosaicShape === "rectangle" && styles.segmentTextActive]}
                     numberOfLines={1}
                   >
-                    {isSmallScreen ? "Rectangle" : "Rectangle Box"}
+                    Rect
                   </Text>
                 </TouchableOpacity>
 
@@ -962,20 +944,20 @@ export default function MotionTrackingModal({
                 >
                   <Ionicons
                     name="ellipse-outline"
-                    size={isSmallScreen ? 12 : 14}
+                    size={13}
                     color={mosaicShape === "circle" ? "#FFFFFF" : "#8E8E93"}
                     style={{ marginRight: 4 }}
                   />
                   <Text
-                    style={[styles.segmentText, isSmallScreen && { fontSize: 10 }, mosaicShape === "circle" && styles.segmentTextActive]}
+                    style={[styles.segmentText, mosaicShape === "circle" && styles.segmentTextActive]}
                     numberOfLines={1}
                   >
-                    {isSmallScreen ? "Circle" : "Circle / Oval"}
+                    Circle
                   </Text>
                 </TouchableOpacity>
               </View>
 
-              {/* Blur Style Selection: Blur vs Pixelate */}
+              {/* Style Selection: Blur vs Mosaic */}
               <View style={styles.styleSegmentRow}>
                 <TouchableOpacity
                   style={[styles.segmentBtn, mosaicStyle === "blur" && styles.segmentBtnActive]}
@@ -989,15 +971,15 @@ export default function MotionTrackingModal({
                 >
                   <Ionicons
                     name="water-outline"
-                    size={isSmallScreen ? 12 : 14}
+                    size={13}
                     color={mosaicStyle === "blur" ? "#FFFFFF" : "#8E8E93"}
                     style={{ marginRight: 4 }}
                   />
                   <Text
-                    style={[styles.segmentText, isSmallScreen && { fontSize: 10 }, mosaicStyle === "blur" && styles.segmentTextActive]}
+                    style={[styles.segmentText, mosaicStyle === "blur" && styles.segmentTextActive]}
                     numberOfLines={1}
                   >
-                    {isSmallScreen ? "Gaussian" : "Gaussian Blur"}
+                    Blur
                   </Text>
                 </TouchableOpacity>
 
@@ -1013,22 +995,22 @@ export default function MotionTrackingModal({
                 >
                   <Ionicons
                     name="grid-outline"
-                    size={isSmallScreen ? 12 : 14}
+                    size={13}
                     color={mosaicStyle === "pixelate" ? "#FFFFFF" : "#8E8E93"}
                     style={{ marginRight: 4 }}
                   />
                   <Text
-                    style={[styles.segmentText, isSmallScreen && { fontSize: 10 }, mosaicStyle === "pixelate" && styles.segmentTextActive]}
+                    style={[styles.segmentText, mosaicStyle === "pixelate" && styles.segmentTextActive]}
                     numberOfLines={1}
                   >
-                    {isSmallScreen ? "Pixelate" : "Pixelate Mosaic"}
+                    Mosaic
                   </Text>
                 </TouchableOpacity>
               </View>
 
               {/* Compact Blur Radius / Block Size Slider */}
               <CompactSliderInput
-                label={mosaicStyle === "pixelate" ? "Block Size" : "Blur Radius"}
+                label={mosaicStyle === "pixelate" ? "Block Size" : "Intensity"}
                 value={mosaicRadius}
                 min={4}
                 max={60}
@@ -1042,7 +1024,7 @@ export default function MotionTrackingModal({
                 containerStyle={styles.compactSliderWrap}
               />
 
-              {/* Fit to Scale for Censor Blur */}
+              {/* Match Target Size Toggle */}
               <View style={[styles.toggleRow, { marginTop: 6 }]}>
                 <TouchableOpacity
                   style={[styles.togglePill, trackScale && styles.togglePillActive]}
@@ -1057,14 +1039,14 @@ export default function MotionTrackingModal({
                 >
                   <Ionicons
                     name={trackScale ? "checkbox" : "square-outline"}
-                    size={isSmallScreen ? 13 : 15}
+                    size={14}
                     color={trackScale ? "#FFFFFF" : "#8E8E93"}
                   />
                   <Text
-                    style={[styles.togglePillText, isSmallScreen && { fontSize: 10 }, trackScale && styles.togglePillTextActive]}
+                    style={[styles.togglePillText, trackScale && styles.togglePillTextActive]}
                     numberOfLines={1}
                   >
-                    {isSmallScreen ? "Fit to Scale" : "Fit to Scale (Follow Target Size)"}
+                    Match Size
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1185,8 +1167,8 @@ export default function MotionTrackingModal({
                     size={isSmallScreen ? 13 : 15}
                     color={trackScale ? "#FFFFFF" : "#8E8E93"}
                   />
-                  <Text style={[styles.togglePillText, isSmallScreen && { fontSize: 10 }, trackScale && styles.togglePillTextActive]} numberOfLines={1}>
-                    Fit to Scale
+                  <Text style={[styles.togglePillText, trackScale && styles.togglePillTextActive]} numberOfLines={1}>
+                    Match Size
                   </Text>
                 </TouchableOpacity>
 
@@ -1203,28 +1185,21 @@ export default function MotionTrackingModal({
                 >
                   <Ionicons
                     name={trackRotation ? "checkbox" : "square-outline"}
-                    size={isSmallScreen ? 13 : 15}
+                    size={14}
                     color={trackRotation ? "#FFFFFF" : "#8E8E93"}
                   />
-                  <Text style={[styles.togglePillText, isSmallScreen && { fontSize: 10 }, trackRotation && styles.togglePillTextActive]} numberOfLines={1}>
-                    Follow Tilt
+                  <Text style={[styles.togglePillText, trackRotation && styles.togglePillTextActive]} numberOfLines={1}>
+                    Match Tilt
                   </Text>
                 </TouchableOpacity>
               </View>
             </View>
           )}
 
-          {/* ACTION 3: CAMERA LOCK SETTINGS */}
+          {/* ACTION 3: FOLLOW CAMERA SETTINGS */}
           {activeTab === "camera" && (
             <View style={styles.tabContentSection}>
-              <View style={styles.cameraInfoCard}>
-                <Ionicons name="videocam" size={15} color="#EDEDED" style={{ marginRight: 6 }} />
-                <Text style={[styles.cameraInfoDesc, isSmallScreen && { fontSize: 10, lineHeight: 14 }]}>
-                  Locks camera onto tracked subject and auto-centers the frame.
-                </Text>
-              </View>
-
-              <View style={[styles.toggleRow, { marginTop: 8 }]}>
+              <View style={styles.toggleRow}>
                 <TouchableOpacity
                   style={[styles.togglePill, cameraFitToScreen && styles.togglePillActive]}
                   onPress={() => {
@@ -1238,11 +1213,11 @@ export default function MotionTrackingModal({
                 >
                   <Ionicons
                     name={cameraFitToScreen ? "checkbox" : "square-outline"}
-                    size={isSmallScreen ? 13 : 15}
+                    size={14}
                     color={cameraFitToScreen ? "#FFFFFF" : "#8E8E93"}
                   />
-                  <Text style={[styles.togglePillText, isSmallScreen && { fontSize: 10 }, cameraFitToScreen && styles.togglePillTextActive]} numberOfLines={1}>
-                    {isSmallScreen ? "Fit to Scale" : "Fit to Scale (Screen)"}
+                  <Text style={[styles.togglePillText, cameraFitToScreen && styles.togglePillTextActive]} numberOfLines={1}>
+                    Auto Zoom
                   </Text>
                 </TouchableOpacity>
 
@@ -1259,11 +1234,11 @@ export default function MotionTrackingModal({
                 >
                   <Ionicons
                     name={cameraLockCenter ? "checkbox" : "square-outline"}
-                    size={isSmallScreen ? 13 : 15}
+                    size={14}
                     color={cameraLockCenter ? "#FFFFFF" : "#8E8E93"}
                   />
-                  <Text style={[styles.togglePillText, isSmallScreen && { fontSize: 10 }, cameraLockCenter && styles.togglePillTextActive]} numberOfLines={1}>
-                    Lock Center
+                  <Text style={[styles.togglePillText, cameraLockCenter && styles.togglePillTextActive]} numberOfLines={1}>
+                    Center Lock
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1271,7 +1246,7 @@ export default function MotionTrackingModal({
               {cameraFitToScreen && (
                 <View style={{ marginTop: 8 }}>
                   <CompactSliderInput
-                    label="Camera Zoom"
+                    label="Zoom"
                     value={Math.round(cameraZoom * 100)}
                     min={100}
                     max={250}
@@ -1290,64 +1265,64 @@ export default function MotionTrackingModal({
             </View>
           )}
 
-          {/* Burn into Keyframes Action */}
-          <View style={styles.bakeSection}>
-            <View style={styles.bakeInfoRow}>
-              <View style={{ flex: 1, paddingRight: 6 }}>
-                <Text style={[styles.bakeTitle, isSmallScreen && { fontSize: 10.5 }]}>Burn into Keyframes</Text>
-                <Text style={[styles.bakeSubtitle, isSmallScreen && { fontSize: 9 }]} numberOfLines={1}>
-                  {isSmallScreen ? "Convert track into timeline keyframes" : "Converts tracking trajectory into standard editable keyframes"}
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={[
-                  styles.bakeActionBtn,
-                  bakedSuccess && styles.bakeActionBtnSuccess,
-                  !hasTrajectory && { opacity: 0.5 },
-                  isSmallScreen && { paddingHorizontal: 8, paddingVertical: 5 },
-                ]}
-                onPress={handleBakeKeyframes}
-                activeOpacity={0.7}
-                disabled={!hasTrajectory}
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              >
-                <Ionicons
-                  name={bakedSuccess ? "checkmark-circle" : "key-outline"}
-                  size={12}
-                  color={bakedSuccess ? "#10B981" : "#EDEDED"}
-                  style={{ marginRight: 3 }}
-                />
-                <Text
-                  style={[
-                    styles.bakeActionBtnText,
-                    bakedSuccess && styles.bakeActionBtnTextSuccess,
-                    isSmallScreen && { fontSize: 9.5 },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {bakedSuccess ? "Baked!" : isSmallScreen ? "Bake" : "Bake Keyframes"}
-                </Text>
-              </TouchableOpacity>
-            </View>
+          {/* Motion Smoothness Slider */}
+          <View style={{ marginTop: 8 }}>
+            <CompactSliderInput
+              label="Smoothness"
+              value={smoothness}
+              min={0}
+              max={100}
+              step={5}
+              unit="%"
+              accentColor="#FFFFFF"
+              onChange={(val) => {
+                setSmoothness(val);
+                syncTracking({ smoothness: val });
+              }}
+              containerStyle={styles.compactSliderWrap}
+            />
           </View>
-        </View>
 
-        {/* Motion Smoothness Slider */}
-        <View style={[styles.tabContentSection, { marginTop: 8 }]}>
-          <CompactSliderInput
-            label="Trajectory Smoothness"
-            value={smoothness}
-            min={0}
-            max={100}
-            step={5}
-            unit="%"
-            accentColor="#FFFFFF"
-            onChange={(val) => {
-              setSmoothness(val);
-              syncTracking({ smoothness: val });
-            }}
-            containerStyle={styles.compactSliderWrap}
-          />
+          {/* Burn into Keyframes Action (only shown once a track exists) */}
+          {hasTrajectory && (
+            <View style={styles.bakeSection}>
+              <View style={styles.bakeInfoRow}>
+                <View style={{ flex: 1, paddingRight: 6 }}>
+                  <Text style={[styles.bakeTitle, isSmallScreen && { fontSize: 10.5 }]}>Burn into Keyframes</Text>
+                  <Text style={[styles.bakeSubtitle, isSmallScreen && { fontSize: 9 }]} numberOfLines={1}>
+                    Convert track into timeline keyframes
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={[
+                    styles.bakeActionBtn,
+                    bakedSuccess && styles.bakeActionBtnSuccess,
+                    isSmallScreen && { paddingHorizontal: 8, paddingVertical: 5 },
+                  ]}
+                  onPress={handleBakeKeyframes}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                >
+                  <Ionicons
+                    name={bakedSuccess ? "checkmark-circle" : "key-outline"}
+                    size={12}
+                    color={bakedSuccess ? "#10B981" : "#EDEDED"}
+                    style={{ marginRight: 3 }}
+                  />
+                  <Text
+                    style={[
+                      styles.bakeActionBtnText,
+                      bakedSuccess && styles.bakeActionBtnTextSuccess,
+                      isSmallScreen && { fontSize: 9.5 },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {bakedSuccess ? "Baked!" : "Bake"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
         </View>
 
         <View style={{ height: 20 }} />

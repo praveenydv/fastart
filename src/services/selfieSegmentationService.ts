@@ -152,6 +152,19 @@ let lastModnetRawAlpha: Float32Array | null = null;
 let lastModnetRawAlphaClipId = "";
 let lastModnetRawAlphaFrameIdx = -1;
 let lastModnetRawAlphaMediaTime = -1;
+let lastModnetInferDim = 0;
+
+export interface CutoutQualityOptions {
+  quality?: "fast" | "studio" | "best";
+  edgeRefine?: boolean;
+}
+
+function resolveMobileInferDim(options?: CutoutQualityOptions): number | undefined {
+  if (!isMobileBrowserRuntime) return undefined;
+  if (options?.edgeRefine || options?.quality === "best") return 256;
+  if (options?.quality === "fast") return 160;
+  return 192;
+}
 let lastModnetCropDx = 0;
 let lastModnetCropDy = 0;
 let lastModnetCropDw = 512;
@@ -534,9 +547,14 @@ function decompressRLEToCanvas(
 // Reusable alpha scratch buffer for RLE compression so mask writes don't churn GC.
 let rlePackAlphaScratch: Uint8Array | null = null;
 
-function setMaskInCache(key: string, canvas: HTMLCanvasElement): void {
+function setMaskInCache(key: string, canvas: HTMLCanvasElement, precomputedRle?: Uint8Array | null): void {
   putInLRUCache(key, canvas);
   registerKey(key);
+
+  if (precomputedRle && precomputedRle.length > 0) {
+    clipMaskRLECache.set(key, precomputedRle);
+    return;
+  }
 
   // Defer heavy synchronous pixel readback to prevent GPU stalls during active 60 FPS playback
   const doCompress = () => {
@@ -1333,16 +1351,89 @@ async function findCachedNativeModnetPath(): Promise<{
   return { FS, baseDir, modelsDir, localModelPath, readyPath };
 }
 
+let cachedWebModnetBytes: Uint8Array | null = null;
+let modnetMobileCanvas: HTMLCanvasElement | null = null;
+let modnetMobileCtx: CanvasRenderingContext2D | null = null;
+
+async function readIdbModnetBytes(): Promise<Uint8Array | null> {
+  if (typeof indexedDB === "undefined") return null;
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("fastart_ml_cache", 1);
+      req.onupgradeneeded = () => {
+        try {
+          req.result.createObjectStore("assets");
+        } catch {}
+      };
+      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        try {
+          const tx = req.result.transaction("assets", "readonly");
+          const getReq = tx.objectStore("assets").get("modnet_v20");
+          getReq.onsuccess = () => {
+            const val = getReq.result;
+            if (val && val.byteLength >= MODNET_MIN_BYTES) {
+              resolve(new Uint8Array(val));
+            } else {
+              resolve(null);
+            }
+          };
+          getReq.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      };
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function writeIdbModnetBytes(bytes: Uint8Array): Promise<void> {
+  if (typeof indexedDB === "undefined") return;
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("fastart_ml_cache", 1);
+      req.onupgradeneeded = () => {
+        try {
+          req.result.createObjectStore("assets");
+        } catch {}
+      };
+      req.onerror = () => resolve();
+      req.onsuccess = () => {
+        try {
+          const tx = req.result.transaction("assets", "readwrite");
+          tx.objectStore("assets").put(bytes.slice().buffer, "modnet_v20");
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch {
+          resolve();
+        }
+      };
+    } catch {
+      resolve();
+    }
+  });
+}
+
 async function hasWebCachedModnetModel(): Promise<boolean> {
-  if (typeof caches === "undefined") return false;
-  try {
-    const modelUrl = resolveAssetUrl(WEB_MODNET_MODEL_PATH);
-    const cache = await caches.open(WEB_MODNET_CACHE_NAME);
-    const hit = await cache.match(modelUrl);
-    return Boolean(hit && hit.ok);
-  } catch {
-    return false;
+  if (cachedWebModnetBytes && cachedWebModnetBytes.byteLength >= MODNET_MIN_BYTES) {
+    return true;
   }
+  if (typeof caches !== "undefined") {
+    try {
+      const modelUrl = resolveAssetUrl(WEB_MODNET_MODEL_PATH);
+      const cache = await caches.open(WEB_MODNET_CACHE_NAME);
+      const hit = await cache.match(modelUrl);
+      if (hit && hit.ok) return true;
+    } catch {}
+  }
+  const idbBytes = await readIdbModnetBytes();
+  if (idbBytes) {
+    cachedWebModnetBytes = idbBytes;
+    return true;
+  }
+  return false;
 }
 
 function reportModelDownloadProgress(
@@ -1426,6 +1517,9 @@ async function downloadWebModnetModelToCache(): Promise<boolean> {
   if (bytes.byteLength < MODNET_MIN_BYTES) {
     throw new Error("Downloaded AI Cutout model file was incomplete. Check your connection and try again.");
   }
+
+  cachedWebModnetBytes = bytes;
+  await writeIdbModnetBytes(bytes);
 
   if (typeof caches !== "undefined") {
     try {
@@ -1733,7 +1827,7 @@ export function initStudioNeuralEngine(forceRetry = false): Promise<boolean> {
         error: null,
         backend: "web",
       });
-      const workerOk = await cutoutWorkerBridge.init();
+      const workerOk = await cutoutWorkerBridge.init(cachedWebModnetBytes);
       if (workerOk) {
         isModnetReady = true;
         const workerBackend = cutoutWorkerBridge.getBackend();
@@ -1800,7 +1894,9 @@ async function getOrtWeb(): Promise<any> {
       return;
     }
     const script = document.createElement("script");
-    script.src = resolveAssetUrl("/onnxruntime/ort.all.min.js");
+    script.src = resolveAssetUrl(
+      isMobileBrowserRuntime ? "/onnxruntime/ort.wasm.min.js" : "/onnxruntime/ort.all.min.js",
+    );
     script.onload = () => {
       const ort = (window as any).ort;
       if (ort) {
@@ -1829,12 +1925,23 @@ async function getDirectWebSession(): Promise<any> {
       const ort = await getOrtWeb();
       if (!ort) return null;
       const modelUrl = resolveAssetUrl("/models/modnet.onnx?v=20");
-      const res = await fetch(modelUrl, { cache: "force-cache" });
-      if (!res.ok)
-        throw new Error(`Model fetch failed with status ${res.status}`);
-      const buf = await res.arrayBuffer();
+      let buf: ArrayBuffer | null = null;
+      if (typeof caches !== "undefined") {
+        try {
+          const cache = await caches.open(WEB_MODNET_CACHE_NAME);
+          const hit = await cache.match(modelUrl);
+          if (hit && hit.ok) {
+            buf = await hit.arrayBuffer();
+          }
+        } catch {}
+      }
+      if (!buf) {
+        const res = await fetch(modelUrl, { cache: "force-cache" });
+        if (!res.ok) throw new Error(`Model fetch failed with status ${res.status}`);
+        buf = await res.arrayBuffer();
+      }
       let session = null;
-      if (typeof navigator !== "undefined" && (navigator as any).gpu) {
+      if (!isMobileBrowserRuntime && typeof navigator !== "undefined" && (navigator as any).gpu) {
         try {
           session = await ort.InferenceSession.create(
             new Uint8Array(buf),
@@ -1871,24 +1978,80 @@ async function getDirectWebSession(): Promise<any> {
   return directWebSessionPromise;
 }
 
+let directWebInferQueue: Promise<any> = Promise.resolve();
+
 async function runDirectWebInference(
   floatData: Float32Array,
 ): Promise<Float32Array | null> {
-  try {
-    const session = await getDirectWebSession();
-    if (!session) return null;
-    const ort = await getOrtWeb();
-    if (!ort) return null;
-    const inputTensor = new ort.Tensor("float32", floatData, [1, 3, 512, 512]);
-    const inputName = session.inputNames[0] || "input";
-    const outputName = session.outputNames[0] || "output";
-    const results = await session.run({ [inputName]: inputTensor });
-    const output = results[outputName] || Object.values(results)[0];
-    return new Float32Array(output.data);
-  } catch (err) {
-    console.warn("[StudioCutout] runDirectWebInference error:", err);
-    return null;
-  }
+  const exec = async (): Promise<Float32Array | null> => {
+    try {
+      const session = await getDirectWebSession();
+      if (!session) return null;
+      const ort = await getOrtWeb();
+      if (!ort) return null;
+      const inputName = session.inputNames[0] || "input";
+      const outputName = session.outputNames[0] || "output";
+      if (isMobileBrowserRuntime) {
+        // Downsample [1,3,512,512] -> [1,3,256,256] for 4x faster mobile CPU fallback inference
+        const plane512 = 512 * 512;
+        const plane256 = 256 * 256;
+        const small = new Float32Array(3 * plane256);
+        for (let c = 0; c < 3; c++) {
+          const srcBase = c * plane512;
+          const dstBase = c * plane256;
+          for (let y = 0; y < 256; y++) {
+            const sy = y * 2;
+            const r0 = srcBase + sy * 512;
+            const r1 = srcBase + (sy + 1) * 512;
+            const dRow = dstBase + y * 256;
+            for (let x = 0; x < 256; x++) {
+              const sx = x * 2;
+              small[dRow + x] =
+                (floatData[r0 + sx] + floatData[r0 + sx + 1] + floatData[r1 + sx] + floatData[r1 + sx + 1]) * 0.25;
+            }
+          }
+        }
+        const inputTensor = new ort.Tensor("float32", small, [1, 3, 256, 256]);
+        const results = await session.run({ [inputName]: inputTensor });
+        const output = results[outputName] || Object.values(results)[0];
+        const smallOut = output.data as Float32Array;
+        const out512 = new Float32Array(plane512);
+        const scale = 255.0 / 511.0;
+        for (let y = 0; y < 512; y++) {
+          const sy = y * scale;
+          const y0 = sy | 0;
+          const y1 = y0 < 255 ? y0 + 1 : 255;
+          const fy = sy - y0;
+          const row0 = y0 * 256;
+          const row1 = y1 * 256;
+          const dRow = y * 512;
+          for (let x = 0; x < 512; x++) {
+            const sx = x * scale;
+            const x0 = sx | 0;
+            const x1 = x0 < 255 ? x0 + 1 : 255;
+            const fx = sx - x0;
+            const a00 = smallOut[row0 + x0];
+            const a10 = smallOut[row0 + x1];
+            const a01 = smallOut[row1 + x0];
+            const a11 = smallOut[row1 + x1];
+            out512[dRow + x] = (a00 + fx * (a10 - a00)) * (1 - fy) + (a01 + fx * (a11 - a01)) * fy;
+          }
+        }
+        return out512;
+      }
+      const inputTensor = new ort.Tensor("float32", floatData, [1, 3, 512, 512]);
+      const results = await session.run({ [inputName]: inputTensor });
+      const output = results[outputName] || Object.values(results)[0];
+      return new Float32Array(output.data);
+    } catch (err) {
+      console.warn("[StudioCutout] runDirectWebInference error:", err);
+      return null;
+    }
+  };
+
+  const run = directWebInferQueue.then(exec, exec);
+  directWebInferQueue = run.catch(() => null);
+  return run;
 }
 
 /**
@@ -1902,11 +2065,14 @@ export async function segmentWithStudioEngine(
   feather = 0.25,
   clipId?: string,
   frameIdx?: number,
+  options?: CutoutQualityOptions,
 ): Promise<HTMLCanvasElement | null> {
   if (typeof document === "undefined") return null;
   if (!(await rustCoreBridge.init())) {
     throw new Error("Rust WASM is required for MODNet cutout processing");
   }
+  const requestedInferDim = resolveMobileInferDim(options);
+  const expectedInferDim = requestedInferDim ?? (isMobileBrowserRuntime ? 192 : 512);
 
   // 1. Instant cache hit: If raw alpha tensor is already cached for this exact clip and frame,
   // recompute the mask via Rust WASM in 0.1ms without touching the neural network at all!
@@ -1915,6 +2081,7 @@ export async function segmentWithStudioEngine(
     lastModnetRawAlpha &&
     lastModnetRawAlphaClipId === clipId &&
     lastModnetRawAlphaFrameIdx === (frameIdx ?? 0) &&
+    lastModnetInferDim === expectedInferDim &&
     (!(sourceMedia instanceof HTMLVideoElement) ||
       (lastModnetRawAlphaMediaTime >= 0 &&
         Math.abs(sourceMedia.currentTime - lastModnetRawAlphaMediaTime) <=
@@ -1991,16 +2158,23 @@ export async function segmentWithStudioEngine(
     clipCropMap.set(clipId, { dx, dy, dw, dh });
   }
 
+  const perfT0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+  let bitmapMs = 0;
+  let workerMs = 0;
   let rawAlpha: Float32Array | null = null;
   let workerRle: Uint8Array | null = null;
   let workerMaskBitmap: ImageBitmap | null = null;
   let fallbackImgData: ImageData | null = null;
 
-  // 1. Fast off-main-thread Web Worker path via zero-copy ImageBitmap (avoids UI-thread getImageData GPU stall)
+  // 1. Fast Web Worker path:
+  // - On mobile browsers, draw directly onto a compact 256x256 GPU canvas (256 KB readback)
+  //   avoiding iOS Safari / Android createImageBitmap(HTMLVideoElement) & OffscreenCanvas stalls.
+  // - On desktop browsers, transfer a resized ImageBitmap zero-copy to the Worker.
   if (cutoutWorkerBridge.isSupported()) {
-    let submittedBitmap = false;
-    if (typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined") {
+    let submittedFastPath = false;
+    if (!isMobileBrowserRuntime && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined") {
       try {
+        const tBmp0 = typeof performance !== "undefined" ? performance.now() : Date.now();
         let bmp: ImageBitmap;
         try {
           bmp = await createImageBitmap(sourceMedia as any, {
@@ -2011,7 +2185,9 @@ export async function segmentWithStudioEngine(
         } catch {
           bmp = await createImageBitmap(sourceMedia as any);
         }
-        submittedBitmap = true;
+        bitmapMs = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - tBmp0);
+        submittedFastPath = true;
+        const tW0 = typeof performance !== "undefined" ? performance.now() : Date.now();
         const workerResult = await cutoutWorkerBridge.runBitmapFrame(
           bmp,
           threshold,
@@ -2020,44 +2196,105 @@ export async function segmentWithStudioEngine(
           { dx, dy, dw, dh },
           true,
         );
+        workerMs = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - tW0);
         if (workerResult?.rle) workerRle = workerResult.rle;
         if (workerResult?.maskBitmap) workerMaskBitmap = workerResult.maskBitmap;
         if (workerResult?.rawAlpha && workerResult.rawAlpha.length > 0) {
           rawAlpha = workerResult.rawAlpha;
         }
       } catch (e) {
-        submittedBitmap = false;
+        submittedFastPath = false;
         console.warn("[StudioCutout] Worker bitmap inference fallback:", e);
       }
     }
 
-    if (!submittedBitmap) {
+    if (!submittedFastPath) {
       try {
-        if (!modnetInputCanvas) {
-          modnetInputCanvas = document.createElement("canvas");
-          modnetInputCanvas.width = 512;
-          modnetInputCanvas.height = 512;
-          modnetInputCtx = modnetInputCanvas.getContext("2d", {
-            willReadFrequently: true,
-          });
-        }
-        if (!modnetInputCtx) return null;
-        modnetInputCtx.fillStyle = "#808080";
-        modnetInputCtx.fillRect(0, 0, 512, 512);
-        modnetInputCtx.drawImage(sourceMedia as any, 0, 0, vw, vh, dx, dy, dw, dh);
-        fallbackImgData = modnetInputCtx.getImageData(0, 0, 512, 512);
-        const workerResult = await cutoutWorkerBridge.runFrame(
-          fallbackImgData.data,
-          threshold,
-          feather,
-          Boolean(clipId),
-          { dx, dy, dw, dh },
-          true,
-        );
-        if (workerResult?.rle) workerRle = workerResult.rle;
-        if (workerResult?.maskBitmap) workerMaskBitmap = workerResult.maskBitmap;
-        if (workerResult?.rawAlpha && workerResult.rawAlpha.length > 0) {
-          rawAlpha = workerResult.rawAlpha;
+        const tW0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+        if (isMobileBrowserRuntime) {
+          const mobileCaptureDim = 384;
+          const mobileScale = mobileCaptureDim / 512;
+          if (!modnetMobileCanvas) {
+            modnetMobileCanvas = document.createElement("canvas");
+            modnetMobileCanvas.width = mobileCaptureDim;
+            modnetMobileCanvas.height = mobileCaptureDim;
+            modnetMobileCtx = modnetMobileCanvas.getContext("2d", {
+              willReadFrequently: true,
+            });
+          } else if (
+            modnetMobileCanvas.width !== mobileCaptureDim ||
+            modnetMobileCanvas.height !== mobileCaptureDim
+          ) {
+            modnetMobileCanvas.width = mobileCaptureDim;
+            modnetMobileCanvas.height = mobileCaptureDim;
+          }
+          if (!modnetMobileCtx) return null;
+          modnetMobileCtx.fillStyle = "#808080";
+          modnetMobileCtx.fillRect(0, 0, mobileCaptureDim, mobileCaptureDim);
+          modnetMobileCtx.imageSmoothingEnabled = true;
+          modnetMobileCtx.imageSmoothingQuality = "high";
+          modnetMobileCtx.drawImage(
+            sourceMedia as any,
+            0,
+            0,
+            vw,
+            vh,
+            Math.round(dx * mobileScale),
+            Math.round(dy * mobileScale),
+            Math.max(1, Math.round(dw * mobileScale)),
+            Math.max(1, Math.round(dh * mobileScale)),
+          );
+          const mobileImgData = modnetMobileCtx.getImageData(
+            0,
+            0,
+            mobileCaptureDim,
+            mobileCaptureDim,
+          );
+          const workerResult = await cutoutWorkerBridge.runFrame(
+            mobileImgData.data,
+            threshold,
+            feather,
+            Boolean(clipId),
+            { dx, dy, dw, dh },
+            false,
+            mobileCaptureDim,
+            mobileCaptureDim,
+            requestedInferDim,
+          );
+          workerMs = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - tW0);
+          if (workerResult?.rle) workerRle = workerResult.rle;
+          if (workerResult?.maskBitmap) workerMaskBitmap = workerResult.maskBitmap;
+          if (workerResult?.rawAlpha && workerResult.rawAlpha.length > 0) {
+            rawAlpha = workerResult.rawAlpha;
+          }
+        } else {
+          if (!modnetInputCanvas) {
+            modnetInputCanvas = document.createElement("canvas");
+            modnetInputCanvas.width = 512;
+            modnetInputCanvas.height = 512;
+            modnetInputCtx = modnetInputCanvas.getContext("2d", {
+              willReadFrequently: true,
+            });
+          }
+          if (!modnetInputCtx) return null;
+          modnetInputCtx.fillStyle = "#808080";
+          modnetInputCtx.fillRect(0, 0, 512, 512);
+          modnetInputCtx.drawImage(sourceMedia as any, 0, 0, vw, vh, dx, dy, dw, dh);
+          fallbackImgData = modnetInputCtx.getImageData(0, 0, 512, 512);
+          const workerResult = await cutoutWorkerBridge.runFrame(
+            fallbackImgData.data,
+            threshold,
+            feather,
+            Boolean(clipId),
+            { dx, dy, dw, dh },
+            true,
+          );
+          workerMs = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - tW0);
+          if (workerResult?.rle) workerRle = workerResult.rle;
+          if (workerResult?.maskBitmap) workerMaskBitmap = workerResult.maskBitmap;
+          if (workerResult?.rawAlpha && workerResult.rawAlpha.length > 0) {
+            rawAlpha = workerResult.rawAlpha;
+          }
         }
       } catch (e) {
         console.warn("[StudioCutout] Worker inference fallback:", e);
@@ -2112,6 +2349,7 @@ export async function segmentWithStudioEngine(
     lastModnetRawAlphaFrameIdx = frameIdx ?? 0;
     lastModnetRawAlphaMediaTime =
       sourceMedia instanceof HTMLVideoElement ? sourceMedia.currentTime : -1;
+    lastModnetInferDim = expectedInferDim;
   }
 
   if (workerMaskBitmap) {
@@ -2121,6 +2359,9 @@ export async function segmentWithStudioEngine(
       if (bCtx) {
         bCtx.clearRect(0, 0, bmpCanvas.width, bmpCanvas.height);
         bCtx.drawImage(workerMaskBitmap, 0, 0);
+        if (workerRle) (bmpCanvas as any)._cachedRle = workerRle;
+        const totalMs = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - perfT0);
+        console.info(`[CutoutPerf] SingleFrame total=${totalMs}ms (infer=${expectedInferDim}px, capture=${isMobileBrowserRuntime ? 384 : 512}px, bitmap=${bitmapMs}ms, worker=${workerMs}ms, backend=${cutoutWorkerBridge.getBackend() || "direct"})`);
         return bmpCanvas;
       }
     } finally {
@@ -2130,7 +2371,12 @@ export async function segmentWithStudioEngine(
 
   if (workerRle) {
     const workerCanvas = decompressRLEToCanvas(workerRle, { dx, dy, dw, dh });
-    if (workerCanvas) return workerCanvas;
+    if (workerCanvas) {
+      (workerCanvas as any)._cachedRle = workerRle;
+      const totalMs = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - perfT0);
+      console.info(`[CutoutPerf] SingleFrame total=${totalMs}ms (infer=${expectedInferDim}px, capture=${isMobileBrowserRuntime ? 384 : 512}px, rle_decode, worker=${workerMs}ms, backend=${cutoutWorkerBridge.getBackend() || "direct"})`);
+      return workerCanvas;
+    }
   }
   if (!rawAlpha) return null;
 
@@ -2302,7 +2548,17 @@ export function requestHumanSegmentation(
           if (typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined") {
             liveInFlightCount++;
             createImageBitmap(mediaElement)
-              .then((bmp) => cutoutWorkerBridge.runBitmapFrame(bmp, 0.45, 0.25, false, cropParams))
+              .then((bmp) =>
+                cutoutWorkerBridge.runBitmapFrame(
+                  bmp,
+                  0.45,
+                  0.25,
+                  false,
+                  cropParams,
+                  false,
+                  isMobileBrowserRuntime ? 160 : undefined,
+                ),
+              )
               .then(handleWorkerResult)
               .catch(() => {
                 liveInFlightCount = Math.max(0, liveInFlightCount - 1);
@@ -2498,6 +2754,7 @@ export async function processClipStudioCutout(
   threshold = 0.45,
   feather = 0.25,
   mediaType?: "video" | "photo",
+  options?: CutoutQualityOptions,
 ): Promise<boolean> {
   if (typeof document === "undefined") return false;
 
@@ -2515,12 +2772,15 @@ export async function processClipStudioCutout(
   isStudioProcessing = true;
 
   try {
-    // 1. Instant cache hit: If raw alpha tensor is already cached, recalculate in 0.1ms via Rust WASM!
+    const requestedInferDim = resolveMobileInferDim(options);
+    const expectedInferDim = requestedInferDim ?? (isMobileBrowserRuntime ? 192 : 512);
+    // 1. Instant cache hit: If raw alpha tensor is already cached at the same resolution, recalculate in 0.1ms via Rust WASM!
     if (
       clipId &&
       lastModnetRawAlpha &&
       lastModnetRawAlphaClipId === clipId &&
       lastModnetRawAlphaFrameIdx === frameIdx &&
+      lastModnetInferDim === expectedInferDim &&
       (mediaType !== "video" ||
         (lastModnetRawAlphaMediaTime >= 0 &&
           Math.abs(lastModnetRawAlphaMediaTime - frameTime) <= 0.01))
@@ -2767,6 +3027,7 @@ export async function processClipStudioCutout(
           feather,
           clipId,
           frameIdx,
+          options,
         );
       } catch (err) {
         console.warn(
@@ -2786,17 +3047,18 @@ export async function processClipStudioCutout(
     }
 
     if (maskCanvas) {
+      const precomputedRle: Uint8Array | null = (maskCanvas as any)._cachedRle ?? null;
       const cached = getPooledCanvas(maskCanvas.width, maskCanvas.height);
       const cCtx = cached.getContext("2d");
       if (cCtx) {
         cCtx.drawImage(maskCanvas, 0, 0);
-        setMaskInCache(`${clipId}_${frameIdx}`, cached);
+        setMaskInCache(`${clipId}_${frameIdx}`, cached, precomputedRle);
         const fps = clipMaskFpsMap.get(clipId) || 30;
         const sourceFrameIdx = Math.max(0, Math.round(frameTime * fps));
-        setMaskInCache(`${clipId}_src_${sourceFrameIdx}`, cached);
+        setMaskInCache(`${clipId}_src_${sourceFrameIdx}`, cached, precomputedRle);
         if (!hasFrameMask(clipId, 0) || frameIdx === 0) {
-          setMaskInCache(`${clipId}_0`, cached);
-          setMaskInCache(`${clipId}_src_0`, cached);
+          setMaskInCache(`${clipId}_0`, cached, precomputedRle);
+          setMaskInCache(`${clipId}_src_0`, cached, precomputedRle);
         }
         lastSegmentedMask = cached;
         lastSegmentedClipId = clipId;
@@ -3090,6 +3352,7 @@ export async function processVideoFrameByFrame(
   quality?: string,
   reverse = false,
   sourceMediaId?: string,
+  edgeRefine = false,
 ): Promise<number> {
   if (typeof document === "undefined") return 0;
   if (!cutoutWorkerBridge.isSupported() || !(await cutoutWorkerBridge.init())) {
@@ -3249,6 +3512,10 @@ export async function processVideoFrameByFrame(
       );
     };
 
+    const videoInferDim = resolveMobileInferDim({
+      quality: quality as "fast" | "studio" | "best" | undefined,
+      edgeRefine,
+    });
     const submitSampleInference = (
       sourceMedia: any,
       outputFrameIdx: number,
@@ -3259,22 +3526,30 @@ export async function processVideoFrameByFrame(
       }
       let inferenceSubmitted = false;
       try {
-        if (!modnetInputCanvas) {
-          modnetInputCanvas = document.createElement("canvas");
-          modnetInputCanvas.width = 512;
-          modnetInputCanvas.height = 512;
-          modnetInputCtx = modnetInputCanvas.getContext("2d", {
+        const capDim = isMobileBrowserRuntime ? 384 : 512;
+        const capScale = capDim / 512;
+        const targetCanvas = isMobileBrowserRuntime ? modnetMobileCanvas : modnetInputCanvas;
+        let targetCtx = isMobileBrowserRuntime ? modnetMobileCtx : modnetInputCtx;
+        let canvasRef = targetCanvas;
+        if (!canvasRef) {
+          canvasRef = document.createElement("canvas");
+          canvasRef.width = capDim;
+          canvasRef.height = capDim;
+          targetCtx = canvasRef.getContext("2d", {
             willReadFrequently: true,
           });
+          if (isMobileBrowserRuntime) {
+            modnetMobileCanvas = canvasRef;
+            modnetMobileCtx = targetCtx;
+          } else {
+            modnetInputCanvas = canvasRef;
+            modnetInputCtx = targetCtx;
+          }
+        } else if (canvasRef.width !== capDim || canvasRef.height !== capDim) {
+          canvasRef.width = capDim;
+          canvasRef.height = capDim;
         }
-        if (
-          modnetInputCanvas.width !== 512 ||
-          modnetInputCanvas.height !== 512
-        ) {
-          modnetInputCanvas.width = 512;
-          modnetInputCanvas.height = 512;
-        }
-        if (modnetInputCtx) {
+        if (targetCtx) {
           const curW =
             sourceMedia?.videoWidth ||
             sourceMedia?.displayWidth ||
@@ -3294,25 +3569,37 @@ export async function processVideoFrameByFrame(
             clipCropMap.set(clipId, cropParams);
             if (sourceMediaId) clipCropMap.set(sourceMediaId, cropParams);
           }
-          modnetInputCtx.fillStyle = "#808080";
-          modnetInputCtx.fillRect(0, 0, 512, 512);
-          modnetInputCtx.drawImage(
+          targetCtx.fillStyle = "#808080";
+          targetCtx.fillRect(0, 0, capDim, capDim);
+          targetCtx.imageSmoothingEnabled = true;
+          targetCtx.imageSmoothingQuality = "high";
+          targetCtx.drawImage(
             sourceMedia,
             0,
             0,
             curW,
             curH,
-            cropParams.dx,
-            cropParams.dy,
-            cropParams.dw,
-            cropParams.dh,
+            Math.round(cropParams.dx * capScale),
+            Math.round(cropParams.dy * capScale),
+            Math.max(1, Math.round(cropParams.dw * capScale)),
+            Math.max(1, Math.round(cropParams.dh * capScale)),
           );
-          const imgData = modnetInputCtx.getImageData(0, 0, 512, 512);
+          const imgData = targetCtx.getImageData(0, 0, capDim, capDim);
           if (cutoutWorkerBridge.isSupported()) {
             inferenceSubmitted = true;
             let task: Promise<void>;
             task = cutoutWorkerBridge
-              .runFrame(imgData.data, threshold, feather, outputFrameIdx === 0, cropParams)
+              .runFrame(
+                imgData.data,
+                threshold,
+                feather,
+                outputFrameIdx === 0,
+                cropParams,
+                false,
+                capDim,
+                capDim,
+                videoInferDim,
+              )
               .then((result) => {
                 if (result?.rle) {
                   const rawAlpha = result.rawAlpha;
@@ -3328,6 +3615,8 @@ export async function processVideoFrameByFrame(
                       lastModnetRawAlpha.set(rawAlpha);
                       lastModnetRawAlphaClipId = clipId;
                       lastModnetRawAlphaFrameIdx = 0;
+                      lastModnetInferDim =
+                        videoInferDim ?? (isMobileBrowserRuntime ? 192 : 512);
                     }
                   }
 
@@ -4433,6 +4722,7 @@ export async function processClipUnified(
   mode: "auto" | "chroma" = "auto",
   keyColor = "#00FF00",
   mediaType?: "video" | "photo",
+  options?: CutoutQualityOptions,
 ): Promise<boolean> {
   const effThreshold = typeof threshold === "number" ? Math.max(0, Math.min(1, threshold)) : 0.45;
   const effFeather = typeof feather === "number" ? Math.max(0, Math.min(1, feather)) : 0.25;
@@ -4452,6 +4742,7 @@ export async function processClipUnified(
       effThreshold,
       effFeather,
       mediaType,
+      options,
     );
   }
 
@@ -4460,6 +4751,7 @@ export async function processClipUnified(
 
   // Native accelerated hardware decoding & Rust cutout pipeline (iOS & Android)
   if (Platform.OS === "android" || Platform.OS === "ios") {
+    const tNative0 = Date.now();
     let maskUri: string | null = null;
     try {
       maskUri = await rustCoreBridge.processVideoFrameNative(
@@ -4472,6 +4764,7 @@ export async function processClipUnified(
         mode,
         keyColor,
       );
+      console.info(`[CutoutPerf] Native frame=${Date.now() - tNative0}ms ok=${Boolean(maskUri)}`);
     } catch (e) {
       console.warn(
         "[SelfieSegmentation] Native Rust frame cutout error; attempting fallback:",
@@ -4532,6 +4825,7 @@ export async function processVideoUnified(
   quality?: string,
   reverse = false,
   sourceMediaId?: string,
+  edgeRefine = false,
 ): Promise<number> {
   const isAuto = mode === "auto";
   const effThreshold = isAuto
@@ -4562,6 +4856,7 @@ export async function processVideoUnified(
       quality,
       reverse,
       sourceMediaId,
+      edgeRefine,
     );
   }
 

@@ -209,10 +209,20 @@ pub fn guided_filter_matting(
 
 #[inline]
 fn blend_guided_alpha(q: f32, coarse_mask: u8) -> u8 {
+    // Lock definite foreground core so internal skin highlights or dark garments never develop holes.
+    if coarse_mask >= 242 {
+        return 255;
+    }
+    // Lock definite outer background so box-filter bleed never blooms a halo beyond the transition band.
+    if coarse_mask <= 4 {
+        return 0;
+    }
     let m_norm = coarse_mask as f32 / 255.0;
-    // Rely primarily on RGB-guided q so coarse 512px spillover onto white background does not leave a halo
-    let blended = q * 0.90 + m_norm * 0.10;
-    let u = ((blended - 0.14f32) / 0.76f32).clamp(0.0, 1.0);
+    // Allow guided linear model q to trim outer spill cleanly all the way down to 0,
+    // while capping outward expansion to +0.18 above the neural probability.
+    let q_clamped = q.clamp(0.0, (m_norm + 0.18f32).min(1.0));
+    let blended = q_clamped * 0.85f32 + m_norm * 0.15f32;
+    let u = ((blended - 0.22f32) / 0.66f32).clamp(0.0, 1.0);
     let s = u * u * u * (u * (u * 6.0f32 - 15.0f32) + 10.0f32);
     ((s * 255.0f32).round() as i32).clamp(0, 255) as u8
 }
@@ -1477,5 +1487,43 @@ mod tests {
         assert_eq!(fast[(32 * w + 48) * 4 + 3], 255);
         assert!(rgba[(32 * w + 30) * 4 + 3] < 40, "Full guided pass must suppress white edge spill");
         assert!(fast[(32 * w + 30) * 4 + 3] < 60, "Fast guided pass must suppress white edge spill");
+    }
+
+    #[test]
+    fn test_guided_composite_preserves_interior_highlights_and_blocks_outer_halo() {
+        let w = 64usize;
+        let h = 64usize;
+        let mut rgba = vec![0u8; w * h * 4];
+        let mut mask = vec![0u8; w * h * 4];
+
+        for y in 0..h {
+            for x in 0..w {
+                let px = (y * w + x) * 4;
+                let is_subject = x >= 20 && x < 44 && y >= 12 && y < 56;
+                if is_subject {
+                    // Bright blue/white specular highlight on skin inside the subject
+                    let is_highlight = x >= 26 && x <= 32 && y >= 18 && y <= 24;
+                    rgba[px] = if is_highlight { 245 } else { 40 };
+                    rgba[px + 1] = if is_highlight { 245 } else { 55 };
+                    rgba[px + 2] = if is_highlight { 255 } else { 90 };
+                    rgba[px + 3] = 255;
+                    mask[px + 3] = 255;
+                } else {
+                    rgba[px] = 175;
+                    rgba[px + 1] = 175;
+                    rgba[px + 2] = 225;
+                    rgba[px + 3] = 255;
+                    mask[px + 3] = 0;
+                }
+            }
+        }
+
+        guided_composite_and_defringe(&mut rgba, &mask, w, h, 7, 1e-4, 1);
+
+        // Specular highlight inside solid core must remain 100% opaque (zero forehead holes)
+        assert_eq!(rgba[(21 * w + 29) * 4 + 3], 255);
+        // Exterior background outside the mask must remain 100% transparent (zero outer halo dilation)
+        assert_eq!(rgba[(21 * w + 18) * 4 + 3], 0);
+        assert_eq!(rgba[(10 * w + 30) * 4 + 3], 0);
     }
 }
