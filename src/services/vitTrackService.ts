@@ -42,6 +42,7 @@ const HANNING_WINDOW = (() => {
 
 export type VitTrackModelStatus =
   | "idle"
+  | "needs_download"
   | "checking"
   | "downloading"
   | "ready"
@@ -50,8 +51,13 @@ export type VitTrackModelStatus =
 export interface VitTrackModelState {
   status: VitTrackModelStatus;
   progress: number; // 0..100
+  downloadedBytes?: number;
+  totalBytes?: number;
   error?: string;
 }
+
+const CACHE_NAME = "fastart-ai-models-v1";
+const APPROX_MODEL_BYTES = 715_000;
 
 export interface VitTrackResult {
   cx: number;
@@ -132,6 +138,75 @@ async function getOrt(): Promise<any> {
   });
 }
 
+async function loadSessionFromBytes(modelBytes: Uint8Array): Promise<boolean> {
+  const ort = await getOrt();
+  if (!ort) {
+    updateModelState({
+      status: "error",
+      progress: 0,
+      error: "ONNX Runtime failed to load",
+    });
+    return false;
+  }
+  if (ort?.env?.wasm) {
+    ort.env.logLevel = "error";
+    ort.env.wasm.wasmPaths = resolveAssetUrl("/onnxruntime/");
+  }
+  const session = await ort.InferenceSession.create(modelBytes, {
+    executionProviders: ["wasm"],
+    graphOptimizationLevel: "all",
+  });
+  cachedSession = session;
+  updateModelState({
+    status: "ready",
+    progress: 100,
+    downloadedBytes: modelBytes.byteLength,
+    totalBytes: modelBytes.byteLength,
+  });
+  return true;
+}
+
+export async function checkVitTrackModelAvailability(): Promise<boolean> {
+  if (Platform.OS !== "web" || typeof window === "undefined") return false;
+  if (cachedSession) {
+    if (modelState.status !== "ready") {
+      updateModelState({ status: "ready", progress: 100 });
+    }
+    return true;
+  }
+  if (sessionPromise) return sessionPromise;
+
+  try {
+    updateModelState({ status: "checking", progress: 10 });
+    const modelUrl = resolveAssetUrl(MODEL_URL);
+    if (typeof caches !== "undefined" && typeof caches.open === "function") {
+      const cache = await caches.open(CACHE_NAME);
+      const cachedResp = await cache.match(modelUrl);
+      if (cachedResp && cachedResp.ok) {
+        const buf = await cachedResp.arrayBuffer();
+        if (buf.byteLength >= 500_000) {
+          return await loadSessionFromBytes(new Uint8Array(buf));
+        }
+      }
+    }
+    updateModelState({
+      status: "needs_download",
+      progress: 0,
+      downloadedBytes: 0,
+      totalBytes: APPROX_MODEL_BYTES,
+    });
+    return false;
+  } catch {
+    updateModelState({
+      status: "needs_download",
+      progress: 0,
+      downloadedBytes: 0,
+      totalBytes: APPROX_MODEL_BYTES,
+    });
+    return false;
+  }
+}
+
 export async function initVitTrack(forceRetry = false): Promise<boolean> {
   if (Platform.OS !== "web" || typeof window === "undefined") return false;
   if (cachedSession) {
@@ -145,29 +220,34 @@ export async function initVitTrack(forceRetry = false): Promise<boolean> {
 
   sessionPromise = (async () => {
     try {
-      updateModelState({ status: "checking", progress: 5 });
-      const ort = await getOrt();
-      if (!ort) {
-        updateModelState({
-          status: "error",
-          progress: 0,
-          error: "ONNX Runtime failed to load",
-        });
-        return false;
-      }
-      if (ort?.env?.wasm) {
-        ort.env.logLevel = "error";
-        ort.env.wasm.wasmPaths = resolveAssetUrl("/onnxruntime/");
+      updateModelState({
+        status: "downloading",
+        progress: 8,
+        downloadedBytes: 0,
+        totalBytes: APPROX_MODEL_BYTES,
+      });
+      const modelUrl = resolveAssetUrl(MODEL_URL);
+
+      // Check cache first
+      if (typeof caches !== "undefined" && typeof caches.open === "function") {
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          const cachedResp = await cache.match(modelUrl);
+          if (cachedResp && cachedResp.ok) {
+            const buf = await cachedResp.arrayBuffer();
+            if (buf.byteLength >= 500_000) {
+              return await loadSessionFromBytes(new Uint8Array(buf));
+            }
+          }
+        } catch {}
       }
 
-      updateModelState({ status: "downloading", progress: 10 });
-      const modelUrl = resolveAssetUrl(MODEL_URL);
       const resp = await fetch(modelUrl);
       if (!resp.ok) {
         throw new Error(`HTTP ${resp.status}`);
       }
 
-      const contentLength = Number(resp.headers.get("content-length") || 0);
+      const contentLength = Number(resp.headers.get("content-length") || APPROX_MODEL_BYTES);
       let modelBytes: Uint8Array;
 
       if (resp.body && typeof resp.body.getReader === "function") {
@@ -182,7 +262,12 @@ export async function initVitTrack(forceRetry = false): Promise<boolean> {
             received += value.byteLength;
             if (contentLength > 0) {
               const pct = Math.min(92, Math.round(10 + (received / contentLength) * 82));
-              updateModelState({ status: "downloading", progress: pct });
+              updateModelState({
+                status: "downloading",
+                progress: pct,
+                downloadedBytes: received,
+                totalBytes: contentLength,
+              });
             }
           }
         }
@@ -197,14 +282,26 @@ export async function initVitTrack(forceRetry = false): Promise<boolean> {
         modelBytes = new Uint8Array(buf);
       }
 
-      updateModelState({ status: "downloading", progress: 95 });
-      const session = await ort.InferenceSession.create(modelBytes, {
-        executionProviders: ["wasm"],
-        graphOptimizationLevel: "all",
+      // Persist in Cache Storage for instant offline reuse
+      if (typeof caches !== "undefined" && typeof caches.open === "function") {
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(
+            modelUrl,
+            new Response(modelBytes.buffer.slice(0) as ArrayBuffer, {
+              headers: { "Content-Type": "application/octet-stream" },
+            }),
+          );
+        } catch {}
+      }
+
+      updateModelState({
+        status: "downloading",
+        progress: 96,
+        downloadedBytes: modelBytes.byteLength,
+        totalBytes: modelBytes.byteLength,
       });
-      cachedSession = session;
-      updateModelState({ status: "ready", progress: 100 });
-      return true;
+      return await loadSessionFromBytes(modelBytes);
     } catch (err: any) {
       console.warn("[VitTrack] Could not initialize vittrack.onnx:", err);
       updateModelState({

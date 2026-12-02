@@ -25,6 +25,7 @@ import { THEME_COLORS } from "../../constants/designConstants";
 import { ModalHeader } from "../Common/ModalHeader";
 import { pauseActiveVideoRenderer, setMotionTrackingActive } from "../../utils/videoRenderer";
 import {
+  checkVitTrackModelAvailability,
   initVitTrack,
   subscribeVitTrackStatus,
   VitTrackModelState,
@@ -138,9 +139,15 @@ export default function MotionTrackingModal({
   useEffect(() => {
     if (!visible || Platform.OS !== "web") return;
     const unsub = subscribeVitTrackStatus(setAiModelState);
-    void initVitTrack(false);
+    void checkVitTrackModelAvailability();
     return unsub;
   }, [visible]);
+
+  const isWeb = Platform.OS === "web";
+  const isModelReady = !isWeb || aiModelState.status === "ready";
+  const isModelNeedsDownload = isWeb && (aiModelState.status === "needs_download" || aiModelState.status === "idle");
+  const isModelBusy = isWeb && (aiModelState.status === "checking" || aiModelState.status === "downloading");
+  const isModelError = isWeb && aiModelState.status === "error";
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const lastInitKeyRef = useRef<string>("");
@@ -746,33 +753,67 @@ export default function MotionTrackingModal({
         contentContainerStyle={styles.sheetBodyContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* AI Model Download / Error Banner (only visible when downloading or failed) */}
-        {Platform.OS === "web" &&
-          (aiModelState.status === "checking" || aiModelState.status === "downloading") && (
-            <View style={styles.modelStatusBanner}>
-              <View style={styles.modelStatusRow}>
-                <ActivityIndicator size="small" color="#00E5FF" />
-                <Text style={styles.modelStatusText}>
-                  Downloading AI Tracking Model ({aiModelState.progress}%)…
+        {/* Cutout-style AI Model Download Gate: show Download prompt until model is ready */}
+        {isModelNeedsDownload && (
+          <View style={styles.modelDownloadCard}>
+            <View style={styles.modelDownloadHeader}>
+              <View style={styles.modelDownloadIconBadge}>
+                <Ionicons name="sparkles" size={14} color="#00E5FF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={styles.modelTitleRow}>
+                  <Text style={styles.modelDownloadTitle}>On-Device AI Tracking Model</Text>
+                  <View style={styles.modelSizePill}>
+                    <Text style={styles.modelSizePillText}>~700 KB</Text>
+                  </View>
+                </View>
+                <Text style={styles.modelDownloadSubtitle}>
+                  Download once to enable precision AI object, face, and motion tracking.
                 </Text>
               </View>
-              <View style={styles.modelProgressTrack}>
-                <View
-                  style={[
-                    styles.modelProgressFill,
-                    { width: `${Math.max(8, aiModelState.progress)}%` },
-                  ]}
-                />
-              </View>
             </View>
-          )}
+            <TouchableOpacity
+              onPress={() => void initVitTrack(true)}
+              style={styles.modelDownloadBtn}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Download AI Tracking Model"
+            >
+              <Ionicons name="cloud-download-outline" size={14} color="#000000" />
+              <Text style={styles.modelDownloadBtnText}>Download AI Model (~700 KB)</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
-        {Platform.OS === "web" && aiModelState.status === "error" && (
+        {/* AI Model Download / Init Progress Card */}
+        {isModelBusy && (
+          <View style={styles.modelStatusBanner}>
+            <View style={styles.modelStatusRow}>
+              <ActivityIndicator size="small" color="#00E5FF" />
+              <Text style={styles.modelStatusText}>
+                {aiModelState.status === "checking"
+                  ? "Checking Local AI Model…"
+                  : `Downloading AI Tracking Model (${aiModelState.progress}%)…`}
+              </Text>
+            </View>
+            <View style={styles.modelProgressTrack}>
+              <View
+                style={[
+                  styles.modelProgressFill,
+                  { width: `${Math.max(8, aiModelState.progress)}%` },
+                ]}
+              />
+            </View>
+          </View>
+        )}
+
+        {/* Error Card with Retry */}
+        {isModelError && (
           <View style={styles.modelErrorBanner}>
             <View style={styles.modelStatusRow}>
-              <Ionicons name="cloud-download-outline" size={14} color="#F59E0B" />
+              <Ionicons name="warning-outline" size={14} color="#F59E0B" />
               <Text style={styles.modelErrorText} numberOfLines={2}>
-                AI model not loaded. Using fast fallback tracker.
+                {aiModelState.error || "Could not load AI Tracking model."}
               </Text>
             </View>
             <TouchableOpacity
@@ -785,6 +826,9 @@ export default function MotionTrackingModal({
           </View>
         )}
 
+        {/* Tracking Controls & Options (available once AI model is ready) */}
+        {isModelReady && (
+          <>
         {/* Scanning Progress HUD when active */}
         {isScanning ? (
           <View style={styles.scanningCard}>
@@ -1379,6 +1423,8 @@ export default function MotionTrackingModal({
             </View>
           )}
         </View>
+          </>
+        )}
 
         <View style={{ height: 20 }} />
       </ScrollView>
@@ -1387,6 +1433,69 @@ export default function MotionTrackingModal({
 }
 
 const styles = StyleSheet.create({
+  modelDownloadCard: {
+    backgroundColor: "#141418",
+    borderWidth: 1,
+    borderColor: "rgba(0, 229, 255, 0.25)",
+    borderRadius: 12,
+    padding: 12,
+    gap: 10,
+    marginBottom: 8,
+  },
+  modelDownloadHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  modelDownloadIconBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: "rgba(0, 229, 255, 0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modelTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 2,
+  },
+  modelDownloadTitle: {
+    color: "#FFFFFF",
+    fontSize: 12.5,
+    fontWeight: "600",
+  },
+  modelSizePill: {
+    backgroundColor: "rgba(0, 229, 255, 0.14)",
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+  },
+  modelSizePillText: {
+    color: "#00E5FF",
+    fontSize: 9.5,
+    fontWeight: "600",
+  },
+  modelDownloadSubtitle: {
+    color: "#8E8E93",
+    fontSize: 10.5,
+    lineHeight: 14,
+  },
+  modelDownloadBtn: {
+    height: 36,
+    borderRadius: 9,
+    backgroundColor: "#00E5FF",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  modelDownloadBtnText: {
+    color: "#000000",
+    fontSize: 12,
+    fontWeight: "700",
+  },
   modelStatusBanner: {
     backgroundColor: "rgba(0, 229, 255, 0.08)",
     borderWidth: 1,
