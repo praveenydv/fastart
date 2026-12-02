@@ -653,8 +653,8 @@ class RustCoreBridgeService {
         try {
           // Attempt loading WASM binary from static public directory
           // Resolve with base path support for GitHub Pages / subpaths
-          const wasmUrl = resolveAssetUrl("/wasm/fastart_wasm.wasm?v=31");
-          const fallbackOriginUrl = new URL("/wasm/fastart_wasm.wasm?v=21", window.location.origin).toString();
+          const wasmUrl = resolveAssetUrl("/wasm/fastart_wasm.wasm?v=34");
+          const fallbackOriginUrl = new URL("/wasm/fastart_wasm.wasm?v=34", window.location.origin).toString();
           const candidates = Array.from(new Set([wasmUrl, fallbackOriginUrl]));
           for (const wasmUrl of candidates) {
             try {

@@ -236,6 +236,18 @@ function Player({
   const canvasBufferWidth = Math.round(canvasWidth * dpr);
   const canvasBufferHeight = Math.round(canvasHeight * dpr);
 
+  // Freeze HTML5 <canvas> backing dimensions while actively drag-resizing so mutating
+  // width/height attributes does not wipe the painted frame to black; CSS scales cleanly at 60fps.
+  const stableBufferDimsRef = useRef<{ w: number; h: number }>({
+    w: canvasBufferWidth,
+    h: canvasBufferHeight,
+  });
+  if (!isResizing || stableBufferDimsRef.current.w <= 0 || stableBufferDimsRef.current.h <= 0) {
+    stableBufferDimsRef.current = { w: canvasBufferWidth, h: canvasBufferHeight };
+  }
+  const activeCanvasBufferWidth = stableBufferDimsRef.current.w;
+  const activeCanvasBufferHeight = stableBufferDimsRef.current.h;
+
   const targetRatio = useMemo(() => {
     const ratioMap: Record<string, number> = {
       "9:16": 9 / 16,
@@ -254,8 +266,8 @@ function Player({
     isPlaying,
     boxWidth,
     canvasHeight,
-    canvasBufferWidth,
-    canvasBufferHeight,
+    canvasBufferWidth: activeCanvasBufferWidth,
+    canvasBufferHeight: activeCanvasBufferHeight,
     isResizing,
   });
 
@@ -493,6 +505,50 @@ function Player({
     return set;
   }, [project.tracks.video]);
 
+  // Map contiguous split segments of the same source media to one continuity key so native
+  // VideoView/AVPlayer stays mounted and keeps decoding smoothly across split cuts.
+  const splitContinuityKeyById = useMemo(() => {
+    const map = new Map<string, string>();
+    const vids = project.tracks.video || [];
+    if (vids.length <= 1) return map;
+    const byTrack = new Map<number, typeof vids>();
+    for (const clip of vids) {
+      const trk = clip.trackIndex || 0;
+      const arr = byTrack.get(trk);
+      if (arr) arr.push(clip);
+      else byTrack.set(trk, [clip]);
+    }
+    for (const arr of byTrack.values()) {
+      const sorted = [...arr].sort((a, b) => a.startTime - b.startTime);
+      let chainKey = sorted[0]?.id || "";
+      if (chainKey) map.set(chainKey, chainKey);
+      for (let i = 1; i < sorted.length; i++) {
+        const prev = sorted[i - 1];
+        const cur = sorted[i];
+        const prevEnd = prev.startTime + prev.duration;
+        const prevSpeed = Math.max(0.1, Math.min(16, prev.speed || 1));
+        const curSpeed = Math.max(0.1, Math.min(16, cur.speed || 1));
+        const expectedTrimIn = (prev.trimIn || 0) + prev.duration * prevSpeed;
+        const transType = prev.transition?.type;
+        const hasTransition = Boolean(transType && transType !== "none" && transType !== "cut");
+        const isContinuous =
+          !hasTransition &&
+          prev.type === "video" &&
+          cur.type === "video" &&
+          Boolean(cur.url && cur.url === prev.url) &&
+          Boolean(cur.reverse) === Boolean(prev.reverse) &&
+          Math.abs(curSpeed - prevSpeed) < 0.01 &&
+          Math.abs(cur.startTime - prevEnd) <= 0.04 &&
+          Math.abs((cur.trimIn || 0) - expectedTrimIn) <= 0.08;
+        if (!isContinuous) {
+          chainKey = cur.id;
+        }
+        map.set(cur.id, chainKey);
+      }
+    }
+    return map;
+  }, [project.tracks.video]);
+
   // Visible active videos (strictly within active playback interval, used for transform & overlays)
   const activeVideos = useMemo(() => {
     const vids = project.tracks.video;
@@ -579,10 +635,25 @@ function Player({
       const pixels = (clip.width || clip.naturalWidth || 0) * (clip.height || clip.naturalHeight || 0);
       return active && clip.type !== "photo" && pixels >= 3840 * 2160;
     });
-    const decoderBudget = activeHas4KSource ? 2 : 3;
-    const bufferedVideoDecoders = filtered
-      .filter((clip) => clip.type !== "photo")
-      .slice(0, decoderBudget);
+    const activeVideoCount = filtered.filter(
+      (clip) =>
+        clip.type !== "photo" &&
+        currentTime >= clip.startTime &&
+        currentTime <= clip.startTime + clip.duration,
+    ).length;
+    const decoderBudget = activeHas4KSource ? 2 : activeVideoCount >= 2 ? 3 : 2;
+    const bufferedVideoDecodersRaw = filtered
+      .filter((clip) => clip.type !== "photo");
+    // Deduplicate contiguous split segments sharing the same continuity key (active wins over tail/upcoming)
+    const seenContinuityKeys = new Set<string>();
+    const bufferedVideoDecoders: typeof bufferedVideoDecodersRaw = [];
+    for (const clip of bufferedVideoDecodersRaw) {
+      const cKey = splitContinuityKeyById.get(clip.id) || clip.id;
+      if (seenContinuityKeys.has(cKey)) continue;
+      seenContinuityKeys.add(cKey);
+      bufferedVideoDecoders.push(clip);
+      if (bufferedVideoDecoders.length >= decoderBudget) break;
+    }
     const activePhotos = filtered.filter((clip) =>
       clip.type === "photo" && currentTime >= clip.startTime && currentTime <= clip.startTime + clip.duration,
     );
@@ -598,7 +669,7 @@ function Player({
     const stable = stabilizeArrayRef(prevBufferedVideosRef.current, next);
     prevBufferedVideosRef.current = stable;
     return stable;
-  }, [project.tracks.video, videoIndex, currentTime, adjacentNextClipIds]);
+  }, [project.tracks.video, videoIndex, currentTime, adjacentNextClipIds, splitContinuityKeyById]);
 
   const activeEffects = useMemo(() => {
     const trackEffs = queryTimedIntervalIndex(effectIndex, currentTime - 0.005, currentTime + 0.005).filter(
@@ -959,8 +1030,8 @@ function Player({
           {Platform.OS === "web" ? (
             <canvas
               ref={canvasRef as any}
-              width={canvasBufferWidth}
-              height={canvasBufferHeight}
+              width={activeCanvasBufferWidth}
+              height={activeCanvasBufferHeight}
               style={{
                 width: "100%",
                 height: "100%",
@@ -990,6 +1061,7 @@ function Player({
                 getItemBaseDimensions={getItemDimsHelper}
                 getInterpolatedTransform={getInterpolatedTransform}
                 adjacentNextClipIds={adjacentNextClipIds}
+                splitContinuityKeyById={splitContinuityKeyById}
               />
             </>
           )}

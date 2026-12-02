@@ -27,7 +27,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
       appearance: none;
       width: 100%;
       height: 18px;
-      touch-action: pan-x;
+      touch-action: pan-y;
       background-color: transparent !important;
       background-repeat: no-repeat !important;
       background-size: 100% 2px !important;
@@ -40,6 +40,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
     @media (pointer: coarse) {
       .capcut-thin-slider {
         height: 28px;
+        pointer-events: none;
       }
       .capcut-thin-slider::-webkit-slider-thumb {
         width: 16px !important;
@@ -205,13 +206,39 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
   const throttleTimerRef = useRef<any>(null);
 
   const inputRef = useRef<any>(null);
+  const webTrackRef = useRef<any>(null);
+  const [nativeDragStartVal, setNativeDragStartVal] = useState<number | null>(null);
+  const touchRafRef = useRef<number | null>(null);
+  const touchStateRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    rectLeft: number;
+    rectWidth: number;
+    intent: 'undecided' | 'drag' | 'scroll';
+    lastVal: number;
+    latestClientX: number;
+  }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    rectLeft: 0,
+    rectWidth: 0,
+    intent: 'undecided',
+    lastVal: localVal,
+    latestClientX: 0,
+  });
 
-  // Clean up any pending throttle timer on unmount
+  // Clean up any pending throttle timer or touch RAF on unmount
   useEffect(() => {
     return () => {
       if (throttleTimerRef.current) {
         clearTimeout(throttleTimerRef.current);
         throttleTimerRef.current = null;
+      }
+      if (touchRafRef.current !== null) {
+        cancelAnimationFrame(touchRafRef.current);
+        touchRafRef.current = null;
       }
     };
   }, []);
@@ -343,6 +370,11 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
 
   const handleReset = () => {
     if (disabled) return;
+    isDraggingRef.current = false;
+    if (throttleTimerRef.current) {
+      clearTimeout(throttleTimerRef.current);
+      throttleTimerRef.current = null;
+    }
     if (onReset) {
       onReset();
     } else if (defaultValue !== undefined) {
@@ -431,8 +463,131 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
       step && step > 0 ? step : precision > 0 ? Math.pow(10, -precision) : 1;
     const fillColor = accentColor || '#FFFFFF';
 
+    const computeTouchValue = (clientX: number, rectLeft?: number, rectWidth?: number): number => {
+      let left = rectLeft ?? 0;
+      let width = rectWidth ?? 0;
+      if (width <= 0) {
+        const el = webTrackRef.current;
+        if (!el || typeof el.getBoundingClientRect !== 'function') return localVal;
+        const rect = el.getBoundingClientRect();
+        if (!rect || rect.width <= 0) return localVal;
+        left = rect.left;
+        width = rect.width;
+      }
+      const ratio = Math.max(0, Math.min(1, (clientX - left) / width));
+      return snapToStep(min + ratio * (max - min), min, max, step, precision);
+    };
+
     return (
-      <View style={styles.sliderTrackContainer}>
+      <View
+        ref={webTrackRef}
+        style={[
+          styles.sliderTrackContainer,
+          Platform.OS === 'web' ? ({ touchAction: 'pan-y' } as any) : null,
+        ]}
+        {...(Platform.OS === 'web'
+          ? {
+              onTouchStart: (e: any) => {
+                if (disabled) return;
+                const touch = e.nativeEvent?.touches?.[0] || e.touches?.[0];
+                if (!touch) return;
+                const rect =
+                  webTrackRef.current &&
+                  typeof webTrackRef.current.getBoundingClientRect === 'function'
+                    ? webTrackRef.current.getBoundingClientRect()
+                    : null;
+                touchStateRef.current = {
+                  active: true,
+                  startX: touch.clientX,
+                  startY: touch.clientY,
+                  rectLeft: rect?.left ?? 0,
+                  rectWidth: rect?.width ?? 0,
+                  intent: 'undecided',
+                  lastVal: localVal,
+                  latestClientX: touch.clientX,
+                };
+              },
+              onTouchMove: (e: any) => {
+                const st = touchStateRef.current;
+                if (!st.active || disabled || st.intent === 'scroll') return;
+                const touch = e.nativeEvent?.touches?.[0] || e.touches?.[0];
+                if (!touch) return;
+                st.latestClientX = touch.clientX;
+                const dx = touch.clientX - st.startX;
+                const dy = touch.clientY - st.startY;
+                if (st.intent === 'undecided') {
+                  if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+                  if (Math.abs(dy) >= Math.abs(dx)) {
+                    st.intent = 'scroll';
+                    return;
+                  }
+                  st.intent = 'drag';
+                  isDraggingRef.current = true;
+                  onDragStart?.();
+                }
+                if (touchRafRef.current === null) {
+                  touchRafRef.current = requestAnimationFrame(() => {
+                    touchRafRef.current = null;
+                    const cur = touchStateRef.current;
+                    if (!cur.active || cur.intent !== 'drag') return;
+                    const nextVal = computeTouchValue(
+                      cur.latestClientX,
+                      cur.rectLeft,
+                      cur.rectWidth,
+                    );
+                    if (nextVal !== cur.lastVal) {
+                      cur.lastVal = nextVal;
+                      handleSliderChange(nextVal);
+                    }
+                  });
+                }
+              },
+              onTouchEnd: (e: any) => {
+                if (touchRafRef.current !== null) {
+                  cancelAnimationFrame(touchRafRef.current);
+                  touchRafRef.current = null;
+                }
+                const st = touchStateRef.current;
+                if (!st.active) return;
+                st.active = false;
+                if (st.intent === 'scroll' || disabled) return;
+                if (st.intent === 'undecided') {
+                  const touch =
+                    e.nativeEvent?.changedTouches?.[0] || e.changedTouches?.[0];
+                  if (touch) {
+                    const tappedVal = computeTouchValue(
+                      touch.clientX,
+                      st.rectLeft,
+                      st.rectWidth,
+                    );
+                    handleSliderChange(tappedVal);
+                    handleSliderComplete(tappedVal);
+                  }
+                } else {
+                  const finalVal = computeTouchValue(
+                    st.latestClientX,
+                    st.rectLeft,
+                    st.rectWidth,
+                  );
+                  st.lastVal = finalVal;
+                  handleSliderComplete(finalVal);
+                }
+              },
+              onTouchCancel: () => {
+                if (touchRafRef.current !== null) {
+                  cancelAnimationFrame(touchRafRef.current);
+                  touchRafRef.current = null;
+                }
+                touchStateRef.current.active = false;
+                touchStateRef.current.intent = 'scroll';
+                if (isDraggingRef.current) {
+                  isDraggingRef.current = false;
+                  onDragEnd?.();
+                }
+              },
+            }
+          : {})}
+      >
         <input
           type="range"
           className="capcut-thin-slider"
@@ -442,10 +597,6 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
           value={localVal}
           disabled={disabled}
           onMouseDown={() => {
-            isDraggingRef.current = true;
-            onDragStart?.();
-          }}
-          onTouchStart={() => {
             isDraggingRef.current = true;
             onDragStart?.();
           }}
@@ -465,15 +616,11 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
             const raw = parseFloat(e.target.value);
             handleSliderComplete(!isNaN(raw) ? raw : undefined);
           }}
-          onTouchEnd={(e: any) => {
-            const raw = parseFloat(e.target.value);
-            handleSliderComplete(!isNaN(raw) ? raw : undefined);
-          }}
           style={
             {
               width: "100%",
               cursor: disabled ? "not-allowed" : "pointer",
-              touchAction: "pan-x",
+              touchAction: "pan-y",
               backgroundImage: `linear-gradient(to right, ${fillColor} 0%, ${fillColor} ${rangePercent}%, #27272A ${rangePercent}%, #27272A 100%)`,
               backgroundRepeat: "no-repeat",
               backgroundSize: "100% 2px",
@@ -494,7 +641,7 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
     <View style={styles.sliderTrackContainer}>
       <Slider
         style={styles.nativeSlider}
-        value={localVal}
+        value={nativeDragStartVal !== null ? nativeDragStartVal : localVal}
         minimumValue={min}
         maximumValue={max}
         step={step}
@@ -502,8 +649,9 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
         maximumTrackTintColor="#27272A"
         thumbTintColor="#FFFFFF"
         disabled={disabled}
-        tapToSeek={true}
+        tapToSeek={false}
         onSlidingStart={() => {
+          setNativeDragStartVal(localVal);
           isDraggingRef.current = true;
           onDragStart?.();
         }}
@@ -511,6 +659,7 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
           handleSliderChange(val);
         }}
         onSlidingComplete={(val) => {
+          setNativeDragStartVal(null);
           handleSliderComplete(val);
         }}
       />
@@ -533,7 +682,7 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel="Decrease"
         >
-          <Ionicons name="remove" size={12} color="#E4E4E7" />
+          <Ionicons name="remove" size={14} color="#E4E4E7" />
         </TouchableOpacity>
 
         <View style={{ flex: 1, marginHorizontal: 2 }}>{renderSliderTrack()}</View>
@@ -543,10 +692,10 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
           onPress={() => handleStepDelta(step)}
           disabled={disabled || value >= max}
           activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
           accessibilityLabel="Increase"
         >
-          <Ionicons name="add" size={12} color="#E4E4E7" />
+          <Ionicons name="add" size={14} color="#E4E4E7" />
         </TouchableOpacity>
       </View>
     );
@@ -585,10 +734,11 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
             <TouchableOpacity
               onPress={handleReset}
               style={styles.tinyResetBtn}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityLabel="Reset"
+              accessibilityRole="button"
             >
-              <Ionicons name="refresh" size={11} color="#FFFFFF" />
+              <Ionicons name="refresh" size={12} color="#FFFFFF" />
             </TouchableOpacity>
           ) : null}
           {renderSmallInput()}
@@ -614,11 +764,15 @@ export const CompactSliderInput: React.FC<CompactSliderInputProps> = ({
             <TouchableOpacity
               onPress={handleReset}
               style={styles.resetBadgeBtn}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              pointerEvents="box-only"
               accessibilityLabel="Reset to default"
+              accessibilityRole="button"
             >
-              <Ionicons name="refresh" size={10} color="#FFFFFF" />
-              <Text style={styles.resetBadgeText}>Reset</Text>
+              <Ionicons name="refresh" size={11} color="#FFFFFF" />
+              <Text style={styles.resetBadgeText} selectable={false}>
+                Reset
+              </Text>
             </TouchableOpacity>
           ) : null}
           {renderSmallInput()}
@@ -649,6 +803,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 4,
+    zIndex: 2,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -659,7 +814,8 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
+    zIndex: 2,
   },
   inlineLabelBox: {
     flexDirection: 'row',
@@ -685,7 +841,8 @@ const styles = StyleSheet.create({
   },
   sliderRow: {
     width: '100%',
-    marginTop: 1,
+    marginTop: 2,
+    zIndex: 1,
   },
   trackWithSteppersRow: {
     flexDirection: 'row',
@@ -694,23 +851,25 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   stepperBtn: {
-    width: 17,
-    height: 17,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    width: 24,
+    height: 24,
+    borderRadius: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   inlineSliderFlex: {
     flex: 1,
+    zIndex: 1,
   },
   inlineRightControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
     flexShrink: 0,
+    zIndex: 2,
   },
   // Small size numeric input box
   inputWrapper: {
@@ -756,26 +915,33 @@ const styles = StyleSheet.create({
     height: 22,
   },
   tinyResetBtn: {
-    padding: 2,
-    borderRadius: 3,
+    minWidth: 22,
+    minHeight: 22,
+    padding: 3,
+    borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
     borderColor: '#00E5FF',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   resetBadgeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 3,
+    justifyContent: 'center',
+    gap: 3,
+    minHeight: 24,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 4,
     backgroundColor: '#18181A',
     borderWidth: 1,
     borderColor: '#00E5FF',
+    zIndex: 3,
   },
   resetBadgeText: {
     color: '#FFFFFF',
-    fontSize: 8.5,
+    fontSize: 9.5,
     fontWeight: '600',
   },
   hintText: {

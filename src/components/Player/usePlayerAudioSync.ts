@@ -81,10 +81,13 @@ export function usePlayerAudioSync({
   }>({});
   const wasPlayingRef = useRef<boolean>(false);
   const pauseTimestampRef = useRef<number>(0);
+  const pausedAudioAlignTimerRef = useRef<any>(null);
 
   // 1. Memoize sound sources (audio tracks + video tracks with detected audio)
   const allSoundSources = useMemo(() => {
-    const rawAudioClips = (project.tracks.audio || []).map((a) => ({
+    const rawAudioClips = (project.tracks.audio || [])
+      .filter((a) => !(a as any).muted && (a.volume === undefined || a.volume > 0))
+      .map((a) => ({
       id: a.id,
       sourceClipId: a.id,
       url: a.url,
@@ -104,7 +107,15 @@ export function usePlayerAudioSync({
     }));
 
     const videoAudioClips = (project.tracks.video || [])
-      .filter((v) => v.type === "video" && !v.isEnding && Boolean(v.url) && mediaHasAudioTrack(v))
+      .filter(
+        (v) =>
+          v.type === "video" &&
+          !v.isEnding &&
+          Boolean(v.url) &&
+          !v.muted &&
+          (v.volume === undefined || v.volume > 0) &&
+          mediaHasAudioTrack(v),
+      )
       .map((v) => ({
         id: `vid-audio-${v.id}`,
         sourceClipId: v.id,
@@ -124,10 +135,42 @@ export function usePlayerAudioSync({
         isVoiceover: false,
       }));
 
-    const rawSources = [...rawAudioClips, ...videoAudioClips];
-    return rawSources.map((clip) => {
+    const rawSources = [...rawAudioClips, ...videoAudioClips].sort(
+      (a, b) => (a.isFromVideo === b.isFromVideo ? a.startTime - b.startTime : a.isFromVideo ? 1 : -1),
+    );
+    // Coalesce contiguous split audio segments that share identical playback parameters
+    // so <audio> plays seamlessly across split boundaries without pausing, seeking, or popping.
+    const mergedSources: typeof rawSources = [];
+    for (const seg of rawSources) {
+      const prev = mergedSources[mergedSources.length - 1];
+      const prevSpeed = Math.max(0.1, prev?.speed || 1);
+      const segSpeed = Math.max(0.1, seg.speed || 1);
+      const prevEnd = prev ? prev.startTime + prev.duration : -1;
+      const expectedTrimIn = prev ? (prev.trimIn || 0) + prev.duration * prevSpeed : -1;
+      const canMerge =
+        Boolean(prev) &&
+        prev.isFromVideo === seg.isFromVideo &&
+        prev.url === seg.url &&
+        prev.denoise === seg.denoise &&
+        prev.voiceEffect === seg.voiceEffect &&
+        !prev.speedCurve &&
+        !seg.speedCurve &&
+        Math.abs(prevSpeed - segSpeed) < 0.01 &&
+        Math.abs((prev.volume ?? 1) - (seg.volume ?? 1)) < 0.01 &&
+        prev.fadeOut === 0 &&
+        seg.fadeIn === 0 &&
+        Math.abs(seg.startTime - prevEnd) <= 0.04 &&
+        Math.abs((seg.trimIn || 0) - expectedTrimIn) <= 0.08;
+      if (canMerge && prev) {
+        prev.duration = Number((prev.duration + seg.duration).toFixed(3));
+        prev.fadeOut = seg.fadeOut;
+      } else {
+        mergedSources.push({ ...seg });
+      }
+    }
+    return mergedSources.map((clip) => {
       const clipEnd = clip.startTime + clip.duration;
-      const hasAdjacentAudio = rawSources.some(
+      const hasAdjacentAudio = mergedSources.some(
         (other) =>
           other.id !== clip.id &&
           other.url === clip.url &&
@@ -197,6 +240,7 @@ export function usePlayerAudioSync({
           delete audioNodesRef.current[clip.id];
         }
         el = new Audio();
+        el.preload = "metadata";
         el.loop = false;
         globalActiveAudioElements.add(el);
         (el as any)._fastartUrl = clip.url;
@@ -505,10 +549,9 @@ export function usePlayerAudioSync({
 
       if (playing && isInside) {
         const audioOffset = (syncTime - clipStart) * effSpeed + (clip.trimIn || 0);
-        if (el.paused || Math.abs(el.currentTime - audioOffset) > 0.25) {
-          if (Math.abs(el.currentTime - audioOffset) > 0.04) {
-            el.currentTime = Math.max(0, audioOffset);
-          }
+        const drift = Math.abs(el.currentTime - audioOffset);
+        if ((el.paused && drift > 0.14) || drift > 0.25) {
+          el.currentTime = Math.max(0, audioOffset);
         }
 
         // Calculate dynamic volume with fade-in and fade-out
@@ -704,18 +747,34 @@ export function usePlayerAudioSync({
           el.play().catch(() => {});
         }
       } else {
-        el.pause();
-        // If we just paused from active playback, hold the exact audio playhead: DO NOT rewind to lagging state!
-        // Only seek if the user is scrubbing while paused (outside the pause settling window).
-        if (!isWithinPauseGracePeriod && isInside) {
-          const audioOffset = (syncTime - clipStart) * effSpeed + (clip.trimIn || 0);
-          if (Math.abs(el.currentTime - audioOffset) > 0.04) {
-            el.currentTime = Math.max(0, audioOffset);
+        if (!el.paused) {
+          el.pause();
+        }
+        // When paused/scrubbing, never seek audio elements on every drag tick (avoids stalling MP4 demuxers).
+        // Schedule a trailing pre-align after scrub settles; playback startup aligns immediately below.
+        if (!playing && !isWithinPauseGracePeriod && isInside) {
+          const audioOffset = Math.max(0, (syncTime - clipStart) * effSpeed + (clip.trimIn || 0));
+          (el as any)._pendingPausedSeekTarget = audioOffset;
+          if (!pausedAudioAlignTimerRef.current) {
+            pausedAudioAlignTimerRef.current = setTimeout(() => {
+              pausedAudioAlignTimerRef.current = null;
+              if (isPlayingRef.current) return;
+              Object.values(audioElementsRef.current).forEach((aud: any) => {
+                if (aud && aud.paused && typeof aud._pendingPausedSeekTarget === "number") {
+                  const t = aud._pendingPausedSeekTarget;
+                  if (Math.abs(aud.currentTime - t) > 0.05) {
+                    try {
+                      aud.currentTime = t;
+                    } catch {}
+                  }
+                }
+              });
+            }, 160);
           }
         } else if (playing && syncTime < clipStart && clipStart - syncTime <= 1.0) {
           // Pre-warm and pre-seek upcoming audio clip so it starts with 0ms latency at the cut
           const startTarget = clip.trimIn || 0;
-          if (Math.abs(el.currentTime - startTarget) > 0.04) {
+          if (!el.seeking && Math.abs(el.currentTime - startTarget) > 0.05) {
             try {
               el.currentTime = Math.max(0, startTarget);
             } catch {}
@@ -726,9 +785,17 @@ export function usePlayerAudioSync({
   }, []);
 
   useEffect(() => {
+    if (isPlaying && pausedAudioAlignTimerRef.current) {
+      clearTimeout(pausedAudioAlignTimerRef.current);
+      pausedAudioAlignTimerRef.current = null;
+    }
     syncAudioAtTime(isPlaying ? getPlaybackTime() : currentTime);
     if (!isPlaying) {
       return () => {
+        if (pausedAudioAlignTimerRef.current) {
+          clearTimeout(pausedAudioAlignTimerRef.current);
+          pausedAudioAlignTimerRef.current = null;
+        }
         Object.values(audioElementsRef.current).forEach((el: any) => {
           try {
             el.pause();

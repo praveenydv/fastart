@@ -1,16 +1,18 @@
-import React, { useState, useRef, useMemo } from "react";
+import React, { useState, useRef, useMemo, useEffect, useCallback } from "react";
 import {
   View,
   Text,
   StyleSheet,
   Modal,
-  Dimensions,
   Image,
   PanResponder,
+  Platform,
+  useWindowDimensions,
 } from "react-native";
 import { TactileTouchable as TouchableOpacity } from "../../Common/TactileTouchable";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { rustCoreBridge } from "../../../services/rustCoreBridge";
+import { getActiveMediaElement } from "../../../utils/videoRenderer";
 import { CHROMA_QUICK_PRESETS } from "./CutoutConstants";
 import { getMediaThumbnail, requestMediaThumbnail } from "../../../utils/mediaThumbnailGenerator";
 
@@ -23,8 +25,6 @@ interface CutoutColorDropperModalProps {
   currentTime?: number;
 }
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
-
 export const CutoutColorDropperModal: React.FC<CutoutColorDropperModalProps> = ({
   visible,
   onClose,
@@ -33,83 +33,243 @@ export const CutoutColorDropperModal: React.FC<CutoutColorDropperModalProps> = (
   selectedClip,
   currentTime = 0,
 }) => {
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
   const [sampledColor, setSampledColor] = useState<string>(initialColor);
   const [reticlePos, setReticlePos] = useState<{ x: number; y: number }>({
-    x: SCREEN_WIDTH * 0.5,
-    y: SCREEN_HEIGHT * 0.4,
+    x: winWidth * 0.5,
+    y: winHeight * 0.3,
   });
   const [isDragging, setIsDragging] = useState<boolean>(false);
-  const frameBoxRef = useRef<{ x: number; y: number; width: number; height: number }>({
-    x: 0,
-    y: 0,
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT * 0.65,
+  const [capturedFrameUrl, setCapturedFrameUrl] = useState<string | null>(null);
+  const [mediaDims, setMediaDims] = useState<{ w: number; h: number }>({
+    w: 16,
+    h: 9,
   });
 
+  const canvasAreaRef = useRef<any>(null);
+  const frameBoxRef = useRef<{ width: number; height: number }>({
+    width: winWidth,
+    height: winHeight * 0.6,
+  });
+  const windowOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const webSampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const webSamplePixelsRef = useRef<{
+    data: Uint8ClampedArray;
+    w: number;
+    h: number;
+  } | null>(null);
+  const isMouseDownWebRef = useRef<boolean>(false);
   const lastSampledTimeRef = useRef<number>(0);
+
   const clipUrl = selectedClip?.url || selectedClip?.thumbnail || "";
 
-  const sampleAtPosition = async (screenX: number, screenY: number) => {
-    const box = frameBoxRef.current;
-    if (box.width <= 0 || box.height <= 0) return;
+  // Reset sampledColor & capture current video frame when modal opens
+  useEffect(() => {
+    if (!visible) return;
+    setSampledColor(initialColor || "#00FF00");
 
-    const relX = Math.max(0, Math.min(box.width, screenX - box.x));
-    const relY = Math.max(0, Math.min(box.height, screenY - box.y));
-
-    const normX = relX / box.width;
-    const normY = relY / box.height;
-
-    const now = Date.now();
-    if (now - lastSampledTimeRef.current < 25) return; // Cap at 40 FPS sampling
-    lastSampledTimeRef.current = now;
-
-    try {
-      const hex = await rustCoreBridge.sampleVideoPixel(clipUrl, currentTime, normX, normY);
-      if (hex) {
-        setSampledColor(hex);
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      const media =
+        getActiveMediaElement(selectedClip?.id || "") ||
+        getActiveMediaElement(clipUrl) ||
+        null;
+      if (media) {
+        const mw =
+          (media as any).videoWidth ||
+          (media as any).naturalWidth ||
+          (media as any).width ||
+          0;
+        const mh =
+          (media as any).videoHeight ||
+          (media as any).naturalHeight ||
+          (media as any).height ||
+          0;
+        if (mw > 0 && mh > 0) {
+          setMediaDims({ w: mw, h: mh });
+          const maxDim = 640;
+          const scale = Math.min(1, maxDim / Math.max(mw, mh));
+          const cw = Math.max(1, Math.round(mw * scale));
+          const ch = Math.max(1, Math.round(mh * scale));
+          const c = webSampleCanvasRef.current || document.createElement("canvas");
+          c.width = cw;
+          c.height = ch;
+          webSampleCanvasRef.current = c;
+          const ctx = c.getContext("2d", { willReadFrequently: true });
+          if (ctx) {
+            try {
+              ctx.drawImage(media as any, 0, 0, cw, ch);
+              const imgData = ctx.getImageData(0, 0, cw, ch);
+              webSamplePixelsRef.current = { data: imgData.data, w: cw, h: ch };
+              setCapturedFrameUrl(c.toDataURL("image/jpeg", 0.85));
+              return;
+            } catch {}
+          }
+        }
       }
-    } catch {}
-  };
+      webSamplePixelsRef.current = null;
+      setCapturedFrameUrl(null);
+    }
+  }, [visible, initialColor, selectedClip?.id, clipUrl]);
+
+  const computeNormCoords = useCallback(
+    (relX: number, relY: number): { normX: number; normY: number } => {
+      const box = frameBoxRef.current;
+      const bw = Math.max(1, box.width);
+      const bh = Math.max(1, box.height);
+      const mediaAspect = mediaDims.w / Math.max(1, mediaDims.h);
+      const boxAspect = bw / bh;
+
+      let drawW = bw;
+      let drawH = bh;
+      let drawX = 0;
+      let drawY = 0;
+      if (mediaAspect > boxAspect) {
+        drawW = bw;
+        drawH = bw / mediaAspect;
+        drawY = (bh - drawH) / 2;
+      } else {
+        drawH = bh;
+        drawW = bh * mediaAspect;
+        drawX = (bw - drawW) / 2;
+      }
+
+      const normX = Math.max(0, Math.min(1, (relX - drawX) / Math.max(1, drawW)));
+      const normY = Math.max(0, Math.min(1, (relY - drawY) / Math.max(1, drawH)));
+      return { normX, normY };
+    },
+    [mediaDims.w, mediaDims.h],
+  );
+
+  const sampleAtLocalPosition = useCallback(
+    async (relX: number, relY: number) => {
+      const { normX, normY } = computeNormCoords(relX, relY);
+
+      // Fast synchronous pixel read on web from captured frame buffer
+      const pix = webSamplePixelsRef.current;
+      if (pix) {
+        const px = Math.max(0, Math.min(pix.w - 1, Math.floor(normX * pix.w)));
+        const py = Math.max(0, Math.min(pix.h - 1, Math.floor(normY * pix.h)));
+        const idx = (py * pix.w + px) * 4;
+        const r = pix.data[idx];
+        const g = pix.data[idx + 1];
+        const b = pix.data[idx + 2];
+        const hex = `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase()}`;
+        setSampledColor(hex);
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastSampledTimeRef.current < 25) return;
+      lastSampledTimeRef.current = now;
+
+      try {
+        const mediaEl =
+          Platform.OS === "web"
+            ? getActiveMediaElement(selectedClip?.id || "") ||
+              getActiveMediaElement(clipUrl)
+            : undefined;
+        const hex = await rustCoreBridge.sampleVideoPixel(
+          clipUrl,
+          currentTime,
+          normX,
+          normY,
+          mediaEl,
+        );
+        if (hex) {
+          setSampledColor(hex);
+        }
+      } catch {}
+    },
+    [computeNormCoords, selectedClip?.id, clipUrl, currentTime],
+  );
+
+  const updateFromWebClientCoords = useCallback(
+    (clientX: number, clientY: number) => {
+      const el = canvasAreaRef.current;
+      if (!el || typeof el.getBoundingClientRect !== "function") return;
+      const rect = el.getBoundingClientRect();
+      const relX = Math.max(0, Math.min(rect.width, clientX - rect.left));
+      const relY = Math.max(0, Math.min(rect.height, clientY - rect.top));
+      setReticlePos({ x: relX, y: relY });
+      void sampleAtLocalPosition(relX, relY);
+    },
+    [sampleAtLocalPosition],
+  );
+
+  const measureCanvasWindowOffset = useCallback(() => {
+    if (
+      Platform.OS !== "web" &&
+      canvasAreaRef.current &&
+      typeof canvasAreaRef.current.measureInWindow === "function"
+    ) {
+      canvasAreaRef.current.measureInWindow(
+        (x: number, y: number, w: number, h: number) => {
+          windowOffsetRef.current = { x, y };
+          if (w > 0 && h > 0) {
+            frameBoxRef.current = { width: w, height: h };
+          }
+        },
+      );
+    }
+  }, []);
 
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponderCapture: () => true,
         onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (evt) => {
           setIsDragging(true);
-          const { pageX, pageY } = evt.nativeEvent;
-          setReticlePos({ x: pageX, y: pageY });
-          sampleAtPosition(pageX, pageY);
+          measureCanvasWindowOffset();
+          const { pageX, pageY, locationX, locationY } = evt.nativeEvent;
+          const off = windowOffsetRef.current;
+          const relX =
+            off.x > 0 || off.y > 0
+              ? Math.max(0, Math.min(frameBoxRef.current.width, pageX - off.x))
+              : locationX;
+          const relY =
+            off.x > 0 || off.y > 0
+              ? Math.max(0, Math.min(frameBoxRef.current.height, pageY - off.y))
+              : locationY;
+          setReticlePos({ x: relX, y: relY });
+          void sampleAtLocalPosition(relX, relY);
         },
         onPanResponderMove: (evt) => {
           const { pageX, pageY } = evt.nativeEvent;
-          setReticlePos({ x: pageX, y: pageY });
-          sampleAtPosition(pageX, pageY);
+          const off = windowOffsetRef.current;
+          const relX = Math.max(
+            0,
+            Math.min(frameBoxRef.current.width, pageX - off.x),
+          );
+          const relY = Math.max(
+            0,
+            Math.min(frameBoxRef.current.height, pageY - off.y),
+          );
+          setReticlePos({ x: relX, y: relY });
+          void sampleAtLocalPosition(relX, relY);
         },
         onPanResponderRelease: (evt) => {
           setIsDragging(false);
           const { pageX, pageY } = evt.nativeEvent;
-          sampleAtPosition(pageX, pageY);
+          const off = windowOffsetRef.current;
+          const relX = Math.max(
+            0,
+            Math.min(frameBoxRef.current.width, pageX - off.x),
+          );
+          const relY = Math.max(
+            0,
+            Math.min(frameBoxRef.current.height, pageY - off.y),
+          );
+          void sampleAtLocalPosition(relX, relY);
         },
         onPanResponderTerminate: () => {
           setIsDragging(false);
         },
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [clipUrl, currentTime]
+    [measureCanvasWindowOffset, sampleAtLocalPosition],
   );
-
-  const handleAutoDetect = async () => {
-    try {
-      const detected = await rustCoreBridge.detectBackdropColor(clipUrl, currentTime);
-      if (detected) {
-        setSampledColor(detected);
-      }
-    } catch {
-      setSampledColor("#00FF00");
-    }
-  };
 
   const handleApply = () => {
     onSelectColor(sampledColor);
@@ -117,28 +277,31 @@ export const CutoutColorDropperModal: React.FC<CutoutColorDropperModalProps> = (
   };
 
   const thumbUri = selectedClip?.thumbnail || getMediaThumbnail(selectedClip);
-  React.useEffect(() => {
-    if (visible && selectedClip && !thumbUri) {
+  useEffect(() => {
+    if (visible && selectedClip && !thumbUri && !capturedFrameUrl) {
       requestMediaThumbnail(selectedClip);
     }
-  }, [visible, selectedClip, thumbUri]);
+  }, [visible, selectedClip, thumbUri, capturedFrameUrl]);
 
   if (!visible) return null;
 
-  // Float the loupe 55px above the finger touch position so thumb doesn't hide target
-  const loupeX = Math.max(45, Math.min(SCREEN_WIDTH - 45, reticlePos.x));
-  const loupeY = Math.max(90, Math.min(SCREEN_HEIGHT - 160, reticlePos.y - 55));
+  const boxW = Math.max(1, frameBoxRef.current.width);
+  const boxH = Math.max(1, frameBoxRef.current.height);
+  const loupeX = Math.max(36, Math.min(boxW - 36, reticlePos.x));
+  const loupeY = Math.max(36, Math.min(boxH - 36, reticlePos.y));
 
-  const imageSource = thumbUri
-    ? { uri: thumbUri }
-    : selectedClip?.url &&
-      (selectedClip.url.endsWith(".png") ||
-        selectedClip.url.endsWith(".jpg") ||
-        selectedClip.url.endsWith(".jpeg") ||
-        selectedClip.url.endsWith(".webp") ||
-        selectedClip.type === "image")
-    ? { uri: selectedClip.url }
-    : null;
+  const imageSource = capturedFrameUrl
+    ? { uri: capturedFrameUrl }
+    : thumbUri
+      ? { uri: thumbUri }
+      : selectedClip?.url &&
+          (selectedClip.url.endsWith(".png") ||
+            selectedClip.url.endsWith(".jpg") ||
+            selectedClip.url.endsWith(".jpeg") ||
+            selectedClip.url.endsWith(".webp") ||
+            selectedClip.type === "image")
+        ? { uri: selectedClip.url }
+        : null;
 
   return (
     <Modal visible={visible} transparent={false} animationType="fade" onRequestClose={onClose}>
@@ -167,11 +330,47 @@ export const CutoutColorDropperModal: React.FC<CutoutColorDropperModalProps> = (
 
         {/* Interactive Video Surface with Loupe */}
         <View
-          style={s.canvasArea}
+          ref={canvasAreaRef}
+          style={[
+            s.canvasArea,
+            Platform.OS === "web" ? ({ touchAction: "none", cursor: "crosshair" } as any) : null,
+          ]}
           onLayout={(e) => {
-            frameBoxRef.current = e.nativeEvent.layout;
+            const { width, height } = e.nativeEvent.layout;
+            frameBoxRef.current = { width, height };
+            setReticlePos({ x: width * 0.5, y: height * 0.5 });
+            measureCanvasWindowOffset();
           }}
-          {...panResponder.panHandlers}
+          {...(Platform.OS === "web"
+            ? {
+                onMouseDown: (e: any) => {
+                  isMouseDownWebRef.current = true;
+                  setIsDragging(true);
+                  updateFromWebClientCoords(e.clientX, e.clientY);
+                },
+                onMouseMove: (e: any) => {
+                  if (isMouseDownWebRef.current) {
+                    updateFromWebClientCoords(e.clientX, e.clientY);
+                  }
+                },
+                onMouseUp: () => {
+                  isMouseDownWebRef.current = false;
+                  setIsDragging(false);
+                },
+                onTouchStart: (e: any) => {
+                  setIsDragging(true);
+                  const t = e.nativeEvent?.touches?.[0] || e.touches?.[0];
+                  if (t) updateFromWebClientCoords(t.clientX, t.clientY);
+                },
+                onTouchMove: (e: any) => {
+                  const t = e.nativeEvent?.touches?.[0] || e.touches?.[0];
+                  if (t) updateFromWebClientCoords(t.clientX, t.clientY);
+                },
+                onTouchEnd: () => {
+                  setIsDragging(false);
+                },
+              }
+            : panResponder.panHandlers)}
         >
           {/* Frame Display */}
           {imageSource ? (
@@ -183,23 +382,9 @@ export const CutoutColorDropperModal: React.FC<CutoutColorDropperModalProps> = (
             </View>
           )}
 
-          {/* Touch Point Indicator */}
-          <View style={[s.touchPoint, { left: reticlePos.x - 6, top: reticlePos.y - 6 }]} />
-
-          {/* Dotted Connection Line */}
+          {/* Single Draggable Loupe Circle */}
           <View
-            style={[
-              s.connectorLine,
-              {
-                left: reticlePos.x - 1,
-                top: Math.min(reticlePos.y, loupeY + 36),
-                height: Math.max(0, reticlePos.y - (loupeY + 36)),
-              },
-            ]}
-          />
-
-          {/* Floating Magnifying Loupe */}
-          <View
+            pointerEvents="none"
             style={[
               s.loupeCircle,
               {
@@ -229,17 +414,8 @@ export const CutoutColorDropperModal: React.FC<CutoutColorDropperModalProps> = (
 
         {/* Bottom Control Dock */}
         <View style={s.bottomDock}>
-          {/* Quick Chroma Presets & Auto Detect */}
+          {/* Quick Chroma Presets */}
           <View style={s.presetsRow}>
-            <TouchableOpacity
-              style={s.autoDetectBtn}
-              onPress={handleAutoDetect}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="sparkles" size={13} color="#10B981" />
-              <Text style={s.autoDetectBtnText}>Auto Detect</Text>
-            </TouchableOpacity>
-
             <View style={s.swatchesList}>
               {CHROMA_QUICK_PRESETS.map((p) => {
                 const isSelected = sampledColor.toUpperCase() === p.color.toUpperCase();
@@ -289,7 +465,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingTop: 50,
+    paddingTop: Platform.OS === "ios" ? 50 : 14,
     paddingBottom: 12,
     backgroundColor: "#0A0A0C",
     borderBottomWidth: 1,

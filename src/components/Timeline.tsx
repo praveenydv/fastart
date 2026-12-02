@@ -919,6 +919,7 @@ const TimelineComponent: React.FC<TimelineProps> = ({
           ref={rulerScrollRef}
           horizontal
           showsHorizontalScrollIndicator={false}
+          scrollEnabled={!isInteractingWithTimeline}
           scrollEventThrottle={16}
           onScroll={handleRulerScroll}
           onScrollBeginDrag={() => {
@@ -934,7 +935,12 @@ const TimelineComponent: React.FC<TimelineProps> = ({
               }
             }, 120);
           }}
-          style={styles.rulerHorizontalScroll}
+          style={[
+            styles.rulerHorizontalScroll,
+            {
+              touchAction: isInteractingWithTimeline ? "none" : "pan-x",
+            } as any,
+          ]}
           contentContainerStyle={{
             width: timelineContentWidth,
             position: "relative",
@@ -945,7 +951,10 @@ const TimelineComponent: React.FC<TimelineProps> = ({
             style={[styles.rulerContainer, { width: timelineContentWidth }]}
             {...rulerPanResponder.panHandlers}
             {...(Platform.OS === "web"
-              ? { onMouseDown: handleRulerPointerDown }
+              ? {
+                  onMouseDown: handleRulerPointerDown,
+                  onTouchStart: handleRulerPointerDown,
+                }
               : {})}
           >
             <TimelineRuler
@@ -970,7 +979,7 @@ const TimelineComponent: React.FC<TimelineProps> = ({
         style={[
           styles.timelineVerticalScroll,
           {
-            touchAction: isInteractingWithTimeline ? "none" : "pan-y",
+            touchAction: isInteractingWithTimeline ? "none" : "pan-x pan-y",
           } as any,
         ]}
         contentContainerStyle={{
@@ -1031,7 +1040,7 @@ const TimelineComponent: React.FC<TimelineProps> = ({
             style={[
               styles.timelineScroll,
               {
-                touchAction: isInteractingWithTimeline ? "none" : "pan-x",
+                touchAction: isInteractingWithTimeline ? "none" : "pan-x pan-y",
               } as any,
             ]}
             contentContainerStyle={styles.timelineContent}

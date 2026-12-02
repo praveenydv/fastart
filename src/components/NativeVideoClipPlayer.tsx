@@ -328,13 +328,14 @@ const VideoClipRenderer = React.memo(function VideoClipRenderer({
         wasPlayingRef.current = isPlaying && isInside;
         // Stay paused and hold pre-warmed frame
         player.pause();
-        // If paused and not actively playing across a cut, seek to target frame so it is pre-warmed & ready
-        if (
-          !isPlaying &&
-          Math.abs(lastSeekTargetRef.current - curTarget) > 0.008
-        ) {
-          player.currentTime = curTarget;
-          lastSeekTargetRef.current = curTarget;
+        if (!isPlaying) {
+          try {
+            (player as any).scrubbingModeOptions = { scrubbingModeEnabled: true };
+          } catch {}
+          if (Math.abs(lastSeekTargetRef.current - curTarget) > 0.025) {
+            player.currentTime = curTarget;
+            lastSeekTargetRef.current = curTarget;
+          }
         }
       }
     } catch {}
@@ -346,10 +347,10 @@ const VideoClipRenderer = React.memo(function VideoClipRenderer({
     const now = Date.now();
 
     const diff = Math.abs(lastSeekTargetRef.current - targetMediaTime);
-    if (diff <= 0.008) return;
+    if (diff <= 0.02) return;
 
     const timeSinceLastSeek = now - lastSeekTimestampRef.current;
-    const MIN_SEEK_INTERVAL_MS = 20; // Frame-accurate scrub cadence keeping cutout mask & video aligned
+    const MIN_SEEK_INTERVAL_MS = 65; // Bounded 15fps native scrub seek prevents AVPlayer/ExoPlayer decoder stalls
 
     if (timeSinceLastSeek >= MIN_SEEK_INTERVAL_MS) {
       if (pendingSeekTimeoutRef.current) {
@@ -458,7 +459,7 @@ const VideoClipRenderer = React.memo(function VideoClipRenderer({
   if (prev.isPlaying && next.isPlaying && prev.isInside && next.isInside) {
     return Math.floor(prev.targetMediaTime * 2) === Math.floor(next.targetMediaTime * 2);
   }
-  return Math.abs(prev.targetMediaTime - next.targetMediaTime) <= 0.004;
+  return Math.abs(prev.targetMediaTime - next.targetMediaTime) <= 0.015;
 });
 
 const styles = StyleSheet.create({

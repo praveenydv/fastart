@@ -6,12 +6,17 @@ import { getStorageItem, setStorageItem } from "./storage";
 import { rustCoreBridge } from "../services/rustCoreBridge";
 import { LruCache } from "./lruCache";
 
+const IS_MOBILE_WEB_RUNTIME =
+  Platform.OS === "web" &&
+  typeof navigator !== "undefined" &&
+  /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
+
 const STORAGE_PEAKS_PREFIX = "@fastart_peaks_";
 const mediaAudioPresenceCache = new LruCache<string, boolean>(150);
 const mediaPeaksCache = new LruCache<string, number[]>(100);
 const mediaAudioDurationCache = new LruCache<string, number>(150);
 const inFlightDecodes = new Map<string, Promise<number[] | null>>();
-const MAX_CONCURRENT_AUDIO_DECODES = 2;
+const MAX_CONCURRENT_AUDIO_DECODES = Platform.OS !== "web" || IS_MOBILE_WEB_RUNTIME ? 1 : 2;
 let activeAudioDecodes = 0;
 const audioDecodeWaiters: (() => void)[] = [];
 const listeners = new Set<(changedKey?: string) => void>();
@@ -289,8 +294,9 @@ export async function extractRealMediaAudioPeaks(
     let releaseDecodeSlot: (() => void) | null = null;
     try {
       releaseDecodeSlot = await acquireAudioDecodeSlot();
-      // 1. Fetch binary data using multi-strategy loader (handles blob URLs, mobile FileSystem, XHR, and IndexedDB)
-      const arrayBuf = await getMediaBinaryBuffer(url, clipId);
+      // 1. Fetch binary data with mobile-safe memory cap to prevent OOM/GC stalls on large phone footage
+      const maxWaveformBytes = Platform.OS !== "web" || IS_MOBILE_WEB_RUNTIME ? 6 * 1024 * 1024 : 16 * 1024 * 1024;
+      const arrayBuf = await getMediaBinaryBuffer(url, clipId, maxWaveformBytes);
       if (!arrayBuf || arrayBuf.byteLength === 0) {
         setMediaHasAudio(url, true);
         if (clipId) setMediaHasAudio(clipId, true);

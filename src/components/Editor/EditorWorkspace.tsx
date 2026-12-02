@@ -2440,7 +2440,7 @@ const EditorWorkspaceComponent: React.FC<EditorWorkspaceProps> = ({
                   styles.bottomDragHandle,
                   isDraggingBottom && styles.bottomDragHandleActive,
                 ]}
-                hitSlop={{ top: 10, bottom: 10, left: 24, right: 24 }}
+                hitSlop={{ top: 10, bottom: 4, left: 24, right: 24 }}
                 {...(Platform.OS === "web"
                   ? {
                       onMouseDown: handleBottomDragStart,

@@ -113,6 +113,7 @@ let maskShapeCanvas: HTMLCanvasElement | null = null;
 let maskShapeCtx: CanvasRenderingContext2D | null = null;
 let maskCutoutCanvas: HTMLCanvasElement | null = null;
 let maskCutoutCtx: CanvasRenderingContext2D | null = null;
+let lastMaskShapeKey = "";
 
 export function buildMaskPath(
   ctx: CanvasRenderingContext2D,
@@ -308,43 +309,51 @@ export function drawClipWithMask(
   const shapeCanvasW = canvasW + pad * 2;
   const shapeCanvasH = canvasH + pad * 2;
 
-  if (maskShapeCanvas.width !== shapeCanvasW || maskShapeCanvas.height !== shapeCanvasH) {
-    maskShapeCanvas.width = shapeCanvasW;
-    maskShapeCanvas.height = shapeCanvasH;
-  }
-
-  maskShapeCtx.save();
-  maskShapeCtx.clearRect(0, 0, shapeCanvasW, shapeCanvasH);
-  maskShapeCtx.imageSmoothingEnabled = true;
-  maskShapeCtx.imageSmoothingQuality = "high";
-  maskShapeCtx.globalCompositeOperation = "source-over";
-
   const offsetX = (mask.x || 0) * (canvasW / 100);
   const offsetY = (mask.y || 0) * (canvasH / 100);
   const rot = ((mask.rotation || 0) * Math.PI) / 180;
   const size = Math.max(1, mask.size ?? 50);
 
-  maskShapeCtx.translate(canvasW / 2 + pad + offsetX, canvasH / 2 + pad + offsetY);
-  maskShapeCtx.rotate(rot);
+  const maskKey = `${mask.shape}|${size}|${offsetX}|${offsetY}|${rot}|${mask.roundness ?? ""}|${mask.width ?? ""}|${mask.height ?? ""}|${Boolean(mask.inverted)}|${featherPx}|${shapeCanvasW}x${shapeCanvasH}`;
+  if (
+    maskShapeCanvas.width !== shapeCanvasW ||
+    maskShapeCanvas.height !== shapeCanvasH ||
+    lastMaskShapeKey !== maskKey
+  ) {
+    lastMaskShapeKey = maskKey;
+    if (maskShapeCanvas.width !== shapeCanvasW || maskShapeCanvas.height !== shapeCanvasH) {
+      maskShapeCanvas.width = shapeCanvasW;
+      maskShapeCanvas.height = shapeCanvasH;
+    }
 
-  if (featherPx > 0) {
-    maskShapeCtx.filter = `blur(${featherPx.toFixed(1)}px)`;
-  } else {
+    maskShapeCtx.save();
+    maskShapeCtx.clearRect(0, 0, shapeCanvasW, shapeCanvasH);
+    maskShapeCtx.imageSmoothingEnabled = true;
+    maskShapeCtx.imageSmoothingQuality = "high";
+    maskShapeCtx.globalCompositeOperation = "source-over";
+
+    maskShapeCtx.translate(canvasW / 2 + pad + offsetX, canvasH / 2 + pad + offsetY);
+    maskShapeCtx.rotate(rot);
+
+    if (featherPx > 0) {
+      maskShapeCtx.filter = `blur(${featherPx.toFixed(1)}px)`;
+    } else {
+      maskShapeCtx.filter = "none";
+    }
+
+    maskShapeCtx.beginPath();
+    if (mask.inverted) {
+      const outerExtent = Math.max(shapeCanvasW, shapeCanvasH) * 3;
+      maskShapeCtx.rect(-outerExtent, -outerExtent, outerExtent * 2, outerExtent * 2);
+    }
+
+    buildMaskPath(maskShapeCtx, mask.shape, size, canvasW, canvasH, mask.roundness, mask.width, mask.height);
+
+    maskShapeCtx.fillStyle = "#ffffff";
+    maskShapeCtx.fill(mask.inverted ? "evenodd" : "nonzero");
+    maskShapeCtx.restore();
     maskShapeCtx.filter = "none";
   }
-
-  maskShapeCtx.beginPath();
-  if (mask.inverted) {
-    const outerExtent = Math.max(shapeCanvasW, shapeCanvasH) * 3;
-    maskShapeCtx.rect(-outerExtent, -outerExtent, outerExtent * 2, outerExtent * 2);
-  }
-
-  buildMaskPath(maskShapeCtx, mask.shape, size, canvasW, canvasH, mask.roundness, mask.width, mask.height);
-
-  maskShapeCtx.fillStyle = "#ffffff";
-  maskShapeCtx.fill(mask.inverted ? "evenodd" : "nonzero");
-  maskShapeCtx.restore();
-  maskShapeCtx.filter = "none";
 
   // 3. Composite mask onto maskClipCanvas with destination-in
   maskClipCtx.globalCompositeOperation = "destination-in";

@@ -4,7 +4,16 @@ import { playheadCoordinator } from "./playheadCoordinator";
 type PlaybackTimeUpdate = number | ((current: number) => number);
 
 let playbackTime = 0;
+let playbackActive = false;
 const listeners = new Set<() => void>();
+
+export function getPlaybackActiveState(): boolean {
+  return playbackActive;
+}
+
+export function setPlaybackActiveState(active: boolean): void {
+  playbackActive = active;
+}
 
 export function getPlaybackTime(): number {
   return playbackTime;

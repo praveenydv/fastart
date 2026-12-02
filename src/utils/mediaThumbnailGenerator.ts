@@ -2,17 +2,27 @@ import { Platform } from "react-native";
 import { isImageClip } from "./mediaDuration";
 import { getLiveMediaUrl } from "./largeMediaStorage";
 import { globalActiveVideoElements } from "./renderer/rendererMediaSync";
+import { getPlaybackActiveState } from "./playbackTimeStore";
 import { LruCache } from "./lruCache";
 
 export { LruCache };
 
+const IS_MOBILE_WEB_RUNTIME =
+  Platform.OS === "web" &&
+  typeof navigator !== "undefined" &&
+  /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
+
 // In-memory thumbnail cache keyed by clipId or mediaUrl (bounded to 120 entries)
 export const globalThumbnailCache = new LruCache<string, string>(120);
-const MAX_CONCURRENT_THUMBNAILS = 2;
+const MAX_CONCURRENT_THUMBNAILS = Platform.OS !== "web" || IS_MOBILE_WEB_RUNTIME ? 1 : 2;
 let activeThumbnailJobs = 0;
 const thumbnailWaiters: (() => void)[] = [];
 
 async function acquireThumbnailSlot(): Promise<() => void> {
+  // Yield while active video playback is running so background thumbnail decoders never jerk split cuts
+  while (getPlaybackActiveState()) {
+    await new Promise((r) => setTimeout(r, 180));
+  }
   const makeRelease = () => {
     let released = false;
     return () => {

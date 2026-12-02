@@ -43,7 +43,7 @@ class CutoutWorkerBridge {
 
   private createWorker(): CutoutWorkerSlot | null {
     if (!this.isSupported()) return null;
-    const cutoutWasmUrl = resolveAssetUrl('/wasm/fastart_cutout_wasm.wasm?v=31');
+    const cutoutWasmUrl = resolveAssetUrl('/wasm/fastart_cutout_wasm.wasm?v=34');
     const modnetModelUrl = resolveAssetUrl('/models/modnet.onnx?v=20');
     const ortScriptUrl = resolveAssetUrl('/onnxruntime/ort.all.min.js');
     const ortWasmPaths = resolveAssetUrl('/onnxruntime/');
@@ -60,6 +60,9 @@ class CutoutWorkerBridge {
       const modnetModelUrl = ${JSON.stringify(modnetModelUrl)};
       const ortScriptUrl = ${JSON.stringify(ortScriptUrl)};
       const ortWasmPaths = ${JSON.stringify(ortWasmPaths)};
+      const isMobileDevice = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+      const INFER_DIM = isMobileDevice ? 256 : 512;
+      const INFER_PIXELS = INFER_DIM * INFER_DIM;
       let wasm = null;
       let wasmInstance = null;
       let cutoutWasm = null;
@@ -74,8 +77,68 @@ class CutoutWorkerBridge {
       let persistentRlePtr = 0;
       const INPUT = 3 * 512 * 512, OUTPUT = 512 * 512;
       const RGBA_BYTES = 4 * OUTPUT, RLE_CAPACITY = 2 * OUTPUT;
-      let sInput = null, sVisited = null, sLabels = null, sQueue = null, sIsHuman = null;
+      let sInput = null, sInputInfer = null, sOrtInput = null, sVisited = null, sLabels = null, sQueue = null, sIsHuman = null;
       let sDist = null, sPhi = null, sTemp = null, sSmoothed = null, sAlpha = null, sRleBuf = null, sRawAlpha = null;
+      function prepareInferTensorFrom512Rgba(frameRgba) {
+        const invScale = 1.0 / 127.5;
+        if (INFER_DIM === 512) return null;
+        if (!sInputInfer) sInputInfer = new Float32Array(3 * INFER_PIXELS);
+        const step = 512 / INFER_DIM;
+        const gOff = INFER_PIXELS;
+        const bOff = 2 * INFER_PIXELS;
+        if (step === 2) {
+          for (let y = 0; y < 256; y++) {
+            const sy = y * 2;
+            const row0 = sy * 512 * 4;
+            const row1 = (sy + 1) * 512 * 4;
+            const outRow = y * 256;
+            for (let x = 0; x < 256; x++) {
+              const sx4 = x * 8;
+              const p0 = row0 + sx4;
+              const p1 = p0 + 4;
+              const p2 = row1 + sx4;
+              const p3 = p2 + 4;
+              const r = (frameRgba[p0] + frameRgba[p1] + frameRgba[p2] + frameRgba[p3]) * 0.25;
+              const g = (frameRgba[p0 + 1] + frameRgba[p1 + 1] + frameRgba[p2 + 1] + frameRgba[p3 + 1]) * 0.25;
+              const b = (frameRgba[p0 + 2] + frameRgba[p1 + 2] + frameRgba[p2 + 2] + frameRgba[p3 + 2]) * 0.25;
+              const idx = outRow + x;
+              sInputInfer[idx] = (r - 127.5) * invScale;
+              sInputInfer[gOff + idx] = (g - 127.5) * invScale;
+              sInputInfer[bOff + idx] = (b - 127.5) * invScale;
+            }
+          }
+        }
+        return sInputInfer;
+      }
+      function upsampleInferAlphaTo512(smallAlpha, dst512) {
+        if (INFER_DIM === 512 || smallAlpha.length === 512 * 512) {
+          dst512.set(smallAlpha);
+          return;
+        }
+        const scale = (INFER_DIM - 1) / 511.0;
+        for (let y = 0; y < 512; y++) {
+          const sy = y * scale;
+          const y0 = sy | 0;
+          const y1 = y0 + 1 < INFER_DIM ? y0 + 1 : y0;
+          const fy = sy - y0;
+          const row0 = y0 * INFER_DIM;
+          const row1 = y1 * INFER_DIM;
+          const dstRow = y * 512;
+          for (let x = 0; x < 512; x++) {
+            const sx = x * scale;
+            const x0 = sx | 0;
+            const x1 = x0 + 1 < INFER_DIM ? x0 + 1 : x0;
+            const fx = sx - x0;
+            const a00 = smallAlpha[row0 + x0];
+            const a10 = smallAlpha[row0 + x1];
+            const a01 = smallAlpha[row1 + x0];
+            const a11 = smallAlpha[row1 + x1];
+            const top = a00 + fx * (a10 - a00);
+            const btm = a01 + fx * (a11 - a01);
+            dst512[dstRow + x] = top + fy * (btm - top);
+          }
+        }
+      }
       function ensureJsScratch() {
         if (!sInput) {
           sInput = new Float32Array(INPUT);
@@ -162,7 +225,9 @@ class CutoutWorkerBridge {
           }
 
           let session = null;
-          if (typeof navigator !== 'undefined' && 'gpu' in navigator) {
+          // On mobile browsers (iOS Safari / Android Chrome), WebGPU MODNet triggers partial EP splits
+          // (Resize/Shape bouncing back to CPU) and heavy WGSL shader stalls (~10-25s). Use fast CPU WASM SIMD.
+          if (!isMobileDevice && typeof navigator !== 'undefined' && 'gpu' in navigator) {
             try {
               session = await self.ort.InferenceSession.create(modelBytes, {
                 executionProviders: [{ name: 'webgpu', powerPreference: 'high-performance' }, 'wasm'],
@@ -189,6 +254,23 @@ class CutoutWorkerBridge {
 
           ortSession = session;
           ready = Boolean(session);
+          if (ready && backend === 'webgpu') {
+            // Pre-compile WebGPU compute pipelines during initialization so the first
+            // user preview frame runs at steady-state speed instead of stalling on shader JIT.
+            let warmIn = null;
+            let warmOut = null;
+            try {
+              const warmBuf = new Float32Array(INPUT);
+              warmIn = new self.ort.Tensor('float32', warmBuf, [1, 3, 512, 512]);
+              const warmInName = ortSession.inputNames[0] || 'input';
+              const warmOutName = ortSession.outputNames[0] || 'output';
+              const warmRes = await ortSession.run({ [warmInName]: warmIn });
+              warmOut = warmRes[warmOutName] || Object.values(warmRes)[0];
+            } catch {} finally {
+              try { warmIn?.dispose?.(); } catch {}
+              try { warmOut?.dispose?.(); } catch {}
+            }
+          }
           if (ready) {
             console.info('[CutoutWorker] Studio MODNet ready:', (backend || 'wasm').toUpperCase(), '(512x512 Portrait Matting)');
           }
@@ -203,8 +285,11 @@ class CutoutWorkerBridge {
         if (ready) return true;
         if (!initializePromise) {
           initializePromise = (async () => {
-            await initializeCutoutCore();
-            if (!(await initializeOnnxRuntime())) throw new Error('AI Cutout ONNX Runtime failed to initialize');
+            const [, ortOk] = await Promise.all([
+              initializeCutoutCore(),
+              initializeOnnxRuntime(),
+            ]);
+            if (!ortOk) throw new Error('AI Cutout ONNX Runtime failed to initialize');
             return true;
           })();
         }
@@ -286,7 +371,7 @@ class CutoutWorkerBridge {
       }
       self.onmessage = ({data}) => {
         currentTask = currentTask.then(async () => {
-          const {id, type, floatData, rgbaData, bitmap, threshold, feather, includeRawAlpha, crop} = data;
+          const {id, type, floatData, rgbaData, bitmap, threshold, feather, includeRawAlpha, includeMaskBitmap, crop} = data;
           try {
             if (type === 'init') { const success = await initialize(); self.postMessage({id, success, backend, rawAlpha: success ? new Float32Array(0) : null}); return; }
             if (type === 'infer-frame' || type === 'infer-bitmap') {
@@ -316,22 +401,28 @@ class CutoutWorkerBridge {
               let rawAlphaOutput = null;
               if (cutoutWasm && persistentRgbaPtr && persistentInputPtr && persistentAlphaPtr && persistentRlePtr) {
                 new Uint8Array(cutoutWasm.memory.buffer, persistentRgbaPtr, RGBA_BYTES).set(frameRgba);
-                cutoutWasm.fastart_cutout_prepare_modnet_input(persistentRgbaPtr, 512, 512, persistentInputPtr);
-                const tensor = new Float32Array(cutoutWasm.memory.buffer, persistentInputPtr, INPUT);
-                const input = new self.ort.Tensor('float32', tensor, [1, 3, 512, 512]);
+                let tensorData;
+                if (INFER_DIM < 512) {
+                  tensorData = prepareInferTensorFrom512Rgba(frameRgba);
+                } else {
+                  cutoutWasm.fastart_cutout_prepare_modnet_input(persistentRgbaPtr, 512, 512, persistentInputPtr);
+                  if (!sOrtInput) sOrtInput = new Float32Array(INPUT);
+                  sOrtInput.set(new Float32Array(cutoutWasm.memory.buffer, persistentInputPtr, INPUT));
+                  tensorData = sOrtInput;
+                }
+                const input = new self.ort.Tensor('float32', tensorData, [1, 3, INFER_DIM, INFER_DIM]);
                 const inputName = ortSession.inputNames[0] || 'input';
                 const outputName = ortSession.outputNames[0] || 'output';
                 let output = null;
                 try {
                   const result = await ortSession.run({ [inputName]: input });
                   output = result[outputName] || Object.values(result)[0];
-                  new Float32Array(cutoutWasm.memory.buffer, persistentAlphaPtr, OUTPUT).set(output.data);
+                  upsampleInferAlphaTo512(output.data, new Float32Array(cutoutWasm.memory.buffer, persistentAlphaPtr, OUTPUT));
                 } finally {
                   try { input.dispose?.(); } catch {}
                   try { output?.dispose?.(); } catch {}
                 }
 
-                const alphaView = new Float32Array(cutoutWasm.memory.buffer, persistentAlphaPtr, OUTPUT);
                 const cropX = crop ? (crop.dx | 0) : 0;
                 const cropY = crop ? (crop.dy | 0) : 0;
                 const cropW = crop ? (crop.dw | 0) : 0;
@@ -342,25 +433,35 @@ class CutoutWorkerBridge {
                   ? cutoutWasm.fastart_cutout_modnet_alpha_to_rle_cropped(persistentAlphaPtr, threshold, feather, cropX, cropY, cropW, cropH, persistentRlePtr, RLE_CAPACITY)
                   : cutoutWasm.fastart_cutout_modnet_alpha_to_rle(persistentAlphaPtr, threshold, feather, persistentRlePtr, RLE_CAPACITY);
                 if (!rleLength) throw new Error('Rust MODNet RLE encoding failed');
-                rle = new Uint8Array(new Uint8Array(cutoutWasm.memory.buffer, persistentRlePtr, rleLength));
-                rawAlphaOutput = includeRawAlpha ? new Float32Array(alphaView) : null;
+                // Re-read views from current cutoutWasm.memory.buffer AFTER WASM execution in case memory grew
+                const freshMemBuf = cutoutWasm.memory.buffer;
+                rle = new Uint8Array(new Uint8Array(freshMemBuf, persistentRlePtr, rleLength));
+                rawAlphaOutput = includeRawAlpha
+                  ? new Float32Array(new Float32Array(freshMemBuf, persistentAlphaPtr, OUTPUT))
+                  : null;
               } else {
                 ensureJsScratch();
-                const invScale = 1.0 / 127.5;
-                for (let i = 0; i < OUTPUT; i++) {
-                  const idx = i * 4;
-                  sInput[i] = (frameRgba[idx] - 127.5) * invScale;
-                  sInput[OUTPUT + i] = (frameRgba[idx + 1] - 127.5) * invScale;
-                  sInput[2 * OUTPUT + i] = (frameRgba[idx + 2] - 127.5) * invScale;
+                let tensorData;
+                if (INFER_DIM < 512) {
+                  tensorData = prepareInferTensorFrom512Rgba(frameRgba);
+                } else {
+                  const invScale = 1.0 / 127.5;
+                  for (let i = 0; i < OUTPUT; i++) {
+                    const idx = i * 4;
+                    sInput[i] = (frameRgba[idx] - 127.5) * invScale;
+                    sInput[OUTPUT + i] = (frameRgba[idx + 1] - 127.5) * invScale;
+                    sInput[2 * OUTPUT + i] = (frameRgba[idx + 2] - 127.5) * invScale;
+                  }
+                  tensorData = sInput;
                 }
-                const input = new self.ort.Tensor('float32', sInput, [1, 3, 512, 512]);
+                const input = new self.ort.Tensor('float32', tensorData, [1, 3, INFER_DIM, INFER_DIM]);
                 const inputName = ortSession.inputNames[0] || 'input';
                 const outputName = ortSession.outputNames[0] || 'output';
                 let output = null;
                 try {
                   const result = await ortSession.run({ [inputName]: input });
                   output = result[outputName] || Object.values(result)[0];
-                  sRawAlpha.set(output.data);
+                  upsampleInferAlphaTo512(output.data, sRawAlpha);
                   rawAlphaOutput = sRawAlpha;
                 } finally {
                   try { input.dispose?.(); } catch {}
@@ -755,7 +856,8 @@ class CutoutWorkerBridge {
                 rawAlphaOutput = includeRawAlpha ? new Float32Array(sRawAlpha) : null;
               }
 
-              const maskBitmap = (!includeRawAlpha && rle) ? buildWorkerMaskBitmap(rle, crop) : null;
+              const wantBitmap = includeMaskBitmap !== undefined ? Boolean(includeMaskBitmap) : !includeRawAlpha;
+              const maskBitmap = (wantBitmap && rle) ? buildWorkerMaskBitmap(rle, crop) : null;
               const resultMsg = {id, success: true, rle, rawAlpha: rawAlphaOutput, maskBitmap};
               const transfers = [rle.buffer];
               if (includeRawAlpha && rawAlphaOutput) transfers.push(rawAlphaOutput.buffer);
@@ -809,6 +911,14 @@ class CutoutWorkerBridge {
     };
     worker.onerror = (err) => {
       console.warn("[CutoutWorkerBridge] Worker error:", (err as ErrorEvent)?.message || err);
+      for (const [pendingId, pending] of Array.from(this.pending.entries())) {
+        if (pending.slot === slot) {
+          clearTimeout(pending.timer);
+          this.pending.delete(pendingId);
+          slot.active = Math.max(0, slot.active - 1);
+          pending.resolve(null);
+        }
+      }
     };
     return slot;
   }
@@ -853,6 +963,7 @@ class CutoutWorkerBridge {
       threshold: number;
       feather: number;
       includeRawAlpha: boolean;
+      includeMaskBitmap?: boolean;
       crop?: { dx: number; dy: number; dw: number; dh: number };
     },
     timeout = 30_000,
@@ -905,6 +1016,7 @@ class CutoutWorkerBridge {
     feather: number,
     includeRawAlpha: boolean,
     crop?: { dx: number; dy: number; dw: number; dh: number },
+    includeMaskBitmap = false,
   ): Promise<CutoutWorkerResult | null> {
     if (!(await this.init()) || this.workers.length === 0) {
       try { bitmap.close(); } catch {}
@@ -912,7 +1024,7 @@ class CutoutWorkerBridge {
     }
     const idleSlot = this.workers.find((w) => w.active === 0);
     const slot = idleSlot || this.workers.reduce((best, candidate) => candidate.active < best.active ? candidate : best);
-    return this.requestOnWorker(slot, "infer-bitmap", undefined, { bitmap, threshold, feather, includeRawAlpha, crop });
+    return this.requestOnWorker(slot, "infer-bitmap", undefined, { bitmap, threshold, feather, includeRawAlpha, includeMaskBitmap, crop });
   }
 
   public async runFrame(
@@ -921,12 +1033,13 @@ class CutoutWorkerBridge {
     feather: number,
     includeRawAlpha: boolean,
     crop?: { dx: number; dy: number; dw: number; dh: number },
+    includeMaskBitmap = false,
   ): Promise<CutoutWorkerResult | null> {
     if (rgbaData.length !== 512 * 512 * 4 || !(await this.init())) return null;
     if (this.workers.length === 0) return null;
     const idleSlot = this.workers.find((w) => w.active === 0);
     const slot = idleSlot || this.workers.reduce((best, candidate) => candidate.active < best.active ? candidate : best);
-    return this.requestOnWorker(slot, "infer-frame", undefined, { rgbaData, threshold, feather, includeRawAlpha, crop });
+    return this.requestOnWorker(slot, "infer-frame", undefined, { rgbaData, threshold, feather, includeRawAlpha, includeMaskBitmap, crop });
   }
 
   public terminate(): void {

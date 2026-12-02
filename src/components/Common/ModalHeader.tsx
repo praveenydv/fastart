@@ -71,12 +71,12 @@ export function ModalHeader({
         ) : onClose ? (
           <TactileTouchable
             onPress={onClose}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={styles.cancelButton}
             accessibilityLabel={closeAriaLabel}
             accessibilityRole="button"
           >
-            <Ionicons name={closeIconName} size={14} color="#8E8E93" />
+            <Ionicons name={closeIconName} size={17} color="#E4E4E7" />
           </TactileTouchable>
         ) : (
           <View style={styles.leftSpacer} />
@@ -87,11 +87,14 @@ export function ModalHeader({
             onPress={onReset}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.resetChip}
+            pointerEvents="box-only"
             accessibilityLabel={resetText}
             accessibilityRole="button"
           >
-            <Ionicons name="refresh-outline" size={10} color="#FFFFFF" style={{ marginRight: 2.5 }} />
-            <Text style={styles.resetChipText}>{resetText}</Text>
+            <Ionicons name="refresh-outline" size={12} color="#FFFFFF" style={{ marginRight: 3 }} />
+            <Text style={styles.resetChipText} selectable={false}>
+              {resetText}
+            </Text>
           </TactileTouchable>
         )}
       </View>
@@ -133,11 +136,12 @@ export function ModalHeader({
         ) : onDone ? (
           <TactileTouchable
             onPress={doneDisabled || doneLoading ? undefined : onDone}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={[
               showApplyText ? styles.applyPillButton : styles.applyIconButton,
               doneDisabled && styles.disabledButton,
             ]}
+            pointerEvents="box-only"
             disabled={doneDisabled || doneLoading}
             accessibilityLabel={doneAriaLabel}
             accessibilityRole="button"
@@ -149,7 +153,11 @@ export function ModalHeader({
               />
             ) : (
               <>
-                <Ionicons name={doneIconName} size={13} color={showApplyText ? "#000000" : "#FFFFFF"} />
+                <Ionicons
+                  name={doneIconName}
+                  size={showApplyText ? 15 : 17}
+                  color="#000000"
+                />
                 {showApplyText && (
                   <Text style={styles.applyButtonText}>{displayDoneText}</Text>
                 )}
@@ -166,11 +174,11 @@ export function ModalHeader({
 
 const styles = StyleSheet.create({
   headerBar: {
-    height: 34,
+    height: 40,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     backgroundColor: "#0A0A0C",
     borderBottomWidth: 1,
     borderBottomColor: "#1C1C1E",
@@ -182,20 +190,20 @@ const styles = StyleSheet.create({
   leftSection: {
     flexDirection: "row",
     alignItems: "center",
-    minWidth: 36,
-    gap: 4,
+    minWidth: 40,
+    gap: 6,
   },
   centerSection: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 4,
+    paddingHorizontal: 6,
   },
   rightSection: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
-    minWidth: 36,
+    minWidth: 40,
   },
   titleRow: {
     flexDirection: "row",
@@ -204,71 +212,71 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   headerIcon: {
-    marginRight: 4,
+    marginRight: 5,
   },
   titleText: {
     color: "#EDEDED",
-    fontSize: 11.5,
-    fontWeight: "500",
+    fontSize: 13,
+    fontWeight: "600",
     letterSpacing: 0,
   },
   subtitleText: {
     color: "#71717A",
-    fontSize: 9.5,
+    fontSize: 10,
     marginLeft: 4,
     fontWeight: "400",
   },
   cancelButton: {
-    width: 24,
-    height: 24,
-    borderRadius: 3,
-    backgroundColor: "transparent",
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
     alignItems: "center",
     justifyContent: "center",
   },
   leftSpacer: {
-    width: 24,
-    height: 24,
+    width: 32,
+    height: 32,
   },
   rightSpacer: {
-    width: 24,
-    height: 24,
+    width: 32,
+    height: 32,
   },
   applyPillButton: {
-    height: 22,
-    paddingHorizontal: 8,
-    borderRadius: 4,
+    height: 30,
+    paddingHorizontal: 12,
+    borderRadius: 8,
     backgroundColor: "#00E5FF",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: 4,
   },
   applyIconButton: {
-    width: 24,
-    height: 24,
-    borderRadius: 3,
-    backgroundColor: "transparent",
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: "#00E5FF",
     alignItems: "center",
     justifyContent: "center",
   },
   applyButtonText: {
     color: "#000000",
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0,
   },
   resetChip: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 7,
-    height: 20,
-    borderRadius: 4,
+    paddingHorizontal: 9,
+    height: 28,
+    borderRadius: 7,
     backgroundColor: "rgba(255, 255, 255, 0.08)",
   },
   resetChipText: {
     color: "#FFFFFF",
-    fontSize: 9.5,
+    fontSize: 11,
     fontWeight: "500",
   },
   disabledButton: {

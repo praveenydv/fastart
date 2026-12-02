@@ -734,61 +734,36 @@ export class VideoRenderer {
 
         if (canvasBg.startsWith("blur:")) {
           const blurPx = parseInt(canvasBg.split(":")[1]) || 25;
-          let media: any = null;
-
-          // 1. Check currently active video elements (skip clips with cutout enabled)
-          for (const vid of activeVideos) {
-            if (vid.cutout?.enabled) continue;
-            const el: any = this.videoElements.get(vid.id) || this.videoElements.get(vid.url);
-            if (el) {
-              if (el instanceof HTMLVideoElement && (el.readyState >= 1 || el.videoWidth > 0)) {
-                media = el;
-                break;
-              } else if (el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0) {
-                media = el;
-                break;
-              } else if (
-                (typeof VideoFrame !== "undefined" && el instanceof VideoFrame) ||
-                (typeof HTMLCanvasElement !== "undefined" && el instanceof HTMLCanvasElement && el.width > 0)
-              ) {
-                media = el;
-                break;
-              }
-            }
-            const thumb = this.thumbnailElements.get(vid.id);
-            if (thumb && thumb.complete && thumb.naturalWidth > 0) {
-              media = thumb;
-              break;
-            }
-          }
-
-          // 2. If no active video element is ready, check other clips from project.tracks.video
-          if (!media && videoClips.length > 0) {
-            for (const vid of videoClips) {
-              if (vid.cutout?.enabled) continue;
+          const findReadyMedia = (clips: any[], skipCutout: boolean): any => {
+            for (const vid of clips) {
+              if (skipCutout && vid.cutout?.enabled) continue;
               const el: any = this.videoElements.get(vid.id) || this.videoElements.get(vid.url);
               if (el) {
                 if (el instanceof HTMLVideoElement && (el.readyState >= 1 || el.videoWidth > 0)) {
-                  media = el;
-                  break;
+                  return el;
                 } else if (el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0) {
-                  media = el;
-                  break;
+                  return el;
                 } else if (
                   (typeof VideoFrame !== "undefined" && el instanceof VideoFrame) ||
                   (typeof HTMLCanvasElement !== "undefined" && el instanceof HTMLCanvasElement && el.width > 0)
                 ) {
-                  media = el;
-                  break;
+                  return el;
                 }
               }
               const thumb = this.thumbnailElements.get(vid.id);
               if (thumb && thumb.complete && thumb.naturalWidth > 0) {
-                media = thumb;
-                break;
+                return thumb;
               }
             }
-          }
+            return null;
+          };
+
+          // Prefer non-cutout clips first, then fall back to any active/project clip (e.g. cutout with blurred bg)
+          const media =
+            findReadyMedia(activeVideos, true) ||
+            findReadyMedia(activeVideos, false) ||
+            findReadyMedia(videoClips, true) ||
+            findReadyMedia(videoClips, false);
 
           if (media) {
             const mw = (media as any).videoWidth || (media as any).naturalWidth || (media as any).displayWidth || (media as any).codedWidth || (media as any).width || w;

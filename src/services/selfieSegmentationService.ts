@@ -38,10 +38,14 @@ let _cachedJpeg: any = null;
 const MODNET_DOWNLOAD_URL =
   "https://huggingface.co/Xenova/modnet/resolve/main/onnx/model.onnx";
 const MODNET_MIN_BYTES = 20_000_000;
+const MODNET_ESTIMATED_BYTES = 25_900_000;
+const WEB_MODNET_CACHE_NAME = "fastart-ml-v1";
+const WEB_MODNET_MODEL_PATH = "/models/modnet.onnx?v=20";
 
 export type CutoutModelStatus =
   | "idle"
   | "checking"
+  | "needs_download"
   | "downloading"
   | "initializing"
   | "ready"
@@ -51,6 +55,10 @@ export type CutoutModelStatus =
 export interface CutoutModelState {
   status: CutoutModelStatus;
   progress: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  speedBytesPerSec: number | null;
+  etaSeconds: number | null;
   error: string | null;
   backend: string | null;
   source: "bundle" | "cached" | "downloaded" | "web_worker" | "web_direct" | null;
@@ -58,9 +66,14 @@ export interface CutoutModelState {
 
 let isModnetReady = false;
 let modnetInitPromise: Promise<boolean> | null = null;
+let modnetCheckPromise: Promise<boolean> | null = null;
 let cutoutModelState: CutoutModelState = {
   status: "idle",
   progress: 0,
+  downloadedBytes: 0,
+  totalBytes: MODNET_ESTIMATED_BYTES,
+  speedBytesPerSec: null,
+  etaSeconds: null,
   error: null,
   backend: null,
   source: null,
@@ -1288,7 +1301,163 @@ export function getHumanSegmentationMask(
 
 let lastNeuralInitAttempt = 0;
 
-async function ensureNativeModnetFileAndInit(): Promise<boolean> {
+async function findCachedNativeModnetPath(): Promise<{
+  FS: any;
+  baseDir: string;
+  modelsDir: string;
+  localModelPath: string;
+  readyPath: string | null;
+}> {
+  const FS: any = await import("expo-file-system/legacy").catch(
+    () => import("expo-file-system"),
+  );
+  const baseDir = FS.documentDirectory || FS.cacheDirectory || "";
+  if (!baseDir) {
+    return { FS, baseDir: "", modelsDir: "", localModelPath: "", readyPath: null };
+  }
+  const modelsDir = `${baseDir}models/`;
+  const localModelPath = `${modelsDir}modnet.onnx`;
+  const cacheCandidate = FS.cacheDirectory ? `${FS.cacheDirectory}models/modnet.onnx` : "";
+
+  let readyPath: string | null = null;
+  for (const candidate of [localModelPath, cacheCandidate]) {
+    if (!candidate) continue;
+    try {
+      const info = await FS.getInfoAsync(candidate);
+      if (info?.exists && typeof info.size === "number" && info.size >= MODNET_MIN_BYTES) {
+        readyPath = candidate;
+        break;
+      }
+    } catch {}
+  }
+  return { FS, baseDir, modelsDir, localModelPath, readyPath };
+}
+
+async function hasWebCachedModnetModel(): Promise<boolean> {
+  if (typeof caches === "undefined") return false;
+  try {
+    const modelUrl = resolveAssetUrl(WEB_MODNET_MODEL_PATH);
+    const cache = await caches.open(WEB_MODNET_CACHE_NAME);
+    const hit = await cache.match(modelUrl);
+    return Boolean(hit && hit.ok);
+  } catch {
+    return false;
+  }
+}
+
+function reportModelDownloadProgress(
+  receivedBytes: number,
+  expectedTotalBytes: number,
+  startedAtMs: number,
+  backend: string | null,
+): void {
+  const safeTotal = expectedTotalBytes > MODNET_MIN_BYTES ? expectedTotalBytes : MODNET_ESTIMATED_BYTES;
+  const pct = Math.max(0, Math.min(99, Math.round((receivedBytes / safeTotal) * 100)));
+  const elapsedSec = Math.max(0.05, (Date.now() - startedAtMs) / 1000);
+  const speed = elapsedSec >= 0.2 && receivedBytes > 0 ? receivedBytes / elapsedSec : null;
+  const eta = speed && safeTotal > receivedBytes
+    ? Math.max(1, Math.ceil((safeTotal - receivedBytes) / speed))
+    : null;
+  setCutoutModelState({
+    status: "downloading",
+    progress: pct,
+    downloadedBytes: receivedBytes,
+    totalBytes: safeTotal,
+    speedBytesPerSec: speed,
+    etaSeconds: eta,
+    error: null,
+    backend,
+  });
+}
+
+async function downloadWebModnetModelToCache(): Promise<boolean> {
+  const modelUrl = resolveAssetUrl(WEB_MODNET_MODEL_PATH);
+  const startedAtMs = Date.now();
+  setCutoutModelState({
+    status: "downloading",
+    progress: 0,
+    downloadedBytes: 0,
+    totalBytes: MODNET_ESTIMATED_BYTES,
+    speedBytesPerSec: null,
+    etaSeconds: null,
+    error: null,
+    backend: "web",
+    source: null,
+  });
+
+  const resp = await fetch(modelUrl);
+  if (!resp.ok) {
+    throw new Error(`Model download failed with HTTP ${resp.status}`);
+  }
+
+  const headerLen = Number(resp.headers.get("content-length") || 0);
+  const expectedTotal = headerLen > MODNET_MIN_BYTES ? headerLen : MODNET_ESTIMATED_BYTES;
+
+  let bytes: Uint8Array;
+  let lastReportAt = 0;
+  if (resp.body && typeof resp.body.getReader === "function") {
+    const reader = resp.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        chunks.push(value);
+        received += value.byteLength;
+        const now = Date.now();
+        if (now - lastReportAt >= 50 || received >= expectedTotal) {
+          lastReportAt = now;
+          reportModelDownloadProgress(received, expectedTotal, startedAtMs, "web");
+        }
+      }
+    }
+    bytes = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+  } else {
+    const buf = await resp.arrayBuffer();
+    bytes = new Uint8Array(buf);
+  }
+
+  if (bytes.byteLength < MODNET_MIN_BYTES) {
+    throw new Error("Downloaded AI Cutout model file was incomplete. Check your connection and try again.");
+  }
+
+  if (typeof caches !== "undefined") {
+    try {
+      const cache = await caches.open(WEB_MODNET_CACHE_NAME);
+      const copyBuf = bytes.slice().buffer;
+      await cache.put(
+        modelUrl,
+        new Response(copyBuf, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/octet-stream",
+            "Content-Length": String(bytes.byteLength),
+          },
+        }),
+      );
+    } catch {}
+  }
+
+  setCutoutModelState({
+    status: "downloading",
+    progress: 100,
+    downloadedBytes: bytes.byteLength,
+    totalBytes: bytes.byteLength,
+    speedBytesPerSec: null,
+    etaSeconds: 0,
+    error: null,
+    backend: "web",
+  });
+  return true;
+}
+
+async function ensureNativeModnetFileAndInit(allowDownload = true): Promise<boolean> {
   await rustCoreBridge.init();
   if (!rustCoreBridge.hasNativeModnetModule()) {
     setCutoutModelState({
@@ -1321,12 +1490,10 @@ async function ensureNativeModnetFileAndInit(): Promise<boolean> {
   }
 
   const bundleErr = rustCoreBridge.getLastModnetInitError();
-  // 2. Check cached local file in Expo FileSystem (or download it once on demand)
+  // 2. Check cached local file in Expo FileSystem (only download if explicitly requested)
   try {
-    const FS: any = await import("expo-file-system/legacy").catch(
-      () => import("expo-file-system"),
-    );
-    const baseDir = FS.documentDirectory || FS.cacheDirectory || "";
+    const { FS, baseDir, modelsDir, localModelPath, readyPath: cachedPath } =
+      await findCachedNativeModnetPath();
     if (!baseDir) {
       setCutoutModelState({
         status: "error",
@@ -1336,30 +1503,32 @@ async function ensureNativeModnetFileAndInit(): Promise<boolean> {
       return false;
     }
 
-    const modelsDir = `${baseDir}models/`;
-    const localModelPath = `${modelsDir}modnet.onnx`;
-    const cacheCandidate = FS.cacheDirectory ? `${FS.cacheDirectory}models/modnet.onnx` : "";
-
-    let readyPath: string | null = null;
-    for (const candidate of [localModelPath, cacheCandidate]) {
-      if (!candidate) continue;
-      try {
-        const info = await FS.getInfoAsync(candidate);
-        if (info?.exists && typeof info.size === "number" && info.size >= MODNET_MIN_BYTES) {
-          readyPath = candidate;
-          break;
-        }
-      } catch {}
-    }
-
+    let readyPath = cachedPath;
     let sourceKind: "cached" | "downloaded" = "cached";
     if (!readyPath) {
+      if (!allowDownload) {
+        setCutoutModelState({
+          status: "needs_download",
+          progress: 0,
+          error: null,
+          backend: rustCoreBridge.getBackendType(),
+          source: null,
+        });
+        return false;
+      }
+
       await FS.makeDirectoryAsync(modelsDir, { intermediates: true }).catch(() => {});
       const tempPath = `${localModelPath}.download`;
       await FS.deleteAsync(tempPath, { idempotent: true }).catch(() => {});
+      const downloadStartedAt = Date.now();
+      let lastNativeReportAt = 0;
       setCutoutModelState({
         status: "downloading",
         progress: 0,
+        downloadedBytes: 0,
+        totalBytes: MODNET_ESTIMATED_BYTES,
+        speedBytesPerSec: null,
+        etaSeconds: null,
         error: null,
         backend: rustCoreBridge.getBackendType(),
       });
@@ -1369,9 +1538,16 @@ async function ensureNativeModnetFileAndInit(): Promise<boolean> {
         tempPath,
         {},
         (dp: { totalBytesWritten: number; totalBytesExpectedToWrite: number }) => {
-          const total = dp?.totalBytesExpectedToWrite || 26_000_000;
-          const pct = Math.max(0, Math.min(99, Math.round((dp.totalBytesWritten / total) * 100)));
-          setCutoutModelState({ status: "downloading", progress: pct, error: null });
+          const now = Date.now();
+          const total = dp?.totalBytesExpectedToWrite || MODNET_ESTIMATED_BYTES;
+          if (now - lastNativeReportAt < 50 && dp.totalBytesWritten < total) return;
+          lastNativeReportAt = now;
+          reportModelDownloadProgress(
+            dp.totalBytesWritten,
+            total,
+            downloadStartedAt,
+            rustCoreBridge.getBackendType(),
+          );
         },
       );
       const result = await downloadResumable.downloadAsync();
@@ -1428,6 +1604,107 @@ async function ensureNativeModnetFileAndInit(): Promise<boolean> {
   }
 }
 
+/**
+ * Checks whether the AI Cutout model already exists locally (bundled or cached)
+ * without triggering a network download. If present, initializes it immediately;
+ * if missing, transitions state to `"needs_download"`.
+ */
+export function checkCutoutModelAvailability(): Promise<boolean> {
+  if (isModnetRuntimeReady()) {
+    if (cutoutModelState.status !== "ready") {
+      setCutoutModelState({ status: "ready", progress: 100, error: null });
+    }
+    return Promise.resolve(true);
+  }
+  if (modnetInitPromise) return modnetInitPromise;
+  if (modnetCheckPromise) return modnetCheckPromise;
+
+  modnetCheckPromise = (async () => {
+    try {
+      if (Platform.OS !== "web") {
+        const ok = await ensureNativeModnetFileAndInit(false);
+        isModnetReady = ok;
+        return ok;
+      }
+
+      setCutoutModelState({
+        status: "checking",
+        progress: 0,
+        error: null,
+        backend: "web",
+        source: null,
+      });
+      const cached = await hasWebCachedModnetModel();
+      if (!cached) {
+        setCutoutModelState({
+          status: "needs_download",
+          progress: 0,
+          error: null,
+          backend: "web",
+          source: null,
+        });
+        return false;
+      }
+      return await initStudioNeuralEngine(false);
+    } catch {
+      setCutoutModelState({
+        status: "needs_download",
+        progress: 0,
+        error: null,
+        backend: Platform.OS === "web" ? "web" : rustCoreBridge.getBackendType(),
+        source: null,
+      });
+      return false;
+    } finally {
+      modnetCheckPromise = null;
+    }
+  })();
+  return modnetCheckPromise;
+}
+
+/**
+ * Explicitly downloads (with progress) if needed and initializes the AI Cutout model.
+ */
+export function downloadAndInitCutoutModel(forceRetry = true): Promise<boolean> {
+  if (isModnetRuntimeReady()) {
+    if (cutoutModelState.status !== "ready") {
+      setCutoutModelState({ status: "ready", progress: 100, error: null });
+    }
+    return Promise.resolve(true);
+  }
+  if (modnetInitPromise) return modnetInitPromise;
+
+  modnetInitPromise = (async () => {
+    try {
+      if (Platform.OS !== "web") {
+        const ok = await ensureNativeModnetFileAndInit(true);
+        isModnetReady = ok;
+        return ok;
+      }
+
+      const cached = await hasWebCachedModnetModel();
+      if (!cached) {
+        await downloadWebModnetModelToCache();
+      }
+      // Run web worker / direct session init now that model is cached locally
+      modnetInitPromise = null;
+      return await initStudioNeuralEngine(forceRetry);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setCutoutModelState({
+        status: "error",
+        progress: 0,
+        backend: Platform.OS === "web" ? "web" : rustCoreBridge.getBackendType(),
+        error: msg || "AI Cutout model download failed. Check your connection and try again.",
+      });
+      return false;
+    } finally {
+      modnetInitPromise = null;
+    }
+  })();
+  return modnetInitPromise;
+}
+
 /** Initializes the shared Rust MODNet runtime for the current platform. */
 export function initStudioNeuralEngine(forceRetry = false): Promise<boolean> {
   if (isModnetRuntimeReady()) {
@@ -1445,7 +1722,7 @@ export function initStudioNeuralEngine(forceRetry = false): Promise<boolean> {
   modnetInitPromise = (async () => {
     try {
       if (Platform.OS !== "web") {
-        const ok = await ensureNativeModnetFileAndInit();
+        const ok = await ensureNativeModnetFileAndInit(true);
         isModnetReady = ok;
         return ok;
       }
@@ -1705,16 +1982,6 @@ export async function segmentWithStudioEngine(
 
   if (vw === 0 || vh === 0) return null;
 
-  if (!modnetInputCanvas) {
-    modnetInputCanvas = document.createElement("canvas");
-    modnetInputCanvas.width = 512;
-    modnetInputCanvas.height = 512;
-    modnetInputCtx = modnetInputCanvas.getContext("2d", {
-      willReadFrequently: true,
-    });
-  }
-  if (!modnetInputCtx) return null;
-
   const { dx, dy, dw, dh } = computeLetterboxParams(vw, vh, 512);
   lastModnetCropDx = dx;
   lastModnetCropDy = dy;
@@ -1724,47 +1991,119 @@ export async function segmentWithStudioEngine(
     clipCropMap.set(clipId, { dx, dy, dw, dh });
   }
 
-  modnetInputCtx.fillStyle = "#808080";
-  modnetInputCtx.fillRect(0, 0, 512, 512);
-  modnetInputCtx.drawImage(sourceMedia as any, 0, 0, vw, vh, dx, dy, dw, dh);
-  const imgData = modnetInputCtx.getImageData(0, 0, 512, 512);
-
-  const total = 512 * 512;
-  if (!modnetFloatData || modnetFloatData.byteLength === 0) {
-    modnetFloatData = new Float32Array(3 * total);
-  }
-  // Native Rust WASM SIMD tensor preparation (0.4ms)
-  const floatData = rustCoreBridge.prepareModnetInput(
-    imgData.data,
-    512,
-    512,
-    modnetFloatData,
-  );
-
   let rawAlpha: Float32Array | null = null;
+  let workerRle: Uint8Array | null = null;
+  let workerMaskBitmap: ImageBitmap | null = null;
+  let fallbackImgData: ImageData | null = null;
 
-  // 2. High-Performance Web Worker inference: Runs off the main thread so UI stays at 60 FPS
+  // 1. Fast off-main-thread Web Worker path via zero-copy ImageBitmap (avoids UI-thread getImageData GPU stall)
   if (cutoutWorkerBridge.isSupported()) {
-    try {
-      rawAlpha = await cutoutWorkerBridge.runInference(floatData);
-    } catch (e) {
-      console.warn("[StudioCutout] Worker inference fallback:", e);
+    let submittedBitmap = false;
+    if (typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined") {
+      try {
+        let bmp: ImageBitmap;
+        try {
+          bmp = await createImageBitmap(sourceMedia as any, {
+            resizeWidth: dw,
+            resizeHeight: dh,
+            resizeQuality: "medium",
+          });
+        } catch {
+          bmp = await createImageBitmap(sourceMedia as any);
+        }
+        submittedBitmap = true;
+        const workerResult = await cutoutWorkerBridge.runBitmapFrame(
+          bmp,
+          threshold,
+          feather,
+          Boolean(clipId),
+          { dx, dy, dw, dh },
+          true,
+        );
+        if (workerResult?.rle) workerRle = workerResult.rle;
+        if (workerResult?.maskBitmap) workerMaskBitmap = workerResult.maskBitmap;
+        if (workerResult?.rawAlpha && workerResult.rawAlpha.length > 0) {
+          rawAlpha = workerResult.rawAlpha;
+        }
+      } catch (e) {
+        submittedBitmap = false;
+        console.warn("[StudioCutout] Worker bitmap inference fallback:", e);
+      }
+    }
+
+    if (!submittedBitmap) {
+      try {
+        if (!modnetInputCanvas) {
+          modnetInputCanvas = document.createElement("canvas");
+          modnetInputCanvas.width = 512;
+          modnetInputCanvas.height = 512;
+          modnetInputCtx = modnetInputCanvas.getContext("2d", {
+            willReadFrequently: true,
+          });
+        }
+        if (!modnetInputCtx) return null;
+        modnetInputCtx.fillStyle = "#808080";
+        modnetInputCtx.fillRect(0, 0, 512, 512);
+        modnetInputCtx.drawImage(sourceMedia as any, 0, 0, vw, vh, dx, dy, dw, dh);
+        fallbackImgData = modnetInputCtx.getImageData(0, 0, 512, 512);
+        const workerResult = await cutoutWorkerBridge.runFrame(
+          fallbackImgData.data,
+          threshold,
+          feather,
+          Boolean(clipId),
+          { dx, dy, dw, dh },
+          true,
+        );
+        if (workerResult?.rle) workerRle = workerResult.rle;
+        if (workerResult?.maskBitmap) workerMaskBitmap = workerResult.maskBitmap;
+        if (workerResult?.rawAlpha && workerResult.rawAlpha.length > 0) {
+          rawAlpha = workerResult.rawAlpha;
+        }
+      } catch (e) {
+        console.warn("[StudioCutout] Worker inference fallback:", e);
+      }
     }
   }
 
-  // 3. Ultra-fast direct WASM fallback if worker is not yet ready or failed (12ms)
-  if (!rawAlpha && Platform.OS === "web") {
+  // 2. Direct web inference fallback if worker is unavailable or failed
+  if (!workerMaskBitmap && !workerRle && !rawAlpha && Platform.OS === "web") {
     try {
-      rawAlpha = await runDirectWebInference(floatData);
+      const total = 512 * 512;
+      if (!modnetFloatData || modnetFloatData.byteLength === 0) {
+        modnetFloatData = new Float32Array(3 * total);
+      }
+      if (!modnetInputCanvas) {
+        modnetInputCanvas = document.createElement("canvas");
+        modnetInputCanvas.width = 512;
+        modnetInputCanvas.height = 512;
+        modnetInputCtx = modnetInputCanvas.getContext("2d", {
+          willReadFrequently: true,
+        });
+      }
+      if (modnetInputCtx) {
+        if (!fallbackImgData || fallbackImgData.data.length !== total * 4) {
+          modnetInputCtx.fillStyle = "#808080";
+          modnetInputCtx.fillRect(0, 0, 512, 512);
+          modnetInputCtx.drawImage(sourceMedia as any, 0, 0, vw, vh, dx, dy, dw, dh);
+          fallbackImgData = modnetInputCtx.getImageData(0, 0, 512, 512);
+        }
+        const floatData = rustCoreBridge.prepareModnetInput(
+          fallbackImgData.data,
+          512,
+          512,
+          modnetFloatData,
+        );
+        rawAlpha = await runDirectWebInference(floatData);
+      }
     } catch (e) {
       console.warn("[StudioCutout] Direct web inference fallback failed:", e);
     }
   }
 
-  if (!rawAlpha) return null;
+  if (!workerMaskBitmap && !workerRle && !rawAlpha) return null;
 
   // Cache raw neural output tensor for instant live slider adjustments
-  if (clipId) {
+  if (clipId && rawAlpha) {
     if (!lastModnetRawAlpha || lastModnetRawAlpha.length !== rawAlpha.length) {
       lastModnetRawAlpha = new Float32Array(rawAlpha.length);
     }
@@ -1774,6 +2113,26 @@ export async function segmentWithStudioEngine(
     lastModnetRawAlphaMediaTime =
       sourceMedia instanceof HTMLVideoElement ? sourceMedia.currentTime : -1;
   }
+
+  if (workerMaskBitmap) {
+    try {
+      const bmpCanvas = getPooledCanvas(workerMaskBitmap.width, workerMaskBitmap.height);
+      const bCtx = bmpCanvas.getContext("2d");
+      if (bCtx) {
+        bCtx.clearRect(0, 0, bmpCanvas.width, bmpCanvas.height);
+        bCtx.drawImage(workerMaskBitmap, 0, 0);
+        return bmpCanvas;
+      }
+    } finally {
+      try { workerMaskBitmap.close(); } catch {}
+    }
+  }
+
+  if (workerRle) {
+    const workerCanvas = decompressRLEToCanvas(workerRle, { dx, dy, dw, dh });
+    if (workerCanvas) return workerCanvas;
+  }
+  if (!rawAlpha) return null;
 
   // Create or reuse 512x512 alpha matte canvas
   if (!modnetMaskCanvas) {
@@ -1820,7 +2179,15 @@ export function requestHumanSegmentation(
   clipId?: string,
   clipTime?: number,
 ): void {
-  if (_isExporting || !mediaElement || isProcessingFrame || typeof document === "undefined")
+  if (
+    _isExporting ||
+    !mediaElement ||
+    isProcessingFrame ||
+    isStudioProcessing ||
+    isCutoutProcessingActive() ||
+    cutoutModelState.status !== "ready" ||
+    typeof document === "undefined"
+  )
     return;
 
   try {
@@ -2210,24 +2577,74 @@ export async function processClipStudioCutout(
           vid.src = mediaElement;
           try {
             vid.load();
+            // Nudge iOS Safari to decode frame metadata instead of stalling in HAVE_NOTHING off-DOM.
+            void vid.play?.().then(() => { try { vid.pause(); } catch {} }).catch(() => {});
           } catch {}
 
-          await new Promise<void>((resolve, reject) => {
+          let videoLoadError: string | null = null;
+          await new Promise<void>((resolve) => {
             if (vid.readyState >= 1) {
               resolve();
               return;
             }
-            const timer = setTimeout(() => resolve(), 3000);
+            const timer = setTimeout(() => resolve(), 1200);
             vid.onloadedmetadata = () => {
               clearTimeout(timer);
               resolve();
             };
-            vid.onerror = (e) => {
+            vid.onerror = () => {
               clearTimeout(timer);
-              reject(e);
+              videoLoadError =
+                vid.error?.message || "Video element failed to load";
+              resolve();
             };
           });
-          sourceEl = vid;
+
+          if (videoLoadError) {
+            // If mediaType wasn't explicitly 'video', a blob: URL may actually be an image
+            if (!mediaType) {
+              const imgFallback = new Image();
+              if (
+                !mediaElement.startsWith("blob:") &&
+                !mediaElement.startsWith("data:")
+              ) {
+                imgFallback.crossOrigin = "anonymous";
+              }
+              imgFallback.src = mediaElement;
+              const imgLoaded = await new Promise<boolean>((resolve) => {
+                if (imgFallback.complete && imgFallback.naturalWidth > 0) {
+                  resolve(true);
+                  return;
+                }
+                const t = setTimeout(() => resolve(false), 1500);
+                imgFallback.onload = () => {
+                  clearTimeout(t);
+                  resolve(true);
+                };
+                imgFallback.onerror = () => {
+                  clearTimeout(t);
+                  resolve(false);
+                };
+              });
+              if (imgLoaded) {
+                sourceEl = imgFallback;
+              } else {
+                console.warn(
+                  "[StudioCutout] Media source could not be opened:",
+                  videoLoadError,
+                );
+                return false;
+              }
+            } else {
+              console.warn(
+                "[StudioCutout] Video source could not be opened:",
+                videoLoadError,
+              );
+              return false;
+            }
+          } else {
+            sourceEl = vid;
+          }
         } else {
           const img = new Image();
           if (
@@ -2270,7 +2687,7 @@ export async function processClipStudioCutout(
       // Listen before assigning currentTime: cached/local media can finish a
       // seek quickly enough that registering afterward misses the event.
       if (
-        Math.abs(sourceEl.currentTime - targetTime) > 0.01 ||
+        Math.abs(sourceEl.currentTime - targetTime) > 0.05 ||
         sourceEl.seeking
       ) {
         await new Promise<void>((resolve) => {
@@ -2278,7 +2695,7 @@ export async function processClipStudioCutout(
             cleanup();
             console.warn("[StudioCutout] Video seek took longer than expected; using current frame");
             resolve();
-          }, 3000);
+          }, 1200);
           const cleanup = () => {
             clearTimeout(timeout);
             sourceEl.removeEventListener("seeked", onSeeked);
@@ -2316,7 +2733,7 @@ export async function processClipStudioCutout(
           const timeout = setTimeout(() => {
             cleanup();
             resolve();
-          }, 2500);
+          }, 1200);
           const cleanup = () => {
             clearTimeout(timeout);
             sourceEl.removeEventListener("loadeddata", onReady);
@@ -2405,6 +2822,260 @@ export async function processClipStudioCutout(
 /**
  * Bake a matte for each requested source-time sample with Studio Neural Matting.
  */
+function decodeRleToGray(rle: Uint8Array, out: Uint8Array, totalPixels: number): number {
+  let outIdx = 0;
+  for (let i = 0; i + 1 < rle.length && outIdx < totalPixels; i += 2) {
+    const count = rle[i];
+    const val = rle[i + 1];
+    const end = Math.min(totalPixels, outIdx + count);
+    out.fill(val, outIdx, end);
+    outIdx = end;
+  }
+  if (outIdx < totalPixels) out.fill(0, outIdx, totalPixels);
+  return outIdx;
+}
+
+function encodeGrayToRle(gray: Uint8Array, totalPixels: number): Uint8Array {
+  if (totalPixels === 0) return new Uint8Array(0);
+  const out: number[] = [];
+  let cur = gray[0];
+  let count = 1;
+  for (let i = 1; i < totalPixels; i++) {
+    const v = gray[i];
+    if (v === cur && count < 255) {
+      count++;
+    } else {
+      out.push(count, cur);
+      cur = v;
+      count = 1;
+    }
+  }
+  out.push(count, cur);
+  return new Uint8Array(out);
+}
+
+/**
+ * Multi-frame temporal mask refinement across all baked frames of a clip.
+ * 1. Computes each frame's crown `topY`, `centerX`, and `area`, then uses a ±15-frame
+ *    70th-percentile crown envelope to detect and clip upward background spikes
+ *    (even when background foliage latches onto the head for more than half a local window).
+ * 2. Applies a motion-aligned 5-frame temporal consensus (`[t-2..t+2]` aligned by `centerX`)
+ *    to remove multi-frame transient background blobs and fill 1-frame interior dropout holes.
+ */
+function temporalRefineClipMasks(
+  clipId: string,
+  sourceMediaId: string | undefined,
+  totalFrames: number,
+  sampleTimesByFrame: Float64Array,
+  effectiveFps: number,
+  cropParams: { dx: number; dy: number; dw: number; dh: number },
+): void {
+  if (totalFrames < 3) return;
+
+  // Detect mask dimensions from first available RLE
+  let maskW = 0;
+  let maskH = 0;
+  for (let t = 0; t < totalFrames; t++) {
+    const rle = clipMaskRLECache.get(`${clipId}_${t}`);
+    if (rle && rle.length >= 2) {
+      let decoded = 0;
+      for (let i = 0; i < rle.length; i += 2) decoded += rle[i];
+      if (cropParams.dw > 0 && cropParams.dh > 0 && decoded === cropParams.dw * cropParams.dh) {
+        maskW = cropParams.dw;
+        maskH = cropParams.dh;
+      } else if (decoded === 512 * 512) {
+        maskW = 512;
+        maskH = 512;
+      }
+      break;
+    }
+  }
+  if (maskW <= 0 || maskH <= 0) return;
+  const totalPixels = maskW * maskH;
+
+  // Pass 1: Scan geometry (topY, centerX, area) across all frames using one scratch buffer
+  const scratch = new Uint8Array(totalPixels);
+  const topY = new Int32Array(totalFrames).fill(-1);
+  const centerX = new Float32Array(totalFrames);
+  const areas = new Int32Array(totalFrames);
+
+  for (let t = 0; t < totalFrames; t++) {
+    const rle = clipMaskRLECache.get(`${clipId}_${t}`);
+    if (!rle || rle.length < 2) continue;
+    decodeRleToGray(rle, scratch, totalPixels);
+    let area = 0;
+    let sumX = 0;
+    let frameTop = -1;
+    for (let y = 0; y < maskH; y++) {
+      const row = y * maskW;
+      let rowFg = 0;
+      for (let x = 0; x < maskW; x++) {
+        if (scratch[row + x] >= 128) {
+          rowFg++;
+          sumX += x;
+        }
+      }
+      area += rowFg;
+      if (frameTop < 0 && rowFg >= 3) frameTop = y;
+    }
+    topY[t] = frameTop;
+    areas[t] = area;
+    centerX[t] = area > 0 ? sumX / area : maskW * 0.5;
+  }
+
+  // Compute 70th-percentile of topY over +-15 frame window (~2s) so even if a tree latches
+  // onto the head in 60% of frames, the clean head-crown frames still govern the envelope.
+  const ceilingY = new Int32Array(totalFrames).fill(-1);
+  const winVals: number[] = [];
+  for (let t = 0; t < totalFrames; t++) {
+    if (topY[t] < 0 || areas[t] < 64) continue;
+    winVals.length = 0;
+    const lo = Math.max(0, t - 15);
+    const hi = Math.min(totalFrames - 1, t + 15);
+    for (let k = lo; k <= hi; k++) {
+      if (topY[k] >= 0 && areas[k] >= 64) winVals.push(topY[k]);
+    }
+    if (winVals.length >= 3) {
+      winVals.sort((a, b) => a - b);
+      const p70Idx = Math.min(winVals.length - 1, Math.floor(winVals.length * 0.7));
+      const cleanTop = winVals[p70Idx];
+      if (topY[t] < cleanTop - 8) {
+        ceilingY[t] = Math.max(0, cleanTop - 4);
+      }
+    }
+  }
+
+  // Pass 2: Rolling 5-frame motion-aligned temporal consensus & ceiling clipping
+  const RING_SIZE = 5; // [t-2, t-1, t, t+1, t+2]
+  const ringBufs: Uint8Array[] = Array.from({ length: RING_SIZE }, () => new Uint8Array(totalPixels));
+  const ringValid = new Uint8Array(RING_SIZE);
+  const outBuf = new Uint8Array(totalPixels);
+
+  const loadIntoSlot = (t: number, slot: number): void => {
+    if (t < 0 || t >= totalFrames || areas[t] < 64) {
+      ringValid[slot] = 0;
+      return;
+    }
+    const rle = clipMaskRLECache.get(`${clipId}_${t}`);
+    if (!rle || rle.length < 2) {
+      ringValid[slot] = 0;
+      return;
+    }
+    decodeRleToGray(rle, ringBufs[slot], totalPixels);
+    ringValid[slot] = 1;
+  };
+
+  // Preload t = -2..2 into ring slots 0..4
+  for (let i = 0; i < RING_SIZE; i++) {
+    loadIntoSlot(i - 2, i);
+  }
+
+  const neighborOffsets = [-2, -1, 1, 2];
+
+  for (let t = 0; t < totalFrames; t++) {
+    const currSlot = (t + 2) % RING_SIZE;
+    if (ringValid[currSlot]) {
+      const currBuf = ringBufs[currSlot];
+      outBuf.set(currBuf);
+      let modified = false;
+
+      // 1. Clip upward head-crown spikes above temporal envelope
+      const ceil = ceilingY[t];
+      if (ceil > 0) {
+        outBuf.fill(0, 0, Math.min(totalPixels, ceil * maskW));
+        modified = true;
+      }
+
+      // 2. Collect valid neighbor frames & horizontal motion alignment dx
+      const activeNeighbors: { buf: Uint8Array; dx: number }[] = [];
+      for (const off of neighborOffsets) {
+        const nt = t + off;
+        const nSlot = (t + 2 + off + RING_SIZE) % RING_SIZE;
+        if (nt >= 0 && nt < totalFrames && ringValid[nSlot]) {
+          // Align neighbor x to current frame's subject centroid (clamped to avoid outlier jumps)
+          const rawDx = Math.round(centerX[nt] - centerX[t]);
+          const dx = Math.max(-24, Math.min(24, rawDx));
+          activeNeighbors.push({ buf: ringBufs[nSlot], dx });
+        }
+      }
+
+      const prevImmediate = t > 0 && ringValid[(t + 1) % RING_SIZE] ? ringBufs[(t + 1) % RING_SIZE] : null;
+      const nextImmediate = t + 1 < totalFrames && ringValid[(t + 3) % RING_SIZE] ? ringBufs[(t + 3) % RING_SIZE] : null;
+      const minSupport = activeNeighbors.length >= 3 ? 2 : 1;
+
+      if (activeNeighbors.length >= 2) {
+        const startY = ceil > 0 ? ceil : 0;
+        for (let y = startY; y < maskH; y++) {
+          const row = y * maskW;
+          const y0 = Math.max(0, y - 2);
+          const y1 = Math.min(maskH - 1, y + 2);
+          for (let x = 0; x < maskW; x++) {
+            const idx = row + x;
+            const cVal = outBuf[idx];
+            if (cVal > 0) {
+              let supportCount = 0;
+              for (let n = 0; n < activeNeighbors.length; n++) {
+                const { buf, dx } = activeNeighbors[n];
+                const ax = x + dx;
+                if (ax >= 0 && ax < maskW && buf[row + ax] >= 48) {
+                  supportCount++;
+                  if (supportCount >= minSupport) break;
+                  continue;
+                }
+                const x0 = Math.max(0, ax - 2);
+                const x1 = Math.min(maskW - 1, ax + 2);
+                let found = false;
+                for (let ny = y0; ny <= y1 && !found; ny++) {
+                  const nRow = ny * maskW;
+                  for (let nx = x0; nx <= x1; nx++) {
+                    if (buf[nRow + nx] >= 48) {
+                      found = true;
+                      break;
+                    }
+                  }
+                }
+                if (found) {
+                  supportCount++;
+                  if (supportCount >= minSupport) break;
+                }
+              }
+              if (supportCount < minSupport) {
+                outBuf[idx] = 0;
+                modified = true;
+              }
+            } else if (prevImmediate && nextImmediate && prevImmediate[idx] >= 210 && nextImmediate[idx] >= 210) {
+              outBuf[idx] = (prevImmediate[idx] + nextImmediate[idx]) >> 1;
+              modified = true;
+            }
+          }
+        }
+      }
+
+      if (modified) {
+        const refinedRle = encodeGrayToRle(outBuf, totalPixels);
+        clipMaskRLECache.set(`${clipId}_${t}`, refinedRle);
+        const sampleTime = sampleTimesByFrame[t] ?? (t / effectiveFps);
+        const sourceFrameIdx = Math.max(0, Math.round(sampleTime * effectiveFps));
+        clipMaskRLECache.set(`${clipId}_src_${sourceFrameIdx}`, refinedRle);
+        if (sourceMediaId) {
+          clipMaskRLECache.set(`${sourceMediaId}_src_${sourceFrameIdx}`, refinedRle);
+        }
+        if (t < MAX_LRU_CANVASES) {
+          const prewarmed = decompressRLEToCanvas(refinedRle, cropParams);
+          if (prewarmed) {
+            putInLRUCache(`${clipId}_src_${sourceFrameIdx}`, prewarmed);
+            putInLRUCache(`${clipId}_${t}`, prewarmed);
+          }
+        }
+      }
+    }
+
+    // Advance ring buffer: load frame t + 3 into the oldest slot (t - 2)
+    const oldestSlot = t % RING_SIZE;
+    loadIntoSlot(t + 3, oldestSlot);
+  }
+}
+
 export async function processVideoFrameByFrame(
   videoUrl: string,
   clipId: string,
@@ -2520,12 +3191,27 @@ export async function processVideoFrameByFrame(
     let processedMasks = 0;
     let finished = false;
     const inFlight = new Set<Promise<void>>();
+    const sampleTimesByFrame = new Float64Array(totalFrames);
 
     const finish = async () => {
       if (finished) return;
       finished = true;
       while (inFlight.size > 0) {
         await Promise.all(Array.from(inFlight));
+      }
+      if (!signal?.aborted && processedMasks >= 3) {
+        try {
+          temporalRefineClipMasks(
+            clipId,
+            sourceMediaId,
+            totalFrames,
+            sampleTimesByFrame,
+            effectiveFps,
+            cropParams,
+          );
+        } catch (err) {
+          console.warn("[StudioCutout] Temporal mask refinement skipped:", err);
+        }
       }
       const rleData: Record<string, Uint8Array> = {};
       for (const [key, value] of clipMaskRLECache.entries()) {
@@ -2568,6 +3254,9 @@ export async function processVideoFrameByFrame(
       outputFrameIdx: number,
       sampleTime: number,
     ) => {
+      if (outputFrameIdx >= 0 && outputFrameIdx < totalFrames) {
+        sampleTimesByFrame[outputFrameIdx] = sampleTime;
+      }
       let inferenceSubmitted = false;
       try {
         if (!modnetInputCanvas) {

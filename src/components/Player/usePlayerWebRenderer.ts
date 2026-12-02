@@ -56,22 +56,34 @@ export function usePlayerWebRenderer({
 
   // Initialize VideoRenderer for Web
   useIsomorphicLayoutEffect(() => {
+    let pendingRaf: number | null = null;
     if (Platform.OS === "web" && canvasRef.current) {
       rendererRef.current = new VideoRenderer(canvasRef.current);
       setActiveVideoRenderer(rendererRef.current);
       rendererRef.current.onFrameNeeded = () => {
         if (isMotionTrackingActive()) return;
-        if (rendererRef.current && canvasRef.current) {
-          const activeTime = isPlayingRef.current
-            ? playheadCoordinator.getTime()
-            : currentTimeRef.current;
-          rendererRef.current.renderFrame(
-            projectRef.current,
-            activeTime,
-            isPlayingRef.current,
-            boxWidthRef.current,
-            canvasHeightRef.current,
-          );
+        const drawNow = () => {
+          if (rendererRef.current && canvasRef.current) {
+            const activeTime = isPlayingRef.current
+              ? playheadCoordinator.getTime()
+              : currentTimeRef.current;
+            rendererRef.current.renderFrame(
+              projectRef.current,
+              activeTime,
+              isPlayingRef.current,
+              boxWidthRef.current,
+              canvasHeightRef.current,
+            );
+          }
+        };
+        if (isPlayingRef.current || typeof requestAnimationFrame !== "function") {
+          drawNow();
+        } else if (pendingRaf === null) {
+          // Coalesce bursty paused media/seeked/thumbnail events into a single rAF draw
+          pendingRaf = requestAnimationFrame(() => {
+            pendingRaf = null;
+            drawNow();
+          });
         }
       };
 
@@ -91,6 +103,9 @@ export function usePlayerWebRenderer({
     }
 
     return () => {
+      if (pendingRaf !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(pendingRaf);
+      }
       if (scrubSettleTimerRef.current) {
         clearTimeout(scrubSettleTimerRef.current);
       }

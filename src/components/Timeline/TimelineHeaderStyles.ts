@@ -155,6 +155,7 @@ export const headerStyles = {
   },
   timelineVerticalScroll: {
     flex: 1,
+    minHeight: 0,
     ...(Platform.OS === "web"
       ? ({
           WebkitOverflowScrolling: "touch",

@@ -143,9 +143,273 @@ pub fn smooth_modnet_alpha_cropped(
     smooth_modnet_alpha_cropped_rgba(alpha, None, output, threshold, feather, crop_x, crop_y, crop_w, crop_h);
 }
 
+/// Quantizes an RGB triple into an 8x8x8 (512-bin) color histogram index.
+#[inline]
+fn rgb_bin512(r: u8, g: u8, b: u8) -> usize {
+    (((r >> 5) as usize) << 6) | (((g >> 5) as usize) << 3) | ((b >> 5) as usize)
+}
+
+/// Detects the true anatomical head crown row `crown_y` on `max_label`,
+/// pruning narrow antennas/poles AND attached background blobs (e.g. tree foliage)
+/// above the head using bottom-up anatomical scanning from the torso, neural confidence,
+/// and 8x8x8 RGBA color priors.
+#[allow(clippy::too_many_arguments)]
+fn detect_anatomical_crown(
+    alpha: &[f32],
+    rgba: Option<&[u8]>,
+    labels: &[u32],
+    max_label: u32,
+    min_x: usize,
+    max_x: usize,
+    min_y: usize,
+    max_y: usize,
+) -> (usize, usize, usize) {
+    let mut body_min_y = MODNET_SIZE;
+    let mut body_max_y = 0;
+    let mut row_spans = vec![0usize; MODNET_SIZE];
+    let mut row_counts = vec![0usize; MODNET_SIZE];
+    let mut row_solids = vec![0usize; MODNET_SIZE];
+    let mut row_alpha_sums = vec![0.0f32; MODNET_SIZE];
+
+    for y in min_y..=max_y {
+        let mut row_min_x = MODNET_SIZE;
+        let mut row_max_x = 0;
+        let mut count = 0usize;
+        let mut solid = 0usize;
+        let mut alpha_sum = 0.0f32;
+        let row_start = y * MODNET_SIZE;
+        for x in min_x..=max_x {
+            let idx = row_start + x;
+            if labels[idx] == max_label {
+                count += 1;
+                let a = alpha[idx];
+                alpha_sum += a;
+                if a >= 0.78f32 {
+                    solid += 1;
+                }
+                if x < row_min_x { row_min_x = x; }
+                if x > row_max_x { row_max_x = x; }
+            }
+        }
+        if count > 0 {
+            if y < body_min_y { body_min_y = y; }
+            if y > body_max_y { body_max_y = y; }
+            row_spans[y] = row_max_x - row_min_x + 1;
+            row_counts[y] = count;
+            row_solids[y] = solid;
+            row_alpha_sums[y] = alpha_sum;
+        }
+    }
+
+    if body_min_y >= MODNET_SIZE || body_min_y >= body_max_y {
+        return (body_min_y, body_min_y, body_max_y);
+    }
+
+    // 1. Initial crown_y: first row with sustained span >= 6 (rejects thin vertical poles/antennas).
+    let mut crown_y = body_min_y;
+    for y in body_min_y..=body_max_y.min(body_min_y + 60) {
+        if row_spans[y] >= 6 {
+            let mut sustained = 0;
+            for k in 1..=4 {
+                if y + k <= max_y && row_spans[y + k] >= 6 {
+                    sustained += 1;
+                }
+            }
+            if sustained >= 3 {
+                crown_y = y;
+                break;
+            }
+        }
+    }
+
+    // 2. Find torso anchor row in the lower 75% of the subject.
+    let body_h = body_max_y.saturating_sub(crown_y);
+    if body_h < 28 {
+        return (crown_y, body_min_y, body_max_y);
+    }
+    let torso_search_start = crown_y + body_h / 4;
+    let mut torso_y = torso_search_start;
+    let mut max_torso_solid = 0usize;
+    for y in torso_search_start..=body_max_y {
+        if row_solids[y] > max_torso_solid {
+            max_torso_solid = row_solids[y];
+            torso_y = y;
+        }
+    }
+    if max_torso_solid < 10 {
+        return (crown_y, body_min_y, body_max_y);
+    }
+
+    // 3. Build 512-bin (8x8x8) background & foreground color histograms when RGBA is available.
+    // Sample foreground across BOTH torso and high-confidence head/neck (alpha >= 0.93)
+    // so skin tones and hair are represented in fg_hist.
+    let mut bg_hist = vec![0.0f32; 512];
+    let mut fg_hist = vec![0.0f32; 512];
+    let mut bg_total = 0.0f32;
+    let mut fg_total = 0.0f32;
+    if let Some(px_rgba) = rgba {
+        if px_rgba.len() >= MODNET_SIZE * MODNET_SIZE * 4 {
+            let fg_band_top = crown_y + body_h / 8;
+            let fg_band_bot = body_max_y.saturating_sub(body_h / 8);
+            for y in (min_y..=max_y).step_by(2) {
+                let row = y * MODNET_SIZE;
+                for x in (min_x..=max_x).step_by(2) {
+                    let idx = row + x;
+                    let a = alpha[idx];
+                    let p = idx * 4;
+                    let bin = rgb_bin512(px_rgba[p], px_rgba[p + 1], px_rgba[p + 2]);
+                    if a < 0.12f32 {
+                        bg_hist[bin] += 1.0f32;
+                        bg_total += 1.0f32;
+                    } else if labels[idx] == max_label && a >= 0.93f32 && y >= fg_band_top && y <= fg_band_bot {
+                        fg_hist[bin] += 1.0f32;
+                        fg_total += 1.0f32;
+                    }
+                }
+            }
+        }
+    }
+    let has_color_priors = bg_total >= 40.0f32 && fg_total >= 40.0f32;
+
+    // Helper: evaluate background vs foreground color likelihood for rows [y0..y1).
+    let upper_matches_bg = |y0: usize, y1: usize| -> (bool, f32) {
+        let mut px_cnt = 0usize;
+        let mut a_sum = 0.0f32;
+        for uy in y0..y1 {
+            px_cnt += row_counts[uy];
+            a_sum += row_alpha_sums[uy];
+        }
+        let mean_a = if px_cnt > 0 { a_sum / px_cnt as f32 } else { 1.0f32 };
+        if !has_color_priors {
+            return (false, mean_a);
+        }
+        if let Some(px_rgba) = rgba {
+            let mut bg_score = 0.0f32;
+            let mut fg_score = 0.0f32;
+            let mut samples = 0.0f32;
+            for uy in y0..y1 {
+                let row = uy * MODNET_SIZE;
+                for ux in min_x..=max_x {
+                    let idx = row + ux;
+                    if labels[idx] == max_label {
+                        let p = idx * 4;
+                        let bin = rgb_bin512(px_rgba[p], px_rgba[p + 1], px_rgba[p + 2]);
+                        bg_score += (bg_hist[bin] + 0.125f32) / (bg_total + 64.0f32);
+                        fg_score += (fg_hist[bin] + 0.125f32) / (fg_total + 64.0f32);
+                        samples += 1.0f32;
+                    }
+                }
+            }
+            if samples >= 8.0f32 && bg_score > fg_score * 1.65f32 {
+                return (true, mean_a);
+            }
+        }
+        (false, mean_a)
+    };
+
+    // 4. Identify the human neck & head above torso_y, and ONLY prune pinches STRICTLY ABOVE the head!
+    // Scanning upward from torso_y:
+    //   torso_y -> neck_y (local min above shoulders) -> head_y (widest solid head row above neck_y).
+    // Any pinch strictly above head_y (y < head_y - 4) where the mask widens again above y
+    // is an attached background object above the head — never the face/head itself.
+    let scan_end = torso_y.saturating_sub(2);
+    let mut pruned_by_pinch = false;
+
+    if scan_end > crown_y + 12 {
+        // Step 4a: Find neck_y (narrowest solid row in the neck zone just above shoulders)
+        let neck_search_top = torso_y
+            .saturating_sub(65)
+            .max(crown_y + (torso_y.saturating_sub(crown_y) / 3));
+        let mut neck_y = torso_y;
+        let mut neck_w = usize::MAX;
+        for y in neck_search_top..=scan_end {
+            if row_solids[y] >= 4 && row_counts[y] < neck_w {
+                neck_w = row_counts[y];
+                neck_y = y;
+            }
+        }
+
+        // Step 4b: Find head_y (widest solid head row above neck_y; prefer middle/lower head if tied)
+        let mut head_y = crown_y + 4;
+        let mut head_peak_w = 0usize;
+        let head_search_top = neck_y.saturating_sub(65).max(crown_y);
+        for y in head_search_top..neck_y {
+            if row_solids[y] >= 8 && row_counts[y] >= head_peak_w {
+                head_peak_w = row_counts[y];
+                head_y = y;
+            }
+        }
+
+        // Step 4c: Scan strictly ABOVE head_y (from head_y - 4 up to crown_y + 4) for a head-top pinch.
+        if head_peak_w >= 8 && head_y > crown_y + 8 {
+            let max_pinch_w = ((head_peak_w * 3) / 4).max(12);
+            for y in ((crown_y + 4)..=head_y.saturating_sub(4)).rev() {
+                let c = row_counts[y];
+                let is_local_min = c <= row_counts[y - 1] && c <= row_counts[y + 1];
+                if !is_local_min || c > max_pinch_w {
+                    continue;
+                }
+
+                // Must have an upper blob ABOVE this pinch
+                let mut above_peak = 0usize;
+                for ay in crown_y..y {
+                    if row_counts[ay] > above_peak { above_peak = row_counts[ay]; }
+                }
+                if above_peak < (c + 4).max((c * 5) / 4) && row_solids[y] > 4 {
+                    continue;
+                }
+
+                let (bg_match, mean_a_upper) = upper_matches_bg(crown_y, y);
+                if row_solids[y] <= 5 || c <= 8 || mean_a_upper < 0.85f32 || (bg_match && mean_a_upper < 0.94f32) {
+                    let mut new_crown = y + 1;
+                    for hy in (y + 1)..=head_y {
+                        if row_spans[hy] >= 6 {
+                            new_crown = hy;
+                            break;
+                        }
+                    }
+                    crown_y = new_crown;
+                    pruned_by_pinch = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    // 5. Top-down 8x8x8 RGBA color-prior crown trim ONLY for low/moderate confidence foliage (mean_a < 0.85).
+    if !pruned_by_pinch && has_color_priors {
+        let trim_limit = (crown_y + (torso_y.saturating_sub(crown_y) * 30) / 100).min(torso_y.saturating_sub(14));
+        let mut trimmed_y = crown_y;
+        let mut consecutive_fg_rows = 0usize;
+        for uy in crown_y..=trim_limit {
+            if row_counts[uy] == 0 {
+                trimmed_y = uy + 1;
+                continue;
+            }
+            let (bg_match, mean_a_row) = upper_matches_bg(uy, uy + 1);
+            if bg_match && mean_a_row < 0.85f32 {
+                trimmed_y = uy + 1;
+                consecutive_fg_rows = 0;
+            } else {
+                consecutive_fg_rows += 1;
+                if consecutive_fg_rows >= 3 {
+                    break;
+                }
+            }
+        }
+        if trimmed_y > crown_y && trimmed_y < trim_limit {
+            crown_y = trimmed_y;
+        }
+    }
+
+    (crown_y, body_min_y, body_max_y)
+}
+
+/// Applies quintic smootherstep, geodesic human isolation, level-set Gaussian curvature smoothing,
+/// and subpixel anti-aliasing to a 512x512 MODNet alpha tensor, bounded to active video content.
 pub fn smooth_modnet_alpha_cropped_rgba(
     alpha: &[f32],
-    _rgba: Option<&[u8]>,
+    rgba: Option<&[u8]>,
     output: &mut [u8],
     threshold: f32,
     feather: f32,
@@ -280,59 +544,16 @@ pub fn smooth_modnet_alpha_cropped_rgba(
 
     // Step 2: Anatomical Head Crown Detection on primary body component.
     let (max_label, max_size) = *comp_sizes.iter().max_by_key(|(_, size)| *size).unwrap();
-
-    let mut body_min_y = MODNET_SIZE;
-    let mut body_max_y = 0;
-    struct RowSpan {
-        span: usize,
-    }
-    let mut row_spans: Vec<Option<RowSpan>> = (0..MODNET_SIZE).map(|_| None).collect();
-
-    for y in min_y..=max_y {
-        let mut row_min_x = MODNET_SIZE;
-        let mut row_max_x = 0;
-        let mut count = 0;
-        let row_start = y * MODNET_SIZE;
-        for x in min_x..=max_x {
-            if labels[row_start + x] == max_label {
-                count += 1;
-                if x < row_min_x { row_min_x = x; }
-                if x > row_max_x { row_max_x = x; }
-            }
-        }
-        if count > 0 {
-            if y < body_min_y { body_min_y = y; }
-            if y > body_max_y { body_max_y = y; }
-            row_spans[y] = Some(RowSpan {
-                span: row_max_x - row_min_x + 1,
-            });
-        }
-    }
-
-    // Detect true human head crown:
-    // Human head has span >= 6 that is sustained over 3+ of the next 4 consecutive rows.
-    // Narrow vertical antennas/masts/poles have span <= 4.
-    let mut crown_y = body_min_y;
-    for y in body_min_y..=body_max_y.min(body_min_y + 60) {
-        if let Some(ref s) = row_spans[y] {
-            if s.span >= 6 {
-                let mut sustained = 0;
-                for k in 1..=4 {
-                    if y + k <= max_y {
-                        if let Some(ref sk) = row_spans[y + k] {
-                            if sk.span >= 6 {
-                                sustained += 1;
-                            }
-                        }
-                    }
-                }
-                if sustained >= 3 {
-                    crown_y = y;
-                    break;
-                }
-            }
-        }
-    }
+    let (crown_y, _body_min_y, _body_max_y) = detect_anatomical_crown(
+        alpha,
+        rgba,
+        &labels,
+        max_label,
+        min_x,
+        max_x,
+        min_y,
+        max_y,
+    );
 
     // Step 3: Valid Core Labels.
     // CRITICAL: A secondary component is ONLY kept if its ENTIRE bounding box starts at or below crown_y.
@@ -928,5 +1149,202 @@ mod tests {
         assert_eq!(out_rgba, out_plain);
         assert_eq!(out_rgba[250 * MODNET_SIZE + 196], 0);
         assert_eq!(out_rgba[250 * MODNET_SIZE + 250], 255);
+    }
+
+    #[test]
+    fn test_prunes_attached_tree_blob_above_head_while_preserving_head() {
+        let total = MODNET_SIZE * MODNET_SIZE;
+        let mut alpha = vec![0.0f32; total];
+        // Olive/yellow-green outdoor foliage background (R=155, G=165, B=55)
+        let mut rgba = vec![0u8; total * 4];
+        for i in 0..total {
+            rgba[i * 4] = 155;
+            rgba[i * 4 + 1] = 165;
+            rgba[i * 4 + 2] = 55;
+            rgba[i * 4 + 3] = 255;
+        }
+
+        // Attached tree blob above head (y: 60..145, x: 235..275) with moderate alpha 0.72
+        for y in 60..145 {
+            for x in 235..275 {
+                alpha[y * MODNET_SIZE + x] = 0.72;
+            }
+        }
+        // Narrow 5px bridge touching top of head (y: 145..152, x: 252..257)
+        for y in 145..152 {
+            for x in 252..257 {
+                alpha[y * MODNET_SIZE + x] = 0.65;
+            }
+        }
+        // True human head (y: 152..205, x: 236..276) with skin/hair colors & high alpha
+        for y in 152..205 {
+            for x in 236..276 {
+                let idx = y * MODNET_SIZE + x;
+                alpha[idx] = 0.96;
+                rgba[idx * 4] = 40;
+                rgba[idx * 4 + 1] = 35;
+                rgba[idx * 4 + 2] = 32;
+            }
+        }
+        // Neck (y: 205..220, x: 246..266)
+        for y in 205..220 {
+            for x in 246..266 {
+                let idx = y * MODNET_SIZE + x;
+                alpha[idx] = 0.96;
+                rgba[idx * 4] = 195;
+                rgba[idx * 4 + 1] = 150;
+                rgba[idx * 4 + 2] = 125;
+            }
+        }
+        // Torso / denim jacket (y: 220..420, x: 205..305)
+        for y in 220..420 {
+            for x in 205..305 {
+                let idx = y * MODNET_SIZE + x;
+                alpha[idx] = 0.98;
+                rgba[idx * 4] = 45;
+                rgba[idx * 4 + 1] = 70;
+                rgba[idx * 4 + 2] = 110;
+            }
+        }
+
+        let mut output = vec![0u8; total];
+        smooth_modnet_alpha_cropped_rgba(&alpha, Some(&rgba), &mut output, 0.45, 0.25, 0, 0, MODNET_SIZE, MODNET_SIZE);
+
+        // Tree blob above head MUST be completely pruned (0)
+        assert_eq!(output[100 * MODNET_SIZE + 255], 0, "Attached tree blob above head must be pruned");
+        // True human head MUST be preserved (255)
+        assert_eq!(output[175 * MODNET_SIZE + 255], 255, "True human head must be preserved");
+        // Torso MUST be preserved (255)
+        assert_eq!(output[300 * MODNET_SIZE + 255], 255, "Human torso must be preserved");
+    }
+
+    #[test]
+    fn test_prunes_jagged_multidip_foliage_above_head() {
+        let total = MODNET_SIZE * MODNET_SIZE;
+        let mut alpha = vec![0.0f32; total];
+        let mut rgba = vec![0u8; total * 4];
+        for i in 0..total {
+            rgba[i * 4] = 140;
+            rgba[i * 4 + 1] = 155;
+            rgba[i * 4 + 2] = 50;
+            rgba[i * 4 + 3] = 255;
+        }
+
+        // Jagged tree with an upper dip at y=95..100 and a lower attachment at y=145..152
+        for y in 65..95 {
+            for x in 242..268 { alpha[y * MODNET_SIZE + x] = 0.88; }
+        }
+        for y in 95..100 {
+            for x in 248..262 { alpha[y * MODNET_SIZE + x] = 0.88; }
+        }
+        for y in 100..145 {
+            for x in 236..276 { alpha[y * MODNET_SIZE + x] = 0.88; }
+        }
+        // Wide-ish 14px attachment to head
+        for y in 145..152 {
+            for x in 248..262 { alpha[y * MODNET_SIZE + x] = 0.72; }
+        }
+        // Human head
+        for y in 152..205 {
+            for x in 236..276 {
+                let idx = y * MODNET_SIZE + x;
+                alpha[idx] = 0.96;
+                rgba[idx * 4] = 40;
+                rgba[idx * 4 + 1] = 35;
+                rgba[idx * 4 + 2] = 32;
+            }
+        }
+        // Neck & torso
+        for y in 205..220 {
+            for x in 246..266 {
+                let idx = y * MODNET_SIZE + x;
+                alpha[idx] = 0.96;
+                rgba[idx * 4] = 195;
+                rgba[idx * 4 + 1] = 150;
+                rgba[idx * 4 + 2] = 125;
+            }
+        }
+        for y in 220..420 {
+            for x in 205..305 {
+                let idx = y * MODNET_SIZE + x;
+                alpha[idx] = 0.98;
+                rgba[idx * 4] = 45;
+                rgba[idx * 4 + 1] = 70;
+                rgba[idx * 4 + 2] = 110;
+            }
+        }
+
+        let mut output = vec![0u8; total];
+        smooth_modnet_alpha_cropped_rgba(&alpha, Some(&rgba), &mut output, 0.45, 0.25, 0, 0, MODNET_SIZE, MODNET_SIZE);
+
+        // Entire jagged tree (both upper and lower lobes) MUST be pruned
+        assert_eq!(output[80 * MODNET_SIZE + 255], 0, "Upper lobe of jagged tree must be 0");
+        assert_eq!(output[120 * MODNET_SIZE + 255], 0, "Lower lobe of jagged tree must be 0");
+        // Head and torso preserved
+        assert_eq!(output[175 * MODNET_SIZE + 255], 255, "Head must be preserved");
+        assert_eq!(output[300 * MODNET_SIZE + 255], 255, "Torso must be preserved");
+    }
+
+    #[test]
+    fn test_preserves_face_and_head_above_neck_with_warm_background() {
+        let total = MODNET_SIZE * MODNET_SIZE;
+        let mut alpha = vec![0.0f32; total];
+        // Warm autumn/olive background
+        let mut rgba = vec![0u8; total * 4];
+        for i in 0..total {
+            rgba[i * 4] = 175;
+            rgba[i * 4 + 1] = 150;
+            rgba[i * 4 + 2] = 95;
+            rgba[i * 4 + 3] = 255;
+        }
+
+        // Hair (y: 120..145)
+        for y in 120..145 {
+            for x in 238..274 {
+                let idx = y * MODNET_SIZE + x;
+                alpha[idx] = 0.92;
+                rgba[idx * 4] = 35;
+                rgba[idx * 4 + 1] = 30;
+                rgba[idx * 4 + 2] = 28;
+            }
+        }
+        // Face with warm skin tone (y: 145..185)
+        for y in 145..185 {
+            for x in 236..276 {
+                let idx = y * MODNET_SIZE + x;
+                alpha[idx] = 0.96;
+                rgba[idx * 4] = 205;
+                rgba[idx * 4 + 1] = 160;
+                rgba[idx * 4 + 2] = 125;
+            }
+        }
+        // Narrow neck (y: 185..205, width 16)
+        for y in 185..205 {
+            for x in 248..264 {
+                let idx = y * MODNET_SIZE + x;
+                alpha[idx] = 0.95;
+                rgba[idx * 4] = 195;
+                rgba[idx * 4 + 1] = 150;
+                rgba[idx * 4 + 2] = 115;
+            }
+        }
+        // Denim torso (y: 205..420)
+        for y in 205..420 {
+            for x in 205..305 {
+                let idx = y * MODNET_SIZE + x;
+                alpha[idx] = 0.98;
+                rgba[idx * 4] = 45;
+                rgba[idx * 4 + 1] = 70;
+                rgba[idx * 4 + 2] = 110;
+            }
+        }
+
+        let mut output = vec![0u8; total];
+        smooth_modnet_alpha_cropped_rgba(&alpha, Some(&rgba), &mut output, 0.45, 0.25, 0, 0, MODNET_SIZE, MODNET_SIZE);
+
+        assert_eq!(output[132 * MODNET_SIZE + 255], 255, "Hair must be preserved");
+        assert_eq!(output[165 * MODNET_SIZE + 255], 255, "Face must be preserved");
+        assert_eq!(output[195 * MODNET_SIZE + 255], 255, "Neck must be preserved");
+        assert_eq!(output[300 * MODNET_SIZE + 255], 255, "Torso must be preserved");
     }
 }

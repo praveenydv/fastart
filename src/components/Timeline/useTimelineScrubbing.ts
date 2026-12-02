@@ -29,6 +29,7 @@ export function useTimelineScrubbing({
   const [isScrubbingRuler, setIsScrubbingRuler] = useState(false);
   const isDraggingPlayhead = useRef(false);
   const dragStartTimeRef = useRef(0);
+  const rulerDragStartXRef = useRef(0);
   const latestClientXRef = useRef(0);
 
   // Keep references to prevent recreating panResponders
@@ -143,6 +144,8 @@ export function useTimelineScrubbing({
         Math.abs(gestureState.dx) > 1,
       onMoveShouldSetPanResponderCapture: (_, gestureState) =>
         Math.abs(gestureState.dx) > 1,
+      onPanResponderTerminationRequest: () => false,
+      onShouldBlockNativeResponder: () => true,
       onPanResponderGrant: () => {
         isDraggingPlayhead.current = true;
         setIsScrubbingRuler(true);
@@ -167,10 +170,15 @@ export function useTimelineScrubbing({
           performSeekWithSnap(targetX);
         });
       },
-      onPanResponderRelease: () => {
+      onPanResponderRelease: (_, gestureState) => {
         if (panRafRef.current !== null) {
           cancelAnimationFrame(panRafRef.current);
           panRafRef.current = null;
+        }
+        if (totalDurationRef.current > 0) {
+          const targetX =
+            dragStartTimeRef.current * pxPerSecRef.current + gestureState.dx;
+          performSeekWithSnap(targetX);
         }
         isDraggingPlayhead.current = false;
         setIsScrubbingRuler(false);
@@ -195,6 +203,8 @@ export function useTimelineScrubbing({
         Math.abs(gestureState.dx) > 1,
       onMoveShouldSetPanResponderCapture: (_, gestureState) =>
         Math.abs(gestureState.dx) > 1,
+      onPanResponderTerminationRequest: () => false,
+      onShouldBlockNativeResponder: () => true,
       onPanResponderGrant: (evt) => {
         isDraggingPlayhead.current = true;
         setIsScrubbingRuler(true);
@@ -208,6 +218,7 @@ export function useTimelineScrubbing({
         } else {
           clickX = evt.nativeEvent?.locationX || 0;
         }
+        rulerDragStartXRef.current = clickX;
         performSeekWithSnap(clickX);
       },
       onPanResponderMove: (evt, gestureState) => {
@@ -218,9 +229,7 @@ export function useTimelineScrubbing({
           const coords = getPointerCoords(evt);
           clickX = coords.clientX - rect.left;
         } else {
-          clickX =
-            evt.nativeEvent?.locationX ??
-            getPlaybackTime() * pxPerSecRef.current + gestureState.dx;
+          clickX = rulerDragStartXRef.current + gestureState.dx;
         }
 
         if (panRafRef.current !== null) {
@@ -231,10 +240,13 @@ export function useTimelineScrubbing({
           performSeekWithSnap(clickX);
         });
       },
-      onPanResponderRelease: () => {
+      onPanResponderRelease: (_, gestureState) => {
         if (panRafRef.current !== null) {
           cancelAnimationFrame(panRafRef.current);
           panRafRef.current = null;
+        }
+        if (Platform.OS !== "web" && isDraggingPlayhead.current) {
+          performSeekWithSnap(rulerDragStartXRef.current + gestureState.dx);
         }
         isDraggingPlayhead.current = false;
         setIsScrubbingRuler(false);

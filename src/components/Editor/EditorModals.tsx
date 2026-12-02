@@ -507,6 +507,7 @@ const EditorModalsComponent: React.FC<EditorModalsProps> = ({
           onAddAudio={handleAddAudio}
           project={project}
           onUpdateProject={updateProjectWithHistory}
+          onDeleteAudio={handleDeleteProjectAsset || handleDeleteClip}
           isInline={isInline}
           currentTime={currentTime}
         />

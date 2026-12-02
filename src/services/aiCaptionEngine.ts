@@ -549,7 +549,9 @@ async function transcribeWithWhisper(
 
     if (transformers.env) {
       transformers.env.allowLocalModels = false;
-      transformers.env.useBrowserCache = true;
+      const hasBrowserCache =
+        typeof caches !== "undefined" && typeof caches.open === "function";
+      transformers.env.useBrowserCache = hasBrowserCache;
       if (transformers.env.backends?.onnx) {
         try {
           transformers.env.backends.onnx.logLevel = "error";

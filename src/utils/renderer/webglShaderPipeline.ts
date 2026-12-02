@@ -595,6 +595,11 @@ class WebGL2ShaderPipeline {
   private curveTex: WebGLTexture | null = null;
   private uploadedLutKey: any = null;
   private uploadedCurveKey: string | null = null;
+  private uploadedMedia: any = null;
+  private uploadedMediaSrc: string = "";
+  private uploadedMediaTime: number = -1;
+  private uploadedMediaW: number = 0;
+  private uploadedMediaH: number = 0;
   private lutRgbaCache = new WeakMap<object, { size: number; rgba: Uint8Array }>();
   private vao: WebGLVertexArrayObject | null = null;
   private disabled = false;
@@ -614,6 +619,9 @@ class WebGL2ShaderPipeline {
           this.program = null;
           this.lutTex = null;
           this.uploadedLutKey = null;
+          this.uploadedCurveKey = null;
+          this.uploadedMedia = null;
+          this.uploadedMediaSrc = "";
         });
       }
       const gl = this.canvas.getContext("webgl2", {
@@ -846,8 +854,44 @@ class WebGL2ShaderPipeline {
       gl.bindVertexArray(this.vao);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.tex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, media);
+
+      const isPausedVideo =
+        typeof HTMLVideoElement !== "undefined" &&
+        media instanceof HTMLVideoElement &&
+        media.paused &&
+        !media.seeking &&
+        media.readyState >= 2;
+      const isStaticImg =
+        typeof HTMLImageElement !== "undefined" &&
+        media instanceof HTMLImageElement &&
+        media.complete;
+      const mediaTime = isPausedVideo ? (media as HTMLVideoElement).currentTime : -1;
+      const mediaSrc =
+        (isPausedVideo || isStaticImg)
+          ? ((media as any).currentSrc || (media as any).src || "")
+          : "";
+      const canReuseUploadedTex =
+        (isPausedVideo || isStaticImg) &&
+        this.uploadedMedia === media &&
+        this.uploadedMediaSrc === mediaSrc &&
+        this.uploadedMediaTime === mediaTime &&
+        this.uploadedMediaW === opts.mw &&
+        this.uploadedMediaH === opts.mh;
+
+      if (!canReuseUploadedTex) {
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, media);
+        if (isPausedVideo || isStaticImg) {
+          this.uploadedMedia = media;
+          this.uploadedMediaSrc = mediaSrc;
+          this.uploadedMediaTime = mediaTime;
+          this.uploadedMediaW = opts.mw;
+          this.uploadedMediaH = opts.mh;
+        } else {
+          this.uploadedMedia = null;
+          this.uploadedMediaSrc = "";
+        }
+      }
 
       const safeMw = Math.max(1, opts.mw);
       const safeMh = Math.max(1, opts.mh);
@@ -1038,6 +1082,7 @@ class WebGL2ShaderPipeline {
       gl.bindVertexArray(this.vao);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.tex);
+      this.uploadedMedia = null;
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
 

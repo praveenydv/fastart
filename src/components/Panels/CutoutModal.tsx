@@ -18,7 +18,8 @@ import {
   clearPreviewFrame,
   getClipBakedFps,
   getCutoutQualityFps,
-  ensureCutoutModelReady,
+  checkCutoutModelAvailability,
+  downloadAndInitCutoutModel,
   getCutoutModelState,
   subscribeCutoutModelState,
   CutoutModelState,
@@ -170,7 +171,12 @@ function CutoutModalComponent({
       if (newCfg.enabled && newCfg.mode !== "none") {
         onApplyCutout(newCfg, clipId);
         if (selectedClip?.url) {
-          setTimeout(() => {
+          const requiresAutoModel = newCfg.mode === "auto";
+          setTimeout(async () => {
+            if (requiresAutoModel) {
+              const readyNow = await checkCutoutModelAvailability();
+              if (!readyNow) return;
+            }
             const targetIdx = isVideoClip ? frameIdx : 0;
             const targetTime = isVideoClip ? mediaTime : 0;
             void runPreview(selectedClip, clipId, targetIdx, targetTime, newCfg).then((ok) => {
@@ -187,14 +193,14 @@ function CutoutModalComponent({
     }
   }, [visible, clipId, initialMode]);
 
-  // Prewarm neural engine, subscribe to model loading/download state, and restore persistent masks
+  // Check local AI model availability (without auto-downloading), subscribe to state, and restore persistent masks
   useEffect(() => {
     if (!visible) {
       setHasAttemptedRestore(false);
       return;
     }
     const unsubModel = subscribeCutoutModelState(setModelState);
-    void ensureCutoutModelReady(false);
+    void checkCutoutModelAvailability();
     if (clipId) {
       setHasAttemptedRestore(false);
       const fps = selectedClip?.sourceFrameRate ?? selectedClip?.frameRate ?? 30;
@@ -280,13 +286,15 @@ function CutoutModalComponent({
     try {
       const isChroma = previewConfig.mode === "chroma";
       if (!isChroma) {
-        const modelReady = await ensureCutoutModelReady(false);
+        const modelReady = await checkCutoutModelAvailability();
         if (!modelReady) {
           const latestModel = getCutoutModelState();
-          setProcessingError(
-            latestModel.error ||
-              "AI Cutout model could not be loaded. Check your connection or build and tap Retry.",
-          );
+          if (latestModel.status === "error" || latestModel.status === "unsupported") {
+            setProcessingError(
+              latestModel.error ||
+                "AI Cutout model could not be loaded. Check your connection or build and tap Retry.",
+            );
+          }
           return false;
         }
       }
@@ -335,7 +343,11 @@ function CutoutModalComponent({
     if (newConfig.mode === "none" || !newConfig.enabled) {
       clearPreviewFrame(clipId, selectedClip?.sourceMediaId);
     }
-    onApplyCutout(newConfig, clipId);
+    const awaitingModelForAuto =
+      newConfig.enabled && newConfig.mode === "auto" && getCutoutModelState().status !== "ready";
+    if (!awaitingModelForAuto) {
+      onApplyCutout(newConfig, clipId);
+    }
 
     // If background fill or stroke outline changed, update the display immediately
     const stylingChanged =
@@ -381,6 +393,10 @@ function CutoutModalComponent({
         newConfig.shadow !== config.shadow;
 
       if (modeChanged || autoSmoothnessNeedsPreview || (chromaParamChanged && Platform.OS !== "web")) {
+        if (!isChroma && getCutoutModelState().status !== "ready") {
+          void checkCutoutModelAvailability();
+          return;
+        }
         if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
         const delay = modeChanged ? 0 : 120;
         debounceTimerRef.current = setTimeout(() => {
@@ -664,9 +680,9 @@ function CutoutModalComponent({
     onClose,
   ]);
 
-  const handleRetryModelInit = useCallback(async () => {
+  const handleDownloadModel = useCallback(async () => {
     setProcessingError(null);
-    const ok = await ensureCutoutModelReady(true);
+    const ok = await downloadAndInitCutoutModel(true);
     if (ok && configRef.current?.enabled && configRef.current?.mode === "auto" && selectedClip?.url) {
       const targetIdx = isVideoClip ? frameIdx : 0;
       const targetTime = isVideoClip ? mediaTime : 0;
@@ -677,6 +693,10 @@ function CutoutModalComponent({
       }
     }
   }, [clipId, frameIdx, isVideoClip, mediaTime, onApplyCutout, runPreview, selectedClip]);
+
+  const handleRetryModelInit = useCallback(async () => {
+    await handleDownloadModel();
+  }, [handleDownloadModel]);
 
   if (!visible) return null;
 
@@ -717,6 +737,7 @@ function CutoutModalComponent({
             processedCount={currentProcessedCount}
             errorMessage={processingError}
             modelState={modelState}
+            onDownloadModel={handleDownloadModel}
             onRetryModelInit={handleRetryModelInit}
             onPreviewFrame={handleProcessActiveFrame}
             onProcessVideo={handleProcessVideo}

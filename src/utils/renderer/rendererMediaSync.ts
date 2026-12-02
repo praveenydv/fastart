@@ -278,14 +278,18 @@ export async function preloadClip(
       if (isMotionTrackingActive()) return;
       recordDecodedTime();
       trigger();
+      if (ctx.isScrubbing) {
+        (vid as any)._seekRetryCount = 0;
+        return;
+      }
       if (vid.paused && typeof (vid as any)._targetMediaTime === "number") {
         const target = (vid as any)._targetMediaTime;
         const delta = Math.abs(vid.currentTime - target);
-        if (delta > 0.008) {
+        if (delta > 0.012) {
           const sameTarget = Math.abs(((vid as any)._seekRetryTarget ?? -1) - target) < 0.001;
           const retries = sameTarget ? ((vid as any)._seekRetryCount || 0) : 0;
           // Compressed mobile codecs quantize timestamps to 16-41ms frame steps; stop after 1 retry if close
-          if (retries < 1 || delta > 0.03) {
+          if (retries < 1 && delta > 0.03) {
             (vid as any)._seekRetryTarget = target;
             (vid as any)._seekRetryCount = retries + 1;
             recordDecodedTime();
@@ -557,6 +561,7 @@ export function syncPlayback(
           (vid as any)._lastPreSeekTarget = targetTime;
           (vid as any)._preSeekAttempts = preAttempts + 1;
           (vid as any)._lastPreSeekTime = nowPreSeek;
+          (vid as any)._seekStartTime = nowPreSeek;
           try {
             vid.currentTime = Math.max(0, targetTime);
           } catch {}
@@ -629,21 +634,13 @@ export function syncPlayback(
     const now = Date.now();
     const lastHardSeek = (vid as any)._lastHardSeek || 0;
 
-    if (isPlaying) {
+    if (isPlaying && !activeClip.reverse) {
       (vid as any)._wasPlayingBeforePause = false;
       (vid as any)._pauseTimestamp = 0;
 
       // Ensure audio muted on canvas video element so autoplay policy never rejects playback
       if (!vid.muted) vid.muted = true;
       if (!vid.defaultMuted) vid.defaultMuted = true;
-
-      // If active seek is in flight, allow decoder to complete its buffer
-      if (vid.seeking) {
-        const seekDuration = now - ((vid as any)._seekStartTime || 0);
-        if (seekDuration < 400) {
-          return;
-        }
-      }
 
       // Startup synchronization: align position ONCE per play session or on clip switch
       const isNewClip = (vid as any)._activeClipId !== activeClip.id;
@@ -656,9 +653,7 @@ export function syncPlayback(
         // If the video was already playing and is within continuous range (< 1.0s drift, e.g. seamless cut/split),
         // DO NOT perform a hard seek! Just let it keep playing without decoder flush!
         const isContinuousSplitHandoff = wasAlreadyPlaying && startDrift < 1.0;
-        if (isContinuousSplitHandoff) {
-          // Continuous split cut handoff
-        } else if (vid.readyState >= 1 && startDrift > 0.05) {
+        if (!isContinuousSplitHandoff && vid.readyState >= 1 && startDrift > 0.05) {
           (vid as any)._lastHardSeek = now;
           (vid as any)._seekStartTime = now;
           try {
@@ -668,7 +663,7 @@ export function syncPlayback(
       }
 
       if (vid.paused) {
-        // Start playback if not already pending
+        // Start playback if not already pending (do not block play() on an in-flight pre-seek)
         if (!(vid as any)._isPlayPending) {
           (vid as any)._isPlayPending = true;
           vid.playbackRate = speed;
@@ -683,7 +678,7 @@ export function syncPlayback(
             (vid as any)._isPlayPending = false;
           }
         }
-      } else {
+      } else if (!vid.seeking || now - ((vid as any)._seekStartTime || 0) >= 400) {
         (vid as any)._isPlayPending = false;
         const drift = vid.currentTime - mediaTime;
 
@@ -710,7 +705,7 @@ export function syncPlayback(
         }
       }
     } else {
-      // Paused / Scrubbing state
+      // Paused, Scrubbing, or Reverse Playback state (HTMLVideoElement cannot natively play backwards)
       if ((vid as any)._playSessionActive || !vid.paused) {
         (vid as any)._playSessionActive = false;
         (vid as any)._isPlayPending = false;
@@ -728,10 +723,16 @@ export function syncPlayback(
       (vid as any)._activeClipId = activeClip.id;
       (vid as any)._targetMediaTime = mediaTime;
       const diff = Math.abs(vid.currentTime - mediaTime);
+      const isActivelyStepping = Boolean(ctx.isScrubbing || (isPlaying && activeClip.reverse));
+      const minDelta = isActivelyStepping ? 0.025 : 0.008;
 
-      if (diff > 0.008) {
+      if (diff > minDelta) {
         const timeSinceLastSeek = now - lastHardSeek;
-        const MIN_SEEK_INTERVAL_MS = 16; // Smooth 60 FPS frame-accurate seek cadence while moving playhead
+        const minSeekIntervalMs = isPlaying && activeClip.reverse
+          ? (IS_MOBILE_WEB_RUNTIME ? 50 : 33)
+          : ctx.isScrubbing
+            ? (IS_MOBILE_WEB_RUNTIME ? 55 : 24)
+            : (IS_MOBILE_WEB_RUNTIME ? 32 : 16);
 
         const performSeek = (target: number) => {
           if (vid.readyState >= 2 && !vid.seeking && Number.isFinite(vid.currentTime)) {
@@ -745,8 +746,6 @@ export function syncPlayback(
           }
           try {
             const clampedTarget = Math.max(0, target);
-            // Cutout clips must use exact currentTime (never fastSeek to distant keyframes)
-            // so the video frame stays 1:1 aligned with the cutout mask while scrubbing.
             const isCutoutActive = Boolean(activeClip.cutout?.enabled);
             if (!isCutoutActive && ctx.isScrubbing && typeof (vid as any).fastSeek === "function") {
               (vid as any).fastSeek(clampedTarget);
@@ -760,21 +759,21 @@ export function syncPlayback(
           }
         };
 
-        if (!vid.seeking && timeSinceLastSeek >= MIN_SEEK_INTERVAL_MS) {
+        if (!vid.seeking && timeSinceLastSeek >= minSeekIntervalMs) {
           performSeek(mediaTime);
         } else {
-          // Latest-frame-wins: Always schedule a trailing seek so the exact playhead position
-          // is rendered even if the user stopped scrubbing during an in-flight seek
+          // Latest-frame-wins trailing seek
           if (!(vid as any)._pendingSeekTimer) {
+            const settleDelay = Math.max(24, minSeekIntervalMs - timeSinceLastSeek);
             (vid as any)._pendingSeekTimer = setTimeout(() => {
               (vid as any)._pendingSeekTimer = null;
               if (vid.paused && typeof (vid as any)._targetMediaTime === "number") {
                 const finalTarget = (vid as any)._targetMediaTime;
-                if (Math.abs(vid.currentTime - finalTarget) > 0.008) {
+                if (Math.abs(vid.currentTime - finalTarget) > (ctx.isScrubbing ? 0.025 : 0.008)) {
                   performSeek(finalTarget);
                 }
               }
-            }, 24);
+            }, settleDelay);
           }
         }
       }

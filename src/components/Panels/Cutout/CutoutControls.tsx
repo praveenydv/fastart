@@ -36,6 +36,18 @@ export {
 };
 export type { CutoutMode };
 
+function formatModelBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatModelSpeed(bytesPerSec: number | null | undefined): string {
+  if (!bytesPerSec || !Number.isFinite(bytesPerSec) || bytesPerSec <= 0) return "";
+  if (bytesPerSec < 1024 * 1024) return `${Math.max(1, Math.round(bytesPerSec / 1024))} KB/s`;
+  return `${(bytesPerSec / (1024 * 1024)).toFixed(1)} MB/s`;
+}
+
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 export interface CutoutControlsProps {
@@ -53,6 +65,7 @@ export interface CutoutControlsProps {
   processedCount?: number;
   errorMessage?: string | null;
   modelState?: CutoutModelState;
+  onDownloadModel?: () => void;
   onRetryModelInit?: () => void;
   onPreviewFrame?: () => void;
   onProcessVideo?: () => void;
@@ -74,6 +87,7 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
   processedCount = 0,
   errorMessage,
   modelState,
+  onDownloadModel,
   onRetryModelInit,
   onPreviewFrame,
   onProcessVideo,
@@ -99,6 +113,17 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
   const strokeColor = config?.strokeColor ?? "none";
   const strokeWidth = config?.strokeWidth ?? 3;
   const quality = config?.quality ?? "best";
+
+  const modelStatus = modelState?.status ?? "idle";
+  const isAutoModelReady = modelStatus === "ready";
+  const isAutoModelBusy =
+    modelStatus === "checking" ||
+    modelStatus === "downloading" ||
+    modelStatus === "initializing";
+  const isAutoModelError =
+    modelStatus === "error" || modelStatus === "unsupported";
+  const isAutoModelNeedsDownload =
+    !isAutoModelReady && !isAutoModelBusy && !isAutoModelError;
 
   const [finishTab, setFinishTab] = useState<"bg" | "outline">("bg");
   const [isDropperModalOpen, setIsDropperModalOpen] = useState(false);
@@ -167,59 +192,6 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
 
     // On mobile touch screens, open the interactive mobile screen dropper with magnified loupe
     setIsDropperModalOpen(true);
-  };
-
-  const handleAutoDetectBackdrop = async () => {
-    try {
-      const clipUrl = selectedClip?.url || selectedClip?.thumbnail || "";
-      const detected = await rustCoreBridge.detectBackdropColor(clipUrl, selectedClip?.startTime ?? 0);
-      if (detected) {
-        onChange({
-          ...config,
-          enabled: true,
-          mode: "chroma",
-          keyColor: detected,
-        });
-        return;
-      }
-    } catch {}
-
-    // Fallback to active media element on web if available
-    try {
-      const activeMedia = getActiveMediaElement(selectedClip?.id || selectedClip?.url || "");
-      if (activeMedia) {
-        let canvas: HTMLCanvasElement | null = null;
-        let ctx: CanvasRenderingContext2D | null = null;
-        if (typeof document !== "undefined") {
-          canvas = document.createElement("canvas");
-          canvas.width = 64;
-          canvas.height = 64;
-          ctx = canvas.getContext("2d");
-        }
-        if (ctx && canvas) {
-          ctx.drawImage(activeMedia as any, 0, 0, 64, 64);
-          const imgData = ctx.getImageData(0, 0, 64, 64);
-          const detected = rustCoreBridge.detectUniformBackdrop(imgData.data, 64, 64);
-          if (detected?.hex) {
-            onChange({
-              ...config,
-              enabled: true,
-              mode: "chroma",
-              keyColor: detected.hex,
-            });
-            return;
-          }
-        }
-      }
-    } catch {}
-
-    // Fallback to vibrant green
-    onChange({
-      ...config,
-      enabled: true,
-      mode: "chroma",
-      keyColor: "#00FF00",
-    });
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -292,7 +264,7 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                     value={keyColor}
                     presets={CHROMA_QUICK_PRESETS}
                     onColorChange={(c) => onChange({ ...config, enabled: true, mode: "chroma", keyColor: c })}
-                    size={18}
+                    size={22}
                     shape="square"
                     accessibilityLabel="Pick custom screen color"
                     onPickFromScreen={() => setIsDropperModalOpen(true)}
@@ -300,7 +272,7 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                 </View>
               </View>
 
-              {/* Sampler & Auto-detect bar */}
+              {/* Sample Screen trigger */}
               <View style={sc.compactPickerTrigger}>
                 <TouchableOpacity
                   style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}
@@ -313,19 +285,6 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                     <Ionicons name="eyedrop" size={12} color="#EDEDED" />
                     <Text style={sc.dropperBadgeText}>Sample Screen</Text>
                   </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    sc.dropperIconBadge,
-                    { backgroundColor: "rgba(16, 185, 129, 0.12)", borderColor: "rgba(16, 185, 129, 0.3)" },
-                  ]}
-                  onPress={handleAutoDetectBackdrop}
-                  activeOpacity={0.8}
-                  accessibilityLabel="Auto-detect backdrop color"
-                >
-                  <Ionicons name="sparkles" size={12} color="#10B981" />
-                  <Text style={[sc.dropperBadgeText, { color: "#10B981" }]}>Auto Detect</Text>
                 </TouchableOpacity>
               </View>
 
@@ -353,30 +312,128 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
             </>
           ) : (
             <View style={sc.autoCutoutPanel}>
-              {/* AI Model Provisioning / Error Status Banner */}
-              {modelState && (modelState.status === "checking" || modelState.status === "downloading" || modelState.status === "initializing") && (
-                <View style={sc.compactProcessingBanner}>
-                  <View style={sc.compactProcessingHeader}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                      <Text style={sc.compactProgressPct} numberOfLines={1}>
-                        {modelState.status === "downloading"
-                          ? `Downloading AI Cutout model... ${modelState.progress}%`
-                          : modelState.status === "checking"
-                          ? "Checking on-device AI model..."
-                          : "Loading AI Cutout neural engine..."}
+              {/* Download Prompt: Model not yet cached/downloaded locally -> hide Auto options until downloaded */}
+              {isAutoModelNeedsDownload && (
+                <View style={sc.modelDownloadCard} testID="cutout-model-download-card">
+                  <View style={sc.modelDownloadHeader}>
+                    <View style={sc.modelDownloadIconBadge}>
+                      <Ionicons name="sparkles" size={14} color="#00E5FF" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={sc.modelTitleRow}>
+                        <Text style={sc.modelDownloadTitle}>On-Device AI Cutout Model</Text>
+                        <View style={sc.modelSizePill}>
+                          <Text style={sc.modelSizePillText}>~25 MB</Text>
+                        </View>
+                      </View>
+                      <Text style={sc.modelDownloadSubtitle}>
+                        Download once to your device for offline portrait segmentation and background removal.
                       </Text>
                     </View>
                   </View>
-                  {modelState.status === "downloading" && (
-                    <View style={sc.progressBarTrack}>
-                      <View style={[sc.progressBarFill, { width: `${Math.max(4, modelState.progress)}%` }]} />
-                    </View>
-                  )}
+                  <TouchableOpacity
+                    onPress={onDownloadModel || onRetryModelInit}
+                    style={sc.heroBtn}
+                    activeOpacity={0.85}
+                    testID="cutout-download-model-btn"
+                    accessibilityRole="button"
+                    accessibilityLabel="Download AI Model"
+                  >
+                    <Ionicons name="cloud-download-outline" size={14} color="#000000" />
+                    <Text style={sc.heroBtnText}>Download AI Model (~25 MB)</Text>
+                  </TouchableOpacity>
                 </View>
               )}
 
-              {modelState && (modelState.status === "error" || modelState.status === "unsupported") && (
+              {/* Rich Model Check / Download / Neural Init Progress Card */}
+              {isAutoModelBusy && modelState && (() => {
+                const downloadedBytes = modelState.downloadedBytes ?? 0;
+                const totalBytes = modelState.totalBytes > 0 ? modelState.totalBytes : 25_900_000;
+                const pct = modelState.status === "initializing"
+                  ? 100
+                  : modelState.status === "checking"
+                  ? 15
+                  : Math.max(0, Math.min(100, modelState.progress ?? 0));
+                const speedText = formatModelSpeed(modelState.speedBytesPerSec);
+                const etaText = modelState.etaSeconds && modelState.etaSeconds > 0
+                  ? `~${modelState.etaSeconds}s left`
+                  : "";
+                const rightMetric = modelState.status === "downloading"
+                  ? [speedText, etaText].filter(Boolean).join(" • ") || "Downloading..."
+                  : modelState.status === "checking"
+                  ? "Verifying cache"
+                  : "Compiling runtime";
+
+                return (
+                  <View style={sc.modelDownloadCard} testID="cutout-model-progress-card">
+                    <View style={sc.modelProgressTopRow}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+                        <ActivityIndicator size="small" color="#00E5FF" />
+                        <View style={{ flex: 1 }}>
+                          <Text style={sc.modelDownloadTitle} numberOfLines={1}>
+                            {modelState.status === "downloading"
+                              ? "Downloading AI Cutout Model"
+                              : modelState.status === "checking"
+                              ? "Checking Local AI Model"
+                              : "Initializing AI Neural Engine"}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={sc.modelPercentText} testID="cutout-model-progress-pct">
+                        {pct}%
+                      </Text>
+                    </View>
+
+                    <View style={sc.modelProgressTrack} testID="cutout-model-progress-bar">
+                      <View style={[sc.modelProgressFill, { width: `${Math.max(4, pct)}%` }]} />
+                    </View>
+
+                    <View style={sc.modelMetricsRow}>
+                      <Text style={sc.modelMetricPrimary} testID="cutout-model-progress-bytes">
+                        {modelState.status === "downloading"
+                          ? `${formatModelBytes(downloadedBytes)} / ${formatModelBytes(totalBytes)}`
+                          : modelState.status === "checking"
+                          ? "Checking cached model..."
+                          : `${formatModelBytes(totalBytes)} cached • Starting session`}
+                      </Text>
+                      <Text style={sc.modelMetricSecondary} numberOfLines={1}>
+                        {rightMetric}
+                      </Text>
+                    </View>
+
+                    <View style={sc.modelStepRow}>
+                      <View style={[
+                        sc.modelStepPill,
+                        modelState.status === "downloading" && sc.modelStepPillActive,
+                        modelState.status === "initializing" && sc.modelStepPillDone,
+                      ]}>
+                        <Text style={[
+                          sc.modelStepText,
+                          (modelState.status === "downloading" || modelState.status === "initializing") && sc.modelStepTextActive,
+                        ]}>
+                          {modelState.status === "initializing" ? "1. Downloaded ✓" : "1. Download"}
+                        </Text>
+                      </View>
+                      <View style={[
+                        sc.modelStepPill,
+                        modelState.status === "initializing" && sc.modelStepPillActive,
+                      ]}>
+                        <Text style={[
+                          sc.modelStepText,
+                          modelState.status === "initializing" && sc.modelStepTextActive,
+                        ]}>
+                          2. Load Engine
+                        </Text>
+                      </View>
+                      <View style={sc.modelStepPill}>
+                        <Text style={sc.modelStepText}>3. Ready</Text>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })()}
+
+              {isAutoModelError && modelState && (
                 <View accessibilityRole="alert" style={sc.errorBanner}>
                   <Ionicons name="warning-outline" size={15} color="#FCA5A5" style={{ marginTop: 1 }} />
                   <View style={{ flex: 1 }}>
@@ -387,8 +444,8 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                       {modelState.error || "Could not load AI Cutout model."}
                     </Text>
                   </View>
-                  {modelState.status === "error" && onRetryModelInit ? (
-                    <TouchableOpacity onPress={onRetryModelInit} style={sc.retryBadgeBtn} activeOpacity={0.8}>
+                  {modelState.status === "error" && (onDownloadModel || onRetryModelInit) ? (
+                    <TouchableOpacity onPress={onDownloadModel || onRetryModelInit} style={sc.retryBadgeBtn} activeOpacity={0.8}>
                       <Ionicons name="refresh" size={11} color="#FFFFFF" />
                       <Text style={sc.retryBadgeText}>Retry</Text>
                     </TouchableOpacity>
@@ -396,8 +453,8 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                 </View>
               )}
 
-              {/* Active Processing Banner */}
-              {isProcessingFrames && (
+              {/* Active Processing Banner (only when model is downloaded and ready) */}
+              {isAutoModelReady && isProcessingFrames && (
                 <View style={sc.compactProcessingBanner}>
                   <View style={sc.compactProcessingHeader}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
@@ -418,8 +475,8 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
                 </View>
               )}
 
-              {/* Main Action Controls */}
-              {!isProcessingFrames && (
+              {/* Main Action Controls (unlocked once AI model is ready) */}
+              {isAutoModelReady && !isProcessingFrames && (
                 <View style={sc.actionsContainer}>
                   {/* Status Banner when already processed */}
                   {isAlreadyProcessed && (
@@ -625,7 +682,7 @@ const CutoutControlsComponent: React.FC<CutoutControlsProps> = ({
       )}
 
       {/* Background & Outline Styling */}
-      {selectedTab !== "none" && enabled && (
+      {selectedTab !== "none" && enabled && (selectedTab !== "auto" || isAutoModelReady) && (
         <View style={sc.stylingBox}>
           {/* Header Switcher */}
           <View style={sc.stylingHeaderRow}>
@@ -1033,11 +1090,11 @@ const sc = StyleSheet.create({
     alignItems: "center",
   },
   compactPresetSwatch: {
-    width: 16,
-    height: 16,
-    borderRadius: 3,
+    width: 22,
+    height: 22,
+    borderRadius: 5,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.15)",
+    borderColor: "rgba(255,255,255,0.18)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1156,6 +1213,132 @@ const sc = StyleSheet.create({
   retryBadgeText: {
     fontSize: 9.5,
     fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  modelDownloadCard: {
+    backgroundColor: "#141416",
+    borderRadius: 8,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: "#27272A",
+    gap: 10,
+  },
+  modelDownloadHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  modelDownloadIconBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 6,
+    backgroundColor: "rgba(0, 229, 255, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(0, 229, 255, 0.3)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+  },
+  modelDownloadTitle: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    marginBottom: 2,
+  },
+  modelTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  modelSizePill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: "#1F1F24",
+    borderWidth: 1,
+    borderColor: "#2E2E36",
+  },
+  modelSizePillText: {
+    fontSize: 9.5,
+    fontWeight: "600",
+    color: "#00E5FF",
+    fontVariant: ["tabular-nums"],
+  },
+  modelDownloadSubtitle: {
+    fontSize: 10,
+    lineHeight: 14,
+    color: "#8E8E93",
+  },
+  modelProgressTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  modelPercentText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#00E5FF",
+    fontVariant: ["tabular-nums"],
+  },
+  modelProgressTrack: {
+    height: 6,
+    backgroundColor: "#27272A",
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  modelProgressFill: {
+    height: "100%",
+    backgroundColor: "#00E5FF",
+    borderRadius: 999,
+  },
+  modelMetricsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  modelMetricPrimary: {
+    fontSize: 10.5,
+    fontWeight: "600",
+    color: "#E4E4E7",
+    fontVariant: ["tabular-nums"],
+  },
+  modelMetricSecondary: {
+    fontSize: 10,
+    color: "#8E8E93",
+    fontVariant: ["tabular-nums"],
+  },
+  modelStepRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  modelStepPill: {
+    flex: 1,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+    borderRadius: 5,
+    backgroundColor: "#1A1A1E",
+    borderWidth: 1,
+    borderColor: "#27272A",
+    alignItems: "center",
+  },
+  modelStepPillActive: {
+    borderColor: "#00E5FF",
+    backgroundColor: "rgba(0, 229, 255, 0.1)",
+  },
+  modelStepPillDone: {
+    borderColor: "rgba(16, 185, 129, 0.45)",
+    backgroundColor: "rgba(16, 185, 129, 0.1)",
+  },
+  modelStepText: {
+    fontSize: 9,
+    fontWeight: "600",
+    color: "#71717A",
+  },
+  modelStepTextActive: {
     color: "#FFFFFF",
   },
   progressBarTrack: {

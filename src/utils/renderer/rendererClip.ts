@@ -659,7 +659,14 @@ export function drawClip(
     let chromaHandledByGpu = false;
 
     if (hasColorGrade || canGpuChroma) {
-      const targetMaxDim = renderCtx.isExporting ? 1920 : (renderCtx.isScrubbing ? 720 : 1080);
+      const previewLongSide = renderCtx.canvas
+        ? Math.max(renderCtx.canvas.width || 0, renderCtx.canvas.height || 0)
+        : 0;
+      const previewCap =
+        previewLongSide > 0
+          ? Math.max(360, Math.min(renderCtx.isScrubbing ? 640 : 1080, previewLongSide))
+          : (renderCtx.isScrubbing ? 640 : 1080);
+      const targetMaxDim = renderCtx.isExporting ? 1920 : previewCap;
       const cropScale = Math.min(1.0, targetMaxDim / Math.max(1, sw, sh));
       const gpuW = Math.max(2, Math.round(sw * cropScale));
       const gpuH = Math.max(2, Math.round(sh * cropScale));

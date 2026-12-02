@@ -50,6 +50,7 @@ interface PlayerNativeCompositorProps {
     clipType?: string,
   ) => any;
   adjacentNextClipIds?: Set<string>;
+  splitContinuityKeyById?: Map<string, string>;
 }
 
 function renderClipEnhanceOverlay(clip: any) {
@@ -1417,6 +1418,7 @@ const PlayerNativeCompositorComponent: React.FC<PlayerNativeCompositorProps> = (
   getItemBaseDimensions,
   getInterpolatedTransform,
   adjacentNextClipIds,
+  splitContinuityKeyById,
 }) => {
   const pinnedTracksMap = React.useMemo(() => {
     const tracks = new Map<string, any>();
@@ -1479,7 +1481,14 @@ const PlayerNativeCompositorComponent: React.FC<PlayerNativeCompositorProps> = (
               currentTime >= v.startTime &&
               currentTime <= v.startTime + v.duration &&
               !v.cutout?.enabled,
-          ) || activeVideos.find((v) => !v.cutout?.enabled);
+          ) ||
+          activeVideos.find((v) => !v.cutout?.enabled) ||
+          activeVideos.find(
+            (v) =>
+              currentTime >= v.startTime &&
+              currentTime <= v.startTime + v.duration,
+          ) ||
+          activeVideos[0];
         if (!currentVid) return null;
         const blurAmount = parseInt(rawBg.replace("blur:", ""), 10) || 25;
 
@@ -1781,7 +1790,7 @@ const PlayerNativeCompositorComponent: React.FC<PlayerNativeCompositorProps> = (
 
           return (
             <TouchableOpacity
-              key={vid.id}
+              key={splitContinuityKeyById?.get(vid.id) || vid.id}
               activeOpacity={0.98}
               disabled={!isInteractive}
               onPress={() => onSelectClip?.(vid.id, vid.type || "video")}

@@ -4,6 +4,7 @@ import { getActiveVideoRenderer, pauseActiveVideoRenderer } from "../utils/video
 import { pauseAllAudio } from "../components/Player/usePlayerAudioSync";
 import { playheadCoordinator } from "../utils/playheadCoordinator";
 import { cancelLiveSegmentation } from "../services/selfieSegmentationService";
+import { setPlaybackActiveState } from "../utils/playbackTimeStore";
 
 interface UsePlaybackLoopParams {
   isPlaying: boolean;
@@ -45,6 +46,7 @@ export function usePlaybackLoop({
 
   useEffect(() => {
     if (!isPlaying || totalDuration <= 0) {
+      setPlaybackActiveState(false);
       if (animFrameRef.current !== null) {
         cancelAnimationFrame(animFrameRef.current);
         animFrameRef.current = null;
@@ -52,11 +54,14 @@ export function usePlaybackLoop({
       return;
     }
 
+    setPlaybackActiveState(true);
+
     // Initialize playhead start position from external ref
     currentPosRef.current = currentTimeRef.current || 0;
     lastTimeRef.current = getNow();
     lastReactUpdateRef.current = getNow();
     let lastCommittedLoopTime = currentPosRef.current;
+    let lastRendererDrawTime = 0;
 
     const loop = (now: number) => {
       if (!isPlayingRef.current || totalDurationRef.current <= 0) {
@@ -103,20 +108,22 @@ export function usePlaybackLoop({
       lastCommittedLoopTime = nextTime;
       playheadCoordinator.notify(nextTime);
 
-      // 1. Direct 60-120 FPS Sub-pixel Playhead Tracker Update (zero React re-render overhead)
-      // 2. Direct 60 FPS Hardware Canvas Render (bypasses React virtual DOM overhead)
+      // Cap mobile web renderer draws at ~60fps on 120Hz displays so GPU texture uploads keep up smoothly
       const renderer = getActiveVideoRenderer();
       if (renderer && renderer.onFrameNeeded) {
-        renderer.onFrameNeeded();
+        if (!isMobileWebRuntime || currentTimeStamp - lastRendererDrawTime >= 15) {
+          lastRendererDrawTime = currentTimeStamp;
+          renderer.onFrameNeeded();
+        }
       }
 
       // Keep the native preview and timeline responsive without invalidating
       // the full editor tree on every display frame. The playhead coordinator
-      // above continues to receive every animation frame (locked 60-120 FPS).
+      // above continues to receive every animation frame.
       const reactUpdateInterval =
         Platform.OS === "web"
           ? (isMobileWebRuntime ? 1000 / 10 : 1000 / 15)
-          : 1000 / 20;
+          : 1000 / 12;
       if (currentTimeStamp - lastReactUpdateRef.current >= reactUpdateInterval) {
         lastReactUpdateRef.current = currentTimeStamp;
         setCurrentTimeRef.current(nextTime);
@@ -128,6 +135,7 @@ export function usePlaybackLoop({
     animFrameRef.current = requestAnimationFrame(loop);
 
     return () => {
+      setPlaybackActiveState(false);
       if (animFrameRef.current !== null) {
         cancelAnimationFrame(animFrameRef.current);
         animFrameRef.current = null;

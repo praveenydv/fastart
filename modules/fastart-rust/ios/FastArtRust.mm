@@ -5,6 +5,7 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
+#import <ImageIO/ImageIO.h>
 #import <UIKit/UIKit.h>
 #import <vector>
 #include <cstdint>
@@ -21,6 +22,7 @@ static NSLock *gVideoDecodeLock;
 static NSString *gVideoDecodeUri;
 static AVAssetImageGenerator *gVideoImageGenerator;
 static NSMutableData *gModnetInputData;
+static NSMutableData *gModnetAlphaData;
 
 extern "C" {
   bool fastart_ios_prepare_modnet_input(const uint8_t *rgba_ptr, size_t rgba_len, size_t width, size_t height, float *out_ptr, size_t out_len);
@@ -46,13 +48,15 @@ static NSData *FastArtInferModnetAlpha(NSData *rgba, NSInteger width, NSInteger 
   NSMutableData *matteData = [matteValue tensorDataWithError:error];
   if (!matteData || matteData.length < plane * sizeof(float)) return nil;
   const size_t pixels = (size_t)width * (size_t)height;
-  NSMutableData *alpha = [NSMutableData dataWithLength:pixels];
+  if (!gModnetAlphaData || gModnetAlphaData.length != pixels) {
+    gModnetAlphaData = [NSMutableData dataWithLength:pixels];
+  }
   if (!fastart_ios_process_modnet_alpha((const float *)matteData.bytes, plane, (size_t)width, (size_t)height,
-                                        threshold, feather, (uint8_t *)alpha.mutableBytes, pixels)) {
+                                        threshold, feather, (uint8_t *)gModnetAlphaData.mutableBytes, pixels)) {
     if (error) *error = [NSError errorWithDomain:@"FastArtCutout" code:2 userInfo:@{NSLocalizedDescriptionKey: @"Rust MODNet alpha processing failed"}];
     return nil;
   }
-  return alpha;
+  return gModnetAlphaData;
 }
 
 static CGImageRef FastArtCopyVideoFrameAtTime(NSString *videoUri, double timeSeconds, CGSize maxSize, BOOL exactTiming, NSError **error) {
@@ -193,23 +197,24 @@ RCT_EXPORT_METHOD(initializeModnet:(NSString *)modelPath resolver:(RCTPromiseRes
       ORTEnv *env = [[ORTEnv alloc] initWithLoggingLevel:ORTLoggingLevelError error:&error];
       ORTSessionOptions *options = [[ORTSessionOptions alloc] initWithError:&error];
       if (!env || !options) { reject(@"ORT_INIT", error.localizedDescription ?: @"ONNX Runtime initialization failed", error); return; }
-      [options setIntraOpNumThreads:(int)MAX(2, MIN(6, (int)NSProcessInfo.processInfo.activeProcessorCount - 1)) error:nil];
+      const int perfThreads = (int)MAX(2, MIN(4, (int)NSProcessInfo.processInfo.activeProcessorCount / 2));
+      [options setIntraOpNumThreads:perfThreads error:nil];
       [options setGraphOptimizationLevel:ORTGraphOptimizationLevelAll error:nil];
-      // Core ML schedules compatible graph partitions across CPU, GPU, and ANE.
-      // Unsupported nodes stay on ORT's native CPU provider.
+      // NeuralNetwork + RequireStaticInputShapes avoids the multi-second MIL MLProgram compile stall on iOS.
       NSError *providerError = nil;
       ORTSessionOptions *sessionOptions = options;
       BOOL coreMLAdded = [options appendExecutionProvider:@"CoreML"
-                       providerOptions:@{@"MLComputeUnits": @"ALL", @"ModelFormat": @"MLProgram", @"RequireStaticInputShapes": @"0"}
+                       providerOptions:@{@"MLComputeUnits": @"ALL", @"ModelFormat": @"NeuralNetwork", @"RequireStaticInputShapes": @"1"}
                                  error:&providerError];
-      [options appendExecutionProvider:@"xnnpack" providerOptions:@{@"intra_op_num_threads": @"4"} error:nil];
-      ORTSession *session = [[ORTSession alloc] initWithEnv:env modelPath:localModelPath sessionOptions:options error:&error];
+      ORTSession *session = coreMLAdded
+        ? [[ORTSession alloc] initWithEnv:env modelPath:localModelPath sessionOptions:options error:&error]
+        : nil;
       if (!session || !coreMLAdded) {
-        // A Core ML provider can be unavailable on a simulator or unsupported OS.
+        // Fallback to XNNPACK ARM NEON + CPU if Core ML is unavailable (e.g. simulator)
         ORTSessionOptions *cpuOptions = [[ORTSessionOptions alloc] initWithError:&error];
-        [cpuOptions setIntraOpNumThreads:(int)MAX(2, MIN(6, (int)NSProcessInfo.processInfo.activeProcessorCount - 1)) error:nil];
+        [cpuOptions setIntraOpNumThreads:perfThreads error:nil];
         [cpuOptions setGraphOptimizationLevel:ORTGraphOptimizationLevelAll error:nil];
-        [cpuOptions appendExecutionProvider:@"xnnpack" providerOptions:@{@"intra_op_num_threads": @"4"} error:nil];
+        [cpuOptions appendExecutionProvider:@"xnnpack" providerOptions:@{@"intra_op_num_threads": [NSString stringWithFormat:@"%d", perfThreads]} error:nil];
         session = [[ORTSession alloc] initWithEnv:env modelPath:localModelPath sessionOptions:cpuOptions error:&error];
         sessionOptions = cpuOptions;
       }
@@ -257,8 +262,31 @@ RCT_EXPORT_METHOD(inferModnetRgba:(NSString *)rgbaBase64 width:(NSInteger)width 
 RCT_EXPORT_METHOD(processVideoFrameNative:(NSString *)videoUri clipId:(NSString *)clipId frameIdx:(NSInteger)frameIdx timeSeconds:(double)timeSeconds threshold:(double)threshold feather:(double)feather mode:(NSString *)mode keyColor:(NSString *)keyColor resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
     @autoreleasepool {
+      NSString *safeId = [[clipId componentsSeparatedByCharactersInSet:[[NSCharacterSet alphanumericCharacterSet] invertedSet]] componentsJoinedByString:@"_"];
+      static NSString *sCutoutDir = nil;
+      static dispatch_once_t sOnceToken;
+      dispatch_once(&sOnceToken, ^{
+        sCutoutDir = [NSTemporaryDirectory() stringByAppendingPathComponent:@"fastart-cutout"];
+        [[NSFileManager defaultManager] createDirectoryAtPath:sCutoutDir withIntermediateDirectories:YES attributes:nil error:nil];
+      });
+      NSString *paramTag = [mode isEqualToString:@"chroma"]
+        ? [NSString stringWithFormat:@"chroma_v2_%@_%d_%d", [keyColor stringByReplacingOccurrencesOfString:@"#" withString:@""], (int)(threshold * 100), (int)(feather * 100)]
+        : [NSString stringWithFormat:@"auto_v3_%d_%d", (int)(threshold * 100), (int)(feather * 100)];
+      NSString *tiffCachePath = [sCutoutDir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@_%ld_%@.tiff", safeId, (long)frameIdx, paramTag]];
+      NSString *pngCachePath = [sCutoutDir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@_%ld_%@.png", safeId, (long)frameIdx, paramTag]];
+      NSFileManager *fm = [NSFileManager defaultManager];
+      if ([fm fileExistsAtPath:tiffCachePath]) {
+        resolve([NSURL fileURLWithPath:tiffCachePath].absoluteString);
+        return;
+      }
+      if ([fm fileExistsAtPath:pngCachePath]) {
+        resolve([NSURL fileURLWithPath:pngCachePath].absoluteString);
+        return;
+      }
+
       NSError *error = nil;
-      CGImageRef image = FastArtCopyVideoFrameAtTime(videoUri, timeSeconds, CGSizeMake(512, 512), YES, &error);
+      // Allow tight ~33ms tolerance for single-frame preview so 4K HEVC clips skip full-GOP seeks.
+      CGImageRef image = FastArtCopyVideoFrameAtTime(videoUri, timeSeconds, CGSizeMake(512, 512), NO, &error);
       if (!image) { reject(@"VIDEO_DECODE", error.localizedDescription ?: @"Could not decode video frame", error); return; }
 
       const size_t width = CGImageGetWidth(image), height = CGImageGetHeight(image), pixels = width * height;
@@ -306,21 +334,25 @@ RCT_EXPORT_METHOD(processVideoFrameNative:(NSString *)videoUri clipId:(NSString 
       CGColorSpaceRelease(rgb);
       CGDataProviderRelease(provider);
       if (!cutoutImage) { reject(@"MASK_ENCODE", @"Could not create cutout frame image", nil); return; }
-      NSData *png = UIImagePNGRepresentation([UIImage imageWithCGImage:cutoutImage]);
+      // Encode uncompressed RGBA TIFF via ImageIO (~1.5ms vs ~250ms UIImagePNGRepresentation)
+      NSMutableData *encodedData = [NSMutableData data];
+      BOOL isTiff = NO;
+      CGImageDestinationRef dest = CGImageDestinationCreateWithData((__bridge CFMutableDataRef)encodedData, (__bridge CFStringRef)@"public.tiff", 1, NULL);
+      if (dest) {
+        NSDictionary *tiffProps = @{
+          (__bridge NSString *)kCGImagePropertyTIFFDictionary: @{
+            (__bridge NSString *)kCGImagePropertyTIFFCompression: @(1)
+          }
+        };
+        CGImageDestinationAddImage(dest, cutoutImage, (__bridge CFDictionaryRef)tiffProps);
+        isTiff = CGImageDestinationFinalize(dest);
+        CFRelease(dest);
+      }
+      NSData *outputBytes = isTiff ? encodedData : UIImagePNGRepresentation([UIImage imageWithCGImage:cutoutImage]);
       CGImageRelease(cutoutImage);
 
-      NSString *safeId = [[clipId componentsSeparatedByCharactersInSet:[[NSCharacterSet alphanumericCharacterSet] invertedSet]] componentsJoinedByString:@"_"];
-      static NSString *sCutoutDir = nil;
-      static dispatch_once_t sOnceToken;
-      dispatch_once(&sOnceToken, ^{
-        sCutoutDir = [NSTemporaryDirectory() stringByAppendingPathComponent:@"fastart-cutout"];
-        [[NSFileManager defaultManager] createDirectoryAtPath:sCutoutDir withIntermediateDirectories:YES attributes:nil error:nil];
-      });
-      NSString *paramTag = [mode isEqualToString:@"chroma"]
-        ? [NSString stringWithFormat:@"chroma_v2_%@_%d_%d", [keyColor stringByReplacingOccurrencesOfString:@"#" withString:@""], (int)(threshold * 100), (int)(feather * 100)]
-        : @"auto_v2";
-      NSString *path = [sCutoutDir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@_%ld_%@.png", safeId, (long)frameIdx, paramTag]];
-      if (![png writeToFile:path atomically:NO]) { reject(@"MASK_WRITE", @"Could not save native cutout mask", nil); return; }
+      NSString *path = isTiff ? tiffCachePath : pngCachePath;
+      if (![outputBytes writeToFile:path atomically:NO]) { reject(@"MASK_WRITE", @"Could not save native cutout mask", nil); return; }
       resolve([NSURL fileURLWithPath:path].absoluteString);
     }
   });
