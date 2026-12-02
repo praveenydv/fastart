@@ -107,6 +107,60 @@ export function applyMotionTracking(
   );
 }
 
+/**
+ * Resolves the exact normalized center (0..1) and scale of a tracked box at `time`,
+ * matching PlayerTrackingReticle 1:1 so mosaic/blur overlays never drift outside the tracked outline.
+ */
+export function resolveTrackedBoxCenter(
+  time: number,
+  clipStartTime: number,
+  clipDuration: number,
+  motionTrack: any,
+): { centerNormX: number; centerNormY: number; dScale: number } {
+  const rect = motionTrack?.targetRect || { x: 35, y: 30, width: 30, height: 30 };
+  const traj = motionTrack?.trajectory;
+  const shouldScale = motionTrack?.trackScale !== false;
+
+  if (Array.isArray(traj) && traj.length > 0) {
+    let pt = traj[0];
+    if (time <= traj[0].time) {
+      pt = traj[0];
+    } else if (time >= traj[traj.length - 1].time) {
+      pt = traj[traj.length - 1];
+    } else {
+      let low = 0;
+      let high = traj.length - 1;
+      while (low + 1 < high) {
+        const mid = (low + high) >> 1;
+        if (traj[mid].time <= time) low = mid;
+        else high = mid;
+      }
+      const p0 = traj[low];
+      const p1 = traj[high];
+      const dt = Math.max(0.0001, p1.time - p0.time);
+      const frac = Math.min(1, Math.max(0, (time - p0.time) / dt));
+      pt = {
+        x: p0.x + (p1.x - p0.x) * frac,
+        y: p0.y + (p1.y - p0.y) * frac,
+        scale: (p0.scale || 1.0) + ((p1.scale || 1.0) - (p0.scale || 1.0)) * frac,
+      };
+    }
+
+    return {
+      centerNormX: Math.max(0, Math.min(1, pt.x / 100)),
+      centerNormY: Math.max(0, Math.min(1, pt.y / 100)),
+      dScale: shouldScale ? Math.max(0.2, Math.min(5.0, pt.scale || 1.0)) : 1.0,
+    };
+  }
+
+  const motion = applyMotionTracking(time, clipStartTime, clipDuration, motionTrack);
+  return {
+    centerNormX: Math.max(0, Math.min(1, (rect.x + rect.width / 2 + motion.dx) / 100)),
+    centerNormY: Math.max(0, Math.min(1, (rect.y + rect.height / 2 + motion.dy) / 100)),
+    dScale: shouldScale ? motion.dScale : 1.0,
+  };
+}
+
 let maskClipCanvas: HTMLCanvasElement | null = null;
 let maskClipCtx: CanvasRenderingContext2D | null = null;
 let maskShapeCanvas: HTMLCanvasElement | null = null;

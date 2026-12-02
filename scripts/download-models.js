@@ -7,11 +7,19 @@ const MODEL_DIR = path.join(__dirname, '..', 'public', 'models');
 const ASSETS_MODEL_DIR = path.join(__dirname, '..', 'assets', 'models');
 const MODNET_PATH = path.join(MODEL_DIR, 'modnet.onnx');
 const MODNET_URL = 'https://huggingface.co/Xenova/modnet/resolve/main/onnx/model.onnx';
+const VITTRACK_PATH = path.join(MODEL_DIR, 'vittrack.onnx');
+const VITTRACK_URL = 'https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/object_tracking_vittrack/object_tracking_vittrack_2023sep.onnx';
 
 function verifyModnetModel() {
   if (!fs.existsSync(MODNET_PATH)) return false;
   const stats = fs.statSync(MODNET_PATH);
   return stats.size >= 25000000;
+}
+
+function verifyVitTrackModel() {
+  if (!fs.existsSync(VITTRACK_PATH)) return false;
+  const stats = fs.statSync(VITTRACK_PATH);
+  return stats.size >= 500000;
 }
 
 function downloadFile(url, destPath) {
@@ -81,6 +89,19 @@ async function main() {
     }
   } else {
     console.log('[download-models] MODNet model already present.');
+  }
+
+  // Ensure VitTrack AI single-object tracking model (698 KB) is downloaded
+  if (!verifyVitTrackModel()) {
+    console.log('[download-models] Downloading VitTrack AI tracking model (~700 KB)...');
+    try {
+      await downloadFile(VITTRACK_URL, VITTRACK_PATH);
+      console.log('[download-models] Verified vittrack.onnx');
+    } catch (err) {
+      console.warn('[download-models] Could not download VitTrack model:', err.message);
+    }
+  } else {
+    console.log('[download-models] VitTrack model already present.');
   }
 
   if (fs.existsSync(MODNET_PATH)) {

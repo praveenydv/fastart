@@ -85,7 +85,7 @@ export class OneEuroFilter {
       this.tPrev = t;
       return x;
     }
-    const dt = Math.max(1e-4, t - this.tPrev);
+    const dt = Math.max(1e-4, Math.abs(t - this.tPrev));
     this.tPrev = t;
 
     const dx = (x - this.xPrev) / dt;
@@ -1396,10 +1396,9 @@ export class ObjectTrackerEngine {
     const clipStart = clip?.startTime ?? 0;
     const clipDur = Math.max(0.2, clip?.duration ?? 5);
 
-    // Adaptive sparse keyframe sampling: 4 FPS (every 0.25s) is optimal for high-speed tracking
-    // Trajectory is continuously interpolated at 60 FPS playback via cubic Hermite splines
-    const effectiveFps = options.sampleFps ? Math.min(options.sampleFps, 5) : 4;
-    const maxTrackFrames = 60;
+    // Adaptive keyframe sampling: 8 FPS (every 0.125s) keeps fast motion inside VitTrack's search window
+    const effectiveFps = options.sampleFps ? Math.min(options.sampleFps, 10) : 8;
+    const maxTrackFrames = 120;
     const totalFrames = Math.max(3, Math.min(maxTrackFrames, Math.floor(clipDur * effectiveFps)));
     const stepSec = clipDur / (totalFrames - 1);
 
@@ -1524,8 +1523,19 @@ export class ObjectTrackerEngine {
       }
     }
 
-    const renderW = 320;
-    const renderH = 180;
+    // Preserve source video aspect ratio at ~360px long side so VitTrack & KLT never see squashed objects
+    const srcW =
+      (activeVid && activeVid.videoWidth) ||
+      (bgVideoClip as any)?.width ||
+      16;
+    const srcH =
+      (activeVid && activeVid.videoHeight) ||
+      (bgVideoClip as any)?.height ||
+      9;
+    const srcAspect = srcW > 0 && srcH > 0 ? srcW / srcH : 16 / 9;
+    const maxTrackDim = 360;
+    const renderW = srcAspect >= 1 ? maxTrackDim : Math.max(120, Math.round(maxTrackDim * srcAspect));
+    const renderH = srcAspect >= 1 ? Math.max(120, Math.round(maxTrackDim / srcAspect)) : maxTrackDim;
 
     // Convert targetRect (0..100%) to pixel space
     const boxW = Math.max(16, (targetRect.width / 100) * renderW);
@@ -1648,12 +1658,29 @@ export class ObjectTrackerEngine {
         return null;
       };
 
-      // Step 1: Sample frame at anchor time and extract initial anchor template
+      // Step 1: Sample frame at anchor time and extract initial anchor template + VitTrack AI template
       const useNeuralAI = Platform.OS === 'web';
+      let vitTrackSvc: typeof import('../services/vitTrackService') | null = null;
+      let vitTemplate: any = null;
       if (useNeuralAI) {
+        try {
+          vitTrackSvc = await import('../services/vitTrackService');
+          await vitTrackSvc.initVitTrack();
+        } catch {
+          vitTrackSvc = null;
+        }
         await this.ensureNeuralTrackerReady();
       }
       let anchorFrameImg: ImageData | null = await fetchFrameAtTime(anchorTimelineTime);
+      if (anchorFrameImg && vitTrackSvc) {
+        vitTemplate = await vitTrackSvc.createVitTrackTemplate(
+          anchorFrameImg,
+          initialPixelX,
+          initialPixelY,
+          boxW,
+          boxH
+        );
+      }
       let neuralSubjectLocked = false;
       if (useNeuralAI && this._aiAvailable && anchorFrameImg) {
         const anchorAi = await this.detectNeuralSubjectCenter(
@@ -1753,15 +1780,39 @@ export class ObjectTrackerEngine {
 
         // Kalman Prediction step (momentum extrapolation)
         const pred = state.kalman.predict(1.0);
-        let trackedX = pred.x;
-        let trackedY = pred.y;
+        let trackedX = Math.max(0, Math.min(renderW, pred.x));
+        let trackedY = Math.max(0, Math.min(renderH, pred.y));
         let matchedScale = pred.scale;
         let matchedRot = state.currRot;
         let conf = 0.80;
         let opticalFlowUsed = false;
 
-        // 1. Pyramidal Lucas-Kanade Optical Flow (KLT) with Forward-Backward Consistency
-        if (frameImg && state.prevFrameImg && state.corners.length >= 4) {
+        // 0. VitTrack Vision-Transformer AI Single-Object Tracker (centered on Kalman-predicted position)
+        let vitUsed = false;
+        if (vitTrackSvc && vitTemplate && frameImg) {
+          const vitRes = await vitTrackSvc.runVitTrackFrame(
+            frameImg,
+            vitTemplate,
+            trackedX,
+            trackedY,
+            boxW * state.currScale,
+            boxH * state.currScale
+          );
+          if (vitRes && vitRes.confidence >= 0.42) {
+            vitUsed = true;
+            trackedX = vitRes.cx;
+            trackedY = vitRes.cy;
+            if (trackScale && boxW > 0 && boxH > 0) {
+              const sRatio = Math.sqrt((vitRes.bw / boxW) * (vitRes.bh / boxH));
+              const clampedS = Math.max(0.3, Math.min(4.0, sRatio));
+              matchedScale = state.currScale * 0.65 + clampedS * 0.35;
+            }
+            conf = Math.max(conf, vitRes.confidence);
+          }
+        }
+
+        // 1. Pyramidal Lucas-Kanade Optical Flow (used when VitTrack is unavailable or low-confidence)
+        if (!vitUsed && frameImg && state.prevFrameImg && state.corners.length >= 4) {
           const flow = this.computePyramidalLucasKanadeOpticalFlow(
             state.prevFrameImg,
             frameImg,
@@ -1800,7 +1851,7 @@ export class ObjectTrackerEngine {
         }
 
         // 2. Multi-Scale Normalized Cross-Correlation (Template Matching) Cross-Verification
-        if (frameImg && state.template && (!opticalFlowUsed || conf < 0.55)) {
+        if (!vitUsed && frameImg && state.template && (!opticalFlowUsed || conf < 0.55)) {
           const scales = trackScale ? [0.94, 0.97, 1.0, 1.03, 1.06] : [1.0];
           const speedMagnitude = Math.sqrt(state.velX * state.velX + state.velY * state.velY);
           const searchRadius = Math.max(30, Math.min(100, boxW * 1.1 + speedMagnitude * 2));
@@ -1916,13 +1967,15 @@ export class ObjectTrackerEngine {
           }
         }
 
-        // 3. Kalman Filter Measurement Fusion
+        // 3. Kalman Filter Measurement Fusion (keep Kalman updated; only override position when VitTrack didn't lock)
         state.kalman.update(trackedX, trackedY, matchedScale, conf);
-        trackedX = state.kalman.x;
-        trackedY = state.kalman.y;
-        matchedScale = state.kalman.scale;
+        if (!vitUsed) {
+          trackedX = state.kalman.x;
+          trackedY = state.kalman.y;
+          matchedScale = state.kalman.scale;
+        }
 
-        // 4. One-Euro Adaptive Low-Pass Filter
+        // 4. One-Euro Adaptive Low-Pass Filter (responsive cutoff so fast motion has zero lag)
         const smoothedX = state.oneEuroX.filter(trackedX, fTime);
         const smoothedY = state.oneEuroY.filter(trackedY, fTime);
         const smoothedScale = state.oneEuroScale.filter(matchedScale, fTime);
@@ -1967,10 +2020,11 @@ export class ObjectTrackerEngine {
             };
           }
         } else {
+          const minCut = Math.max(0.8, 3.2 - (smoothness / 100) * 2.2);
           const forwardKalman = new TrackingKalmanFilter(initialPixelX, initialPixelY, 1.0);
-          const oneEuroX = new OneEuroFilter(0.8, 0.007);
-          const oneEuroY = new OneEuroFilter(0.8, 0.007);
-          const oneEuroScale = new OneEuroFilter(0.8, 0.007);
+          const oneEuroX = new OneEuroFilter(minCut, 0.05);
+          const oneEuroY = new OneEuroFilter(minCut, 0.05);
+          const oneEuroScale = new OneEuroFilter(minCut, 0.02);
 
           const forwardState = {
             currX: initialPixelX,
@@ -2020,10 +2074,11 @@ export class ObjectTrackerEngine {
             };
           }
         } else {
+          const minCutB = Math.max(0.8, 3.2 - (smoothness / 100) * 2.2);
           const backwardKalman = new TrackingKalmanFilter(initialPixelX, initialPixelY, 1.0);
-          const oneEuroX = new OneEuroFilter(0.8, 0.007);
-          const oneEuroY = new OneEuroFilter(0.8, 0.007);
-          const oneEuroScale = new OneEuroFilter(0.8, 0.007);
+          const oneEuroX = new OneEuroFilter(minCutB, 0.05);
+          const oneEuroY = new OneEuroFilter(minCutB, 0.05);
+          const oneEuroScale = new OneEuroFilter(minCutB, 0.02);
 
           const backwardState = {
             currX: initialPixelX,

@@ -10,6 +10,7 @@ import {
   applyColorFilter,
   applyEffectOverlay,
   applyMotionTracking,
+  resolveTrackedBoxCenter,
   detRand,
   evaluateSpeedCurve,
 } from "./rendererEffects";
@@ -778,12 +779,12 @@ export function drawClip(
       if (clip.motionTrack && clip.motionTrack.enabled && clip.motionTrack.actionType === 'mosaic_censor') {
         const track = clip.motionTrack;
         const rect = track.targetRect || { x: 35, y: 30, width: 30, height: 30 };
-        const motion = applyMotionTracking(time, clip.startTime, clip.duration, track);
-
-        const centerNormX = Math.max(0, Math.min(1, (rect.x + rect.width / 2 + motion.dx) / 100));
-        const centerNormY = Math.max(0, Math.min(1, (rect.y + rect.height / 2 + motion.dy) / 100));
-        const shouldScale = track.trackScale !== false;
-        const dScale = shouldScale ? motion.dScale : 1.0;
+        const { centerNormX, centerNormY, dScale } = resolveTrackedBoxCenter(
+          time,
+          clip.startTime,
+          clip.duration,
+          track,
+        );
         const boxNormW = Math.max(0.04, Math.min(1, (rect.width / 100) * dScale));
         const boxNormH = Math.max(0.04, Math.min(1, (rect.height / 100) * dScale));
 

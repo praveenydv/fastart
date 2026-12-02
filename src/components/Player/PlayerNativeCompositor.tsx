@@ -12,7 +12,7 @@ import { TransientTransformState } from "./playerTypes";
 import { computeVideoClipDimensions } from "./playerUtils";
 import NativeVideoClipPlayer from "../NativeVideoClipPlayer";
 import NativeAudioTrackPlayer from "../NativeAudioTrackPlayer";
-import { applyMotionTracking, FILTER_CSS_MAP, scaleCssFilter } from "../../utils/renderer/rendererEffects";
+import { applyMotionTracking, resolveTrackedBoxCenter, FILTER_CSS_MAP, scaleCssFilter } from "../../utils/renderer/rendererEffects";
 import { computeAutoReframeCrop } from "../../utils/renderer/rendererClip";
 import { evaluateClipAnimation } from "../../utils/animationEngine";
 import { usePlaybackTime } from "../../utils/playbackTimeStore";
@@ -101,13 +101,12 @@ function renderMosaicCensor(clip: any, clipW: number, clipH: number, currentTime
   }
   const track = clip.motionTrack;
   const rect = track.targetRect || { x: 35, y: 30, width: 30, height: 30 };
-  const motion = applyMotionTracking(currentTime, clip.startTime, clip.duration, track);
-
-  // rect.x, rect.width and motion.dx are in percent (0..100)
-  const centerNormX = Math.max(0, Math.min(1, (rect.x + rect.width / 2 + motion.dx) / 100));
-  const centerNormY = Math.max(0, Math.min(1, (rect.y + rect.height / 2 + motion.dy) / 100));
-  const shouldScale = track.trackScale !== false;
-  const dScale = shouldScale ? motion.dScale : 1.0;
+  const { centerNormX, centerNormY, dScale } = resolveTrackedBoxCenter(
+    currentTime,
+    clip.startTime,
+    clip.duration,
+    track,
+  );
   const boxNormW = Math.max(0.04, Math.min(1, (rect.width / 100) * dScale));
   const boxNormH = Math.max(0.04, Math.min(1, (rect.height / 100) * dScale));
 

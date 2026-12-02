@@ -24,6 +24,11 @@ import { CompactSliderInput } from "../Common/CompactSliderInput";
 import { THEME_COLORS } from "../../constants/designConstants";
 import { ModalHeader } from "../Common/ModalHeader";
 import { pauseActiveVideoRenderer, setMotionTrackingActive } from "../../utils/videoRenderer";
+import {
+  initVitTrack,
+  subscribeVitTrackStatus,
+  VitTrackModelState,
+} from "../../services/vitTrackService";
 
 interface MotionTrackingModalProps {
   visible: boolean;
@@ -125,6 +130,17 @@ export default function MotionTrackingModal({
   );
   const hasTrajectory = trajectory && trajectory.length > 0;
   const [bakedSuccess, setBakedSuccess] = useState<boolean>(false);
+  const [aiModelState, setAiModelState] = useState<VitTrackModelState>({
+    status: "idle",
+    progress: 0,
+  });
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== "web") return;
+    const unsub = subscribeVitTrackStatus(setAiModelState);
+    void initVitTrack(false);
+    return unsub;
+  }, [visible]);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const lastInitKeyRef = useRef<string>("");
@@ -413,7 +429,7 @@ export default function MotionTrackingModal({
         project,
         targetRect,
         aiTarget,
-        sampleFps: 4, // Optimized sparse keyframe sampling (4 FPS) for fast tracking
+        sampleFps: 8, // 8 FPS VitTrack + KLT sampling for tight, responsive tracking
         smoothness,
         trackScale,
         trackRotation,
@@ -730,6 +746,45 @@ export default function MotionTrackingModal({
         contentContainerStyle={styles.sheetBodyContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* AI Model Download / Error Banner (only visible when downloading or failed) */}
+        {Platform.OS === "web" &&
+          (aiModelState.status === "checking" || aiModelState.status === "downloading") && (
+            <View style={styles.modelStatusBanner}>
+              <View style={styles.modelStatusRow}>
+                <ActivityIndicator size="small" color="#00E5FF" />
+                <Text style={styles.modelStatusText}>
+                  Downloading AI Tracking Model ({aiModelState.progress}%)…
+                </Text>
+              </View>
+              <View style={styles.modelProgressTrack}>
+                <View
+                  style={[
+                    styles.modelProgressFill,
+                    { width: `${Math.max(8, aiModelState.progress)}%` },
+                  ]}
+                />
+              </View>
+            </View>
+          )}
+
+        {Platform.OS === "web" && aiModelState.status === "error" && (
+          <View style={styles.modelErrorBanner}>
+            <View style={styles.modelStatusRow}>
+              <Ionicons name="cloud-download-outline" size={14} color="#F59E0B" />
+              <Text style={styles.modelErrorText} numberOfLines={2}>
+                AI model not loaded. Using fast fallback tracker.
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.modelRetryBtn}
+              onPress={() => void initVitTrack(true)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.modelRetryText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Scanning Progress HUD when active */}
         {isScanning ? (
           <View style={styles.scanningCard}>
@@ -1332,6 +1387,68 @@ export default function MotionTrackingModal({
 }
 
 const styles = StyleSheet.create({
+  modelStatusBanner: {
+    backgroundColor: "rgba(0, 229, 255, 0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(0, 229, 255, 0.25)",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 8,
+    gap: 6,
+  },
+  modelStatusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    flex: 1,
+  },
+  modelStatusText: {
+    color: "#E4E4E7",
+    fontSize: 11,
+    fontWeight: "500",
+  },
+  modelProgressTrack: {
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    overflow: "hidden",
+  },
+  modelProgressFill: {
+    height: "100%",
+    backgroundColor: "#00E5FF",
+    borderRadius: 2,
+  },
+  modelErrorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "rgba(245, 158, 11, 0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(245, 158, 11, 0.28)",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 8,
+    gap: 8,
+  },
+  modelErrorText: {
+    color: "#FCD34D",
+    fontSize: 11,
+    fontWeight: "500",
+    flex: 1,
+  },
+  modelRetryBtn: {
+    backgroundColor: "#F59E0B",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+  },
+  modelRetryText: {
+    color: "#000000",
+    fontSize: 11,
+    fontWeight: "700",
+  },
   container: {
     backgroundColor: THEME_COLORS.cardBackground || "#1B1C20",
     borderTopLeftRadius: 16,
