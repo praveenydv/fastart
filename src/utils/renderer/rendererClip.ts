@@ -547,6 +547,8 @@ export function drawClip(
     activeMedia = mediaEl;
   }
 
+  let clipEffectApplied = false;
+
   if (activeMedia) {
     const mw = (activeMedia as any).videoWidth || (activeMedia as any).naturalWidth || (activeMedia as any).displayWidth || (activeMedia as any).codedWidth || (activeMedia as any).width || clip.width || clip.naturalWidth || 1920;
     const mh = (activeMedia as any).videoHeight || (activeMedia as any).naturalHeight || (activeMedia as any).displayHeight || (activeMedia as any).codedHeight || (activeMedia as any).height || clip.height || clip.naturalHeight || 1080;
@@ -647,6 +649,37 @@ export function drawClip(
       clip.hslAdjustments ||
       hasClipGrading,
     );
+    const filterSignature = hasColorGrade
+      ? [
+          clip.filter || "",
+          clip.filterIntensity ?? 1,
+          clip.customLut?.name || (clip.customLut?.cssFilter ? "lut" : ""),
+          clip.hslAdjustments ? JSON.stringify(clip.hslAdjustments) : "",
+          hasClipGrading
+            ? [
+                clip.brightness ?? 0,
+                clip.contrast ?? 0,
+                clip.saturation ?? 0,
+                clip.exposure ?? 0,
+                clip.temperature ?? 0,
+                clip.tint ?? 0,
+                clip.highlights ?? 0,
+                clip.shadows ?? 0,
+                clip.whites ?? 0,
+                clip.blacks ?? 0,
+                clip.vibrance ?? 0,
+                clip.fade ?? 0,
+                clip.sharpness ?? 0,
+                clip.vignette ?? 0,
+                clip.colorWheels ? JSON.stringify(clip.colorWheels) : "",
+                clip.toneCurves ? JSON.stringify(clip.toneCurves) : "",
+              ].join(",")
+            : "",
+        ].join("|")
+      : "";
+    if (cutout) {
+      (cutout as any).filterSignature = filterSignature;
+    }
     const canGpuChroma = Boolean(
       cutout?.enabled &&
       cutout.mode === "chroma",
@@ -703,57 +736,160 @@ export function drawClip(
         drawSy = 0;
         drawSw = gpuCanvas.width;
         drawSh = gpuCanvas.height;
+        if (cutout && (sx !== 0 || sy !== 0 || sw !== mw || sh !== mh)) {
+          (cutout as any).sourceCrop = { sx, sy, sw, sh, mw, mh };
+        }
         if (canGpuChroma) chromaHandledByGpu = true;
       }
     }
 
-    if (mask && mask.shape && mask.shape !== "none") {
-      drawClipWithMask(
-        ctx,
-        drawMedia,
-        drawSx,
-        drawSy,
-        drawSw,
-        drawSh,
-        dw,
-        dh,
-        mask,
-        chromaHandledByGpu ? undefined : cutout,
-        clip,
-        renderCtx,
-      );
-    } else {
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
+    const rawClipEff = (clip as any).effect;
+    const clipEffType = typeof rawClipEff === "string" ? rawClipEff : (rawClipEff?.type || rawClipEff?.id);
+    const hasClipEffect = Boolean(clipEffType && clipEffType !== "none" && clipEffType !== "None");
 
-      if (chromaHandledByGpu) {
-        if (cutout.bgColor && cutout.bgColor !== "none" && cutout.bgColor !== "transparent") {
-          ctx.save();
-          ctx.fillStyle = cutout.bgColor;
-          ctx.fillRect(-dw / 2, -dh / 2, dw, dh);
-          ctx.restore();
-        }
-        ctx.drawImage(drawMedia, drawSx, drawSy, drawSw, drawSh, -dw / 2, -dh / 2, dw, dh);
-      } else if (cutout && cutout.enabled) {
-        drawClipWithCutout(
-          ctx,
+    const drawVisualTarget = (targetCtx: CanvasRenderingContext2D) => {
+      if (mask && mask.shape && mask.shape !== "none") {
+        drawClipWithMask(
+          targetCtx,
           drawMedia,
           drawSx,
           drawSy,
           drawSw,
           drawSh,
-          -dw / 2,
-          -dh / 2,
           dw,
           dh,
-          { ...cutout, isExporting: Boolean(renderCtx.isExporting) },
-          renderCtx.offscreenCanvas,
-          renderCtx.offscreenCtx,
+          mask,
+          chromaHandledByGpu ? undefined : cutout,
+          clip,
+          renderCtx,
         );
       } else {
-        ctx.drawImage(drawMedia, drawSx, drawSy, drawSw, drawSh, -dw / 2, -dh / 2, dw, dh);
-      }
+        targetCtx.imageSmoothingEnabled = true;
+        targetCtx.imageSmoothingQuality = "high";
 
+        if (chromaHandledByGpu) {
+          if (cutout.bgColor && cutout.bgColor !== "none" && cutout.bgColor !== "transparent") {
+            targetCtx.save();
+            if ("filter" in targetCtx) targetCtx.filter = "none";
+            targetCtx.fillStyle = cutout.bgColor;
+            targetCtx.fillRect(-dw / 2, -dh / 2, dw, dh);
+            targetCtx.restore();
+          }
+          targetCtx.drawImage(drawMedia, drawSx, drawSy, drawSw, drawSh, -dw / 2, -dh / 2, dw, dh);
+        } else if (cutout && cutout.enabled) {
+          drawClipWithCutout(
+            targetCtx,
+            drawMedia,
+            drawSx,
+            drawSy,
+            drawSw,
+            drawSh,
+            -dw / 2,
+            -dh / 2,
+            dw,
+            dh,
+            { ...cutout, isExporting: Boolean(renderCtx.isExporting) },
+            renderCtx.offscreenCanvas,
+            renderCtx.offscreenCtx,
+          );
+        } else {
+          targetCtx.drawImage(drawMedia, drawSx, drawSy, drawSw, drawSh, -dw / 2, -dh / 2, dw, dh);
+        }
+      }
+    };
+
+    if (cutout?.enabled && hasClipEffect && renderCtx.canvas && typeof document !== "undefined") {
+      const cw = renderCtx.canvas.width;
+      const ch = renderCtx.canvas.height;
+      if (cw > 0 && ch > 0) {
+        const fxCanvas = (drawClip as any)._fxCanvas || ((drawClip as any)._fxCanvas = document.createElement("canvas"));
+        const fxSnap = (drawClip as any)._fxSnap || ((drawClip as any)._fxSnap = document.createElement("canvas"));
+        if (fxCanvas.width !== cw || fxCanvas.height !== ch) {
+          fxCanvas.width = cw;
+          fxCanvas.height = ch;
+        }
+        if (fxSnap.width !== cw || fxSnap.height !== ch) {
+          fxSnap.width = cw;
+          fxSnap.height = ch;
+        }
+        const fxCtx = fxCanvas.getContext("2d");
+        const fxSnapCtx = fxSnap.getContext("2d");
+        if (fxCtx && fxSnapCtx) {
+          fxCtx.save();
+          fxCtx.setTransform(1, 0, 0, 1, 0, 0);
+          fxCtx.clearRect(0, 0, cw, ch);
+          fxCtx.setTransform(ctx.getTransform());
+          if ("filter" in fxCtx && "filter" in ctx) fxCtx.filter = ctx.filter;
+          fxCtx.globalAlpha = 1.0;
+          fxCtx.globalCompositeOperation = "source-over";
+          drawVisualTarget(fxCtx);
+          fxCtx.restore();
+
+          fxSnapCtx.setTransform(1, 0, 0, 1, 0, 0);
+          fxSnapCtx.clearRect(0, 0, cw, ch);
+          fxSnapCtx.drawImage(fxCanvas, 0, 0);
+
+          fxCtx.save();
+          fxCtx.setTransform(cw / Math.max(1, w), 0, 0, ch / Math.max(1, h), 0, 0);
+          applyEffectOverlay(
+            fxCtx,
+            {
+              id: "clip-eff-" + clip.id,
+              type: clipEffType,
+              name: typeof rawClipEff === "object" && rawClipEff?.name ? rawClipEff.name : clipEffType,
+              startTime: clip.startTime,
+              duration: clip.duration,
+              intensity: (clip as any).effectIntensity !== undefined ? (clip as any).effectIntensity : 0.8,
+            },
+            time,
+            w,
+            h,
+            fxCanvas,
+            () => fxSnap,
+          );
+          fxCtx.restore();
+
+          const normEff = String(clipEffType).toLowerCase();
+          const isSpatialFx =
+            normEff === "glitch" ||
+            normEff === "glitch_shake" ||
+            normEff === "glitchshake" ||
+            normEff === "shake" ||
+            normEff === "zoom_pulse" ||
+            normEff === "mirror" ||
+            normEff === "blur" ||
+            normEff === "blur_cinematic" ||
+            normEff === "gaussian_blur" ||
+            normEff === "motion_blur" ||
+            normEff === "radial_blur" ||
+            normEff === "mosaic_blur" ||
+            normEff === "fisheye" ||
+            normEff === "water_ripple" ||
+            normEff === "kaleidoscope" ||
+            normEff === "tilt_shift";
+          if (!isSpatialFx) {
+            fxCtx.save();
+            fxCtx.setTransform(1, 0, 0, 1, 0, 0);
+            fxCtx.globalCompositeOperation = "destination-in";
+            fxCtx.drawImage(fxSnap, 0, 0);
+            fxCtx.restore();
+          }
+
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          if ("filter" in ctx) ctx.filter = "none";
+          ctx.drawImage(fxCanvas, 0, 0);
+          ctx.restore();
+          clipEffectApplied = true;
+        }
+      }
+    }
+
+    if (!clipEffectApplied) {
+      drawVisualTarget(ctx);
+    }
+
+    if (!(mask && mask.shape && mask.shape !== "none")) {
       if (
         !cutout?.enabled &&
         (clip.smoothSlowMo === "blend" || clip.smoothSlowMo === "optical_flow") &&
@@ -898,7 +1034,7 @@ export function drawClip(
 
   const rawEff = (clip as any).effect;
   const effType = typeof rawEff === "string" ? rawEff : (rawEff?.type || rawEff?.id);
-  if (effType && effType !== "none" && effType !== "None") {
+  if (!clipEffectApplied && effType && effType !== "none" && effType !== "None") {
     applyEffectOverlay(
       ctx,
       {

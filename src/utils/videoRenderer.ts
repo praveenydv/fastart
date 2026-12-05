@@ -1051,15 +1051,30 @@ export class VideoRenderer {
         const item = visualItems[i];
         const isOverridden = Boolean(transientOverride && transientOverride.clipId === item.clip.id);
         if (item.kind === "video") {
-          const effectiveFilter = item.clip.filter || activeFilterClip?.filter || (activeFilterClip ? activeFilterClip.type.replace(/^filter_/, "") : undefined) || project.filter;
+          const clipOwnFilter =
+            item.clip.filter && item.clip.filter !== "none" && item.clip.filter !== "normal"
+              ? item.clip.filter
+              : undefined;
+          const effectiveFilter =
+            clipOwnFilter ||
+            activeFilterClip?.filter ||
+            (activeFilterClip ? activeFilterClip.type.replace(/^filter_/, "") : undefined) ||
+            project.filter;
           const effectiveCustomLut = item.clip.customLut || activeFilterClip?.customLut || project.customLut;
+          const effectiveFilterIntensity =
+            clipOwnFilter || item.clip.customLut
+              ? item.clip.filterIntensity
+              : (activeFilterClip?.filterIntensity ?? item.clip.filterIntensity ?? project.filterIntensity);
           const needsFilterOverride =
-            effectiveFilter !== item.clip.filter || effectiveCustomLut !== item.clip.customLut;
+            effectiveFilter !== item.clip.filter ||
+            effectiveCustomLut !== item.clip.customLut ||
+            effectiveFilterIntensity !== item.clip.filterIntensity;
           const clipToDraw: VideoClip = isOverridden
             ? {
                 ...item.clip,
                 filter: effectiveFilter,
                 customLut: effectiveCustomLut,
+                filterIntensity: effectiveFilterIntensity,
                 transform: {
                   ...(item.clip.transform || {}),
                   x: transientOverride!.x !== undefined ? transientOverride!.x : (item.clip.transform?.x || 0),
@@ -1077,6 +1092,7 @@ export class VideoRenderer {
                   ...item.clip,
                   filter: effectiveFilter,
                   customLut: effectiveCustomLut,
+                  filterIntensity: effectiveFilterIntensity,
                 }
               : item.clip;
           this.drawClip(ctx, clipToDraw, time, w, h, item.transitionState || null);

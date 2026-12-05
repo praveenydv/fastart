@@ -149,11 +149,35 @@ function CutoutModalComponent({
   const prevClipIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (visible && clipId && clipId !== prevClipIdRef.current) {
+      const isClipSwitch = prevClipIdRef.current !== null;
       prevClipIdRef.current = clipId;
+
+      // Cancel any pending preview/processing from the previous clip so it never leaks onto the new clip
+      resetGenerationRef.current += 1;
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      if (abortCtrlRef.current) {
+        abortCtrlRef.current.abort();
+        abortCtrlRef.current = null;
+      }
+      previewInFlightRef.current = false;
+      setIsProcessingFrames(false);
+      setIsProcessingActiveFrame(false);
+      setFrameProgress(0);
+      setProcessedFrames(0);
+      setTotalFramesToProcess(0);
+      setProcessingError(null);
+
       const isActivelyCutout = Boolean(currentCutout?.enabled && currentCutout?.mode && currentCutout.mode !== "none");
+      // Only auto-apply initialMode on initial modal open for the target clip;
+      // when switching to another clip on the timeline, respect that clip's own cutout state!
       const resolvedMode = isActivelyCutout
         ? currentCutout!.mode
-        : (initialMode || (currentCutout?.mode && currentCutout.mode !== "none" ? currentCutout.mode : "none"));
+        : isClipSwitch
+          ? "none"
+          : (initialMode || (currentCutout?.mode && currentCutout.mode !== "none" ? currentCutout.mode : "none"));
       const newCfg: CutoutConfig = {
         enabled: resolvedMode !== "none",
         mode: resolvedMode,
@@ -171,16 +195,20 @@ function CutoutModalComponent({
         onApplyCutout(newCfg, clipId);
         if (selectedClip?.url) {
           const requiresAutoModel = newCfg.mode === "auto";
-          setTimeout(async () => {
+          const scheduledClipId = clipId;
+          const scheduledGen = resetGenerationRef.current;
+          debounceTimerRef.current = setTimeout(async () => {
+            if (clipIdRef.current !== scheduledClipId || resetGenerationRef.current !== scheduledGen) return;
             if (requiresAutoModel) {
               const readyNow = await checkCutoutModelAvailability();
               if (!readyNow) return;
+              if (clipIdRef.current !== scheduledClipId || resetGenerationRef.current !== scheduledGen) return;
             }
             const targetIdx = isVideoClip ? frameIdx : 0;
             const targetTime = isVideoClip ? mediaTime : 0;
-            void runPreview(selectedClip, clipId, targetIdx, targetTime, newCfg).then((ok) => {
-              if (ok) {
-                onApplyCutout(newCfg, clipId);
+            void runPreview(selectedClip, scheduledClipId, targetIdx, targetTime, newCfg).then((ok) => {
+              if (ok && clipIdRef.current === scheduledClipId && resetGenerationRef.current === scheduledGen) {
+                onApplyCutout(newCfg, scheduledClipId);
                 notifyMaskUpdated();
               }
             });
@@ -235,10 +263,10 @@ function CutoutModalComponent({
           abortCtrlRef.current = null;
         }
         setIsProcessingFrames(false);
-        clearPreviewFrame(clipId, selectedClip?.sourceMediaId);
+        clearPreviewFrame(clipId);
       }
     }
-  }, [visible, currentCutout?.enabled, currentCutout?.mode, clipId, selectedClip?.sourceMediaId]);
+  }, [visible, currentCutout?.enabled, currentCutout?.mode, clipId]);
 
   const onApplyCutoutRef = useRef(onApplyCutout);
   onApplyCutoutRef.current = onApplyCutout;
@@ -392,10 +420,13 @@ function CutoutModalComponent({
         }
         if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
         const delay = modeChanged ? 0 : 120;
+        const scheduledClipId = clipId;
+        const scheduledGen = resetGenerationRef.current;
         debounceTimerRef.current = setTimeout(() => {
-          void runPreview(selectedClip, clipId, targetIdx, targetTime, newConfig).then((ok) => {
-            if (ok) {
-              onApplyCutout(newConfig, clipId);
+          if (clipIdRef.current !== scheduledClipId || resetGenerationRef.current !== scheduledGen) return;
+          void runPreview(selectedClip, scheduledClipId, targetIdx, targetTime, newConfig).then((ok) => {
+            if (ok && clipIdRef.current === scheduledClipId && resetGenerationRef.current === scheduledGen) {
+              onApplyCutout(newConfig, scheduledClipId);
               notifyMaskUpdated();
             }
           });
@@ -411,8 +442,8 @@ function CutoutModalComponent({
       debounceTimerRef.current = null;
     }
     resetGenerationRef.current += 1;
-    // Replace active frame preview without discarding already baked video frames
-    clearPreviewFrame(clipId, selectedClip?.sourceMediaId);
+    // Replace active frame preview for this clip only without discarding sibling clips' masks
+    clearPreviewFrame(clipId);
     // Reset leaves Auto selected but disabled. Explicitly requesting a frame
     // preview activates the cutout so the resulting mask is shown in the player.
     const previewConfig = config.enabled ? config : { ...config, enabled: true };
@@ -441,9 +472,9 @@ function CutoutModalComponent({
     }
     const operationGeneration = ++resetGenerationRef.current;
     setCutoutProcessingActive(true);
-    // Reprocess: Replace existing cutout data, disk files, and RAM caches to prevent storage bloat
-    clearClipMasks(clipId, selectedClip?.sourceMediaId);
-    clearPreviewFrame(clipId, selectedClip?.sourceMediaId);
+    // Reprocess: Replace this clip's cutout data, disk files, and RAM caches without touching sibling clips
+    clearClipMasks(clipId);
+    clearPreviewFrame(clipId);
     const validOverride = (overrideConfig && typeof overrideConfig === "object" && typeof overrideConfig.mode === "string")
       ? overrideConfig as CutoutConfig
       : undefined;
@@ -531,8 +562,8 @@ function CutoutModalComponent({
       setProcessingError(e instanceof Error ? e.message : String(e));
     } finally {
       if (operationGeneration !== resetGenerationRef.current) {
-        clearClipMasks(clipId, selectedClip?.sourceMediaId);
-        clearPreviewFrame(clipId, selectedClip?.sourceMediaId);
+        clearClipMasks(clipId);
+        clearPreviewFrame(clipId);
       }
       setCutoutProcessingActive(false);
       setIsProcessingFrames(false);
@@ -564,11 +595,11 @@ function CutoutModalComponent({
     setTotalFramesToProcess(0);
     setProcessingError(null);
 
-    // Completely remove all cutout data, frames, caches, and storage like it was never done
+    // Completely remove this clip's cutout data, frames, caches, and storage without affecting sibling clips
     if (clipId) {
-      clearClipMasks(clipId, selectedClip?.sourceMediaId);
+      clearClipMasks(clipId);
     }
-    clearPreviewFrame(clipId, selectedClip?.sourceMediaId);
+    clearPreviewFrame(clipId);
 
     const resetCfg: CutoutConfig = {
       enabled: false,
@@ -604,8 +635,8 @@ function CutoutModalComponent({
       quality: currentQuality,
     };
     if (isNone) {
-      clearClipMasks(clipId, selectedClip?.sourceMediaId);
-      clearPreviewFrame(clipId, selectedClip?.sourceMediaId);
+      clearClipMasks(clipId);
+      clearPreviewFrame(clipId);
     }
     onApplyCutout(finalConfig, clipId);
     notifyMaskUpdated();
@@ -637,7 +668,7 @@ function CutoutModalComponent({
       notifyMaskUpdated();
     } else {
       // Cutout was turned off or none: clean up preview and persist reset
-      clearPreviewFrame(clipId, selectedClip?.sourceMediaId);
+      clearPreviewFrame(clipId);
       if (currentCutout && currentCutout.enabled && currentCutout.mode !== "none") {
         onApplyCutout(currentCutout, clipId);
       } else {

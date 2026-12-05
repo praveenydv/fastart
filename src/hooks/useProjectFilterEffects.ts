@@ -281,7 +281,7 @@ export function useProjectFilterEffects({
             nextClip.transform = { ...nextClip.transform };
             delete nextClip.transform.cutout;
           }
-          clearClipMasks(nextClip.id, nextClip.sourceMediaId);
+          clearClipMasks(nextClip.id);
         } else {
           nextClip.cutout = {
             ...cutoutConfig,

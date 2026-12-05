@@ -37,18 +37,21 @@ const clipLastKnownMaskTimeMap = new Map<string, number>();
 const lastDecodedVideoTimeMap = typeof WeakMap !== "undefined" ? new WeakMap<HTMLVideoElement, number>() : null;
 let guidedMaskScratchCanvas: HTMLCanvasElement | null = null;
 let guidedMaskScratchCtx: CanvasRenderingContext2D | null = null;
-let guidedCachedResultCanvas: HTMLCanvasElement | null = null;
-let guidedCachedResultCtx: CanvasRenderingContext2D | null = null;
-let lastGuidedCutoutKey = "";
+const MAX_GUIDED_CACHE_CLIPS = 6;
+const guidedCutoutCache = new Map<
+  string,
+  { key: string; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null }
+>();
 let guidedInputMaskBuffer: Uint8Array | null = null;
 let guidedOutputMaskBuffer: Uint8Array | null = null;
 
 export function clearCutoutLastKnownMask(clipId?: string): void {
-  lastGuidedCutoutKey = "";
   if (clipId) {
+    guidedCutoutCache.delete(clipId);
     clipLastKnownMaskMap.delete(clipId);
     clipLastKnownMaskTimeMap.delete(clipId);
   } else {
+    guidedCutoutCache.clear();
     clipLastKnownMaskMap.clear();
     clipLastKnownMaskTimeMap.clear();
   }
@@ -2562,8 +2565,12 @@ class RustCoreBridgeService {
     offCanvas: HTMLCanvasElement,
     offCtx: CanvasRenderingContext2D
   ): boolean {
+    if (!(sw > 0 && sh > 0 && Math.abs(dw) > 0 && Math.abs(dh) > 0)) {
+      return false;
+    }
     if (options.bgColor && options.bgColor !== "none" && options.bgColor !== "transparent") {
       ctx.save();
+      if ("filter" in ctx) ctx.filter = "none";
       ctx.fillStyle = options.bgColor;
       ctx.fillRect(dx, dy, dw, dh);
       ctx.restore();
@@ -2711,26 +2718,22 @@ class RustCoreBridgeService {
           if (!(humanMask as any)._isTemporalBlend) {
             if (options.clipId) {
               clipLastKnownMaskMap.set(options.clipId, humanMask);
-            }
-            if (fallbackId) {
+            } else if (fallbackId) {
               clipLastKnownMaskMap.set(fallbackId, humanMask);
             }
           }
           if (options.clipId) {
             clipLastKnownMaskTimeMap.set(options.clipId, effectiveSourceTime);
-          }
-          if (fallbackId) {
+          } else if (fallbackId) {
             clipLastKnownMaskTimeMap.set(fallbackId, effectiveSourceTime);
           }
-        } else {
-          // Continuous temporal hold: smoothly bridge frame gaps without flashing raw background
-          const held =
-            (options.clipId ? clipLastKnownMaskMap.get(options.clipId) : null) ||
-            (fallbackId ? clipLastKnownMaskMap.get(fallbackId) : null);
-          const heldTime =
-            (options.clipId ? clipLastKnownMaskTimeMap.get(options.clipId) : undefined) ??
-            (fallbackId ? clipLastKnownMaskTimeMap.get(fallbackId) : undefined);
-          if (held && heldTime !== undefined && Math.abs(effectiveSourceTime - heldTime) <= 0.08) {
+        } else if (!isExporting) {
+          // Continuous temporal hold: smoothly bridge frame gaps without flashing raw background,
+          // strictly isolated by clipId when present so sibling clips never cross-contaminate.
+          const holdKey = options.clipId || fallbackId;
+          const held = holdKey ? clipLastKnownMaskMap.get(holdKey) : null;
+          const heldTime = holdKey ? clipLastKnownMaskTimeMap.get(holdKey) : undefined;
+          if (held && heldTime !== undefined && Math.abs(effectiveSourceTime - heldTime) <= 0.12) {
             humanMask = held;
           }
         }
@@ -2763,10 +2766,19 @@ class RustCoreBridgeService {
         }
 
         if (humanMask) {
-          const mediaW =
-            (media as any).videoWidth || (media as any).naturalWidth || (media as any).displayWidth || (media as any).codedWidth || (media as any).width || sw;
-          const mediaH =
-            (media as any).videoHeight || (media as any).naturalHeight || (media as any).displayHeight || (media as any).codedHeight || (media as any).height || sh;
+          const sourceCrop = (options as any).sourceCrop as
+            | { sx: number; sy: number; sw: number; sh: number; mw: number; mh: number }
+            | undefined;
+          const mediaW = sourceCrop
+            ? sourceCrop.mw
+            : (media as any).videoWidth || (media as any).naturalWidth || (media as any).displayWidth || (media as any).codedWidth || (media as any).width || sw;
+          const mediaH = sourceCrop
+            ? sourceCrop.mh
+            : (media as any).videoHeight || (media as any).naturalHeight || (media as any).displayHeight || (media as any).codedHeight || (media as any).height || sh;
+          const cropSx = sourceCrop ? sourceCrop.sx : sx;
+          const cropSy = sourceCrop ? sourceCrop.sy : sy;
+          const cropSw = sourceCrop ? sourceCrop.sw : sw;
+          const cropSh = sourceCrop ? sourceCrop.sh : sh;
 
           // If humanMask is still an uncropped 512x512 neural buffer, dynamically slice
           // the letterboxed/pillarboxed active content area so it perfectly matches the media aspect ratio!
@@ -2794,10 +2806,10 @@ class RustCoreBridgeService {
 
           const scaleX = maskCropW / Math.max(1, mediaW);
           const scaleY = maskCropH / Math.max(1, mediaH);
-          const mSx = maskCropX + sx * scaleX;
-          const mSy = maskCropY + sy * scaleY;
-          const mSw = sw * scaleX;
-          const mSh = sh * scaleY;
+          const mSx = maskCropX + cropSx * scaleX;
+          const mSy = maskCropY + cropSy * scaleY;
+          const mSw = cropSw * scaleX;
+          const mSh = cropSh * scaleY;
 
           let refinedWithGuided = false;
 
@@ -2809,18 +2821,21 @@ class RustCoreBridgeService {
               (isExporting && !isMobileWeb)) &&
             typeof document !== "undefined"
           ) {
+            const filterSig = (options as any).filterSignature || "";
+            const clipCacheId = options.clipId || fallbackId || "__anon__";
             const guidedCacheKey = !isExporting
-              ? `${options.clipId || ""}|${effectiveSourceTime.toFixed(3)}|${procW}x${procH}|${options.intensity ?? 45}|${options.shadow ?? 25}|${Math.round(mSx)},${Math.round(mSy)},${Math.round(mSw)},${Math.round(mSh)}|${humanMask.width}x${humanMask.height}`
+              ? `${clipCacheId}|${effectiveSourceTime.toFixed(3)}|${procW}x${procH}|${options.intensity ?? 45}|${options.shadow ?? 25}|${Math.round(mSx)},${Math.round(mSy)},${Math.round(mSw)},${Math.round(mSh)}|${humanMask.width}x${humanMask.height}|${filterSig}`
               : "";
+            const cachedEntry = guidedCacheKey ? guidedCutoutCache.get(clipCacheId) : undefined;
             if (
               guidedCacheKey &&
-              guidedCacheKey === lastGuidedCutoutKey &&
-              guidedCachedResultCanvas &&
-              guidedCachedResultCanvas.width === procW &&
-              guidedCachedResultCanvas.height === procH
+              cachedEntry &&
+              cachedEntry.key === guidedCacheKey &&
+              cachedEntry.canvas.width === procW &&
+              cachedEntry.canvas.height === procH
             ) {
               offCtx.clearRect(0, 0, procW, procH);
-              offCtx.drawImage(guidedCachedResultCanvas, 0, 0);
+              offCtx.drawImage(cachedEntry.canvas, 0, 0);
               refinedWithGuided = true;
             } else {
               try {
@@ -2892,18 +2907,27 @@ class RustCoreBridgeService {
                     }
                   }
                   if (refinedWithGuided && guidedCacheKey) {
-                    if (!guidedCachedResultCanvas) {
-                      guidedCachedResultCanvas = document.createElement("canvas");
-                      guidedCachedResultCtx = guidedCachedResultCanvas.getContext("2d");
-                    }
-                    if (guidedCachedResultCanvas && guidedCachedResultCtx) {
-                      if (guidedCachedResultCanvas.width !== procW || guidedCachedResultCanvas.height !== procH) {
-                        guidedCachedResultCanvas.width = procW;
-                        guidedCachedResultCanvas.height = procH;
+                    let entry = guidedCutoutCache.get(clipCacheId);
+                    if (!entry) {
+                      if (guidedCutoutCache.size >= MAX_GUIDED_CACHE_CLIPS) {
+                        const oldestKey = guidedCutoutCache.keys().next().value;
+                        if (oldestKey !== undefined) guidedCutoutCache.delete(oldestKey);
                       }
-                      guidedCachedResultCtx.clearRect(0, 0, procW, procH);
-                      guidedCachedResultCtx.drawImage(offCanvas, 0, 0);
-                      lastGuidedCutoutKey = guidedCacheKey;
+                      const c = document.createElement("canvas");
+                      entry = { key: guidedCacheKey, canvas: c, ctx: c.getContext("2d") };
+                    } else {
+                      // Refresh LRU order
+                      guidedCutoutCache.delete(clipCacheId);
+                    }
+                    if (entry.canvas && entry.ctx) {
+                      if (entry.canvas.width !== procW || entry.canvas.height !== procH) {
+                        entry.canvas.width = procW;
+                        entry.canvas.height = procH;
+                      }
+                      entry.ctx.clearRect(0, 0, procW, procH);
+                      entry.ctx.drawImage(offCanvas, 0, 0);
+                      entry.key = guidedCacheKey;
+                      guidedCutoutCache.set(clipCacheId, entry);
                     }
                   }
                 }
@@ -2949,8 +2973,12 @@ class RustCoreBridgeService {
       }
 
       // Background color backdrop if configured
-      if (options.bgColor && options.bgColor !== "none" && options.bgColor !== "transparent") {
+      if (!(sw > 0 && sh > 0 && Math.abs(dw) > 0 && Math.abs(dh) > 0)) {
+      return false;
+    }
+    if (options.bgColor && options.bgColor !== "none" && options.bgColor !== "transparent") {
         ctx.save();
+        if ("filter" in ctx) ctx.filter = "none";
         ctx.fillStyle = options.bgColor;
         ctx.fillRect(dx, dy, dw, dh);
         ctx.restore();
@@ -3088,6 +3116,7 @@ class RustCoreBridgeService {
 
           // 3. Draw the local perimeter outline to destination context using exact same bounds as offCanvas
           ctx.save();
+          if ("filter" in ctx) ctx.filter = "none";
           if (isGlow) {
             ctx.shadowColor = options.strokeColor;
             ctx.shadowBlur = strokeW * 3;

@@ -1,9 +1,11 @@
 import { useMemo, useCallback } from "react";
 import { FastArtProject, MaskConfig, MaskKeyframePoint } from "../types/project";
 import { saveProject } from "../utils/storage";
+import { getPlaybackTime } from "../utils/playbackTimeStore";
 import {
   cleanAndSortKeyframes,
   cleanAndSortMaskKeyframes,
+  findClipInProject,
   findKeyframeAtTime,
   findMaskKeyframeAtTime,
   getInterpolatedTransform,
@@ -326,18 +328,24 @@ export function useProjectKeyframes({
 
   // Add or Remove Keyframe to active clip
   const handleAddKeyframe = useCallback((): { action: "added" | "removed"; time: number } | void => {
+    const storeTime = getPlaybackTime();
+    const liveTime = Number.isFinite(storeTime)
+      ? storeTime
+      : Number.isFinite(currentTimeRef.current)
+        ? currentTimeRef.current
+        : currentTime;
+
     let targetClip = selectedClip;
     let targetType = selectedClipType;
     let targetId = selectedClipId;
 
     // Auto-target: If user hasn't tapped a clip, target the video clip right under playhead!
     if (!targetClip) {
-      const curTime = currentTimeRef.current;
       const videoClips = project?.tracks?.video || [];
       const activeVideo = videoClips.find(
         (c: any) =>
-          curTime >= (c.startTime || 0) - 0.05 &&
-          curTime <= (c.startTime || 0) + (c.duration || 0) + 0.05,
+          liveTime >= (c.startTime || 0) - 0.05 &&
+          liveTime <= (c.startTime || 0) + (c.duration || 0) + 0.05,
       );
       if (activeVideo) {
         targetClip = activeVideo;
@@ -345,6 +353,12 @@ export function useProjectKeyframes({
         targetId = activeVideo.id;
         setSelectedClipId(activeVideo.id);
         setSelectedClipType("video");
+      }
+    } else if (project && targetId) {
+      // Ensure we read the freshest clip state from project (avoids stale selectedClip closures on rapid clicks)
+      const freshMatch = findClipInProject(project, targetId, targetType);
+      if (freshMatch?.clip) {
+        targetClip = freshMatch.clip;
       }
     }
 
@@ -354,7 +368,7 @@ export function useProjectKeyframes({
     }
 
     const clipKeyframes = targetClip.keyframes || [];
-    const clipLocalTime = Math.max(0, currentTime - (targetClip.startTime || 0));
+    const clipLocalTime = Math.max(0, liveTime - (targetClip.startTime || 0));
     const existing = findKeyframeAtTime(clipKeyframes, clipLocalTime, 0.12);
 
     let updatedKf = [];
@@ -362,12 +376,12 @@ export function useProjectKeyframes({
     if (existing) {
       actionType = "removed";
       updatedKf = clipKeyframes.filter(
-        (k: any) => Math.abs(k.time - clipLocalTime) >= 0.12,
+        (k: any) => k !== existing && Math.abs(k.time - clipLocalTime) > 0.12,
       );
     } else {
       actionType = "added";
-      // Sample exact interpolated state at currentTime so there is NO jumping or snapping
-      const curT = getInterpolatedTransform(targetClip, currentTime, targetType);
+      // Sample exact interpolated state at liveTime so there is NO jumping or snapping
+      const curT = getInterpolatedTransform(targetClip, liveTime, targetType);
       const curOpacity =
         targetClip.opacity !== undefined ? targetClip.opacity : 1.0;
       updatedKf = [
@@ -410,7 +424,7 @@ export function useProjectKeyframes({
       saveProject(updatedProject);
     }
 
-    return { action: actionType, time: currentTime };
+    return { action: actionType, time: liveTime };
   }, [
     selectedClip,
     selectedClipType,
