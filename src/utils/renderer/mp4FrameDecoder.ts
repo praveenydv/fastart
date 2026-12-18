@@ -624,15 +624,22 @@ export class Mp4VideoDecoderSource {
     const reorderHorizonUs = targetUs + this.track.avgDurationUs * minWarmSamples;
 
     const feedSample = async () => {
-      while (this.decoder.decodeQueueSize > 14) {
-        if (this.decodeError) return;
+      const queueWaitDeadline = performance.now() + 2000;
+      while (this.decoder && this.decoder.decodeQueueSize > 14) {
+        if (this.decodeError || this.decoder.state !== "configured") return;
+        if (performance.now() >= queueWaitDeadline) {
+          this.decodeError = new Error("VideoDecoder queue stalled");
+          return;
+        }
         await new Promise<void>((resolve) => {
           this.waitResolver = resolve;
           setTimeout(resolve, 10);
         });
       }
+      if (!this.decoder || this.decodeError || this.decoder.state !== "configured") return;
       const s = samples[this.nextSampleIdx++];
       const chunkData = await this.readSampleBytes(s.offset, s.size);
+      if (!this.decoder || this.decodeError || this.decoder.state !== "configured") return;
       this.decoder.decode(
         new ChunkClass({
           type: s.isKey ? "key" : "delta",
@@ -641,6 +648,20 @@ export class Mp4VideoDecoderSource {
           data: chunkData,
         }),
       );
+    };
+
+    const flushDecoderWithTimeout = async (timeoutMs = 2500) => {
+      if (!this.decoder || this.decoder.state !== "configured") return;
+      let timer: any = null;
+      try {
+        await Promise.race([
+          this.decoder.flush(),
+          new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, timeoutMs);
+          }),
+        ]);
+      } catch {}
+      if (timer) clearTimeout(timer);
     };
 
     // Feed sequential encoded samples ahead to cover targetUs + hardware decoder pipeline depth
@@ -670,9 +691,7 @@ export class Mp4VideoDecoderSource {
     }
 
     if (this.nextSampleIdx >= samples.length && this.decoder.decodeQueueSize > 0) {
-      try {
-        await this.decoder.flush();
-      } catch {}
+      await flushDecoderWithTimeout(2500);
     } else {
       // Wait cleanly until decoded frames catch up to targetUs (or queue drains)
       const waitDeadline = performance.now() + 2000;
@@ -690,9 +709,7 @@ export class Mp4VideoDecoderSource {
       }
       // If decoder still holds frames internally at targetUs and we still have no output frame, flush once
       if (!this.decodeError && !this.activeFrame && this.decodedQueue.length === 0 && this.decoder.decodeQueueSize > 0) {
-        try {
-          await this.decoder.flush();
-        } catch {}
+        await flushDecoderWithTimeout(2500);
       }
     }
 

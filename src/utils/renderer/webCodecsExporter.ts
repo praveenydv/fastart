@@ -461,16 +461,30 @@ export async function exportWebCodecsVideo(
         if (mp4Src) {
           const prefetched = prefetchedMp4Frames.get(clipKey);
           prefetchedMp4Frames.delete(clipKey);
+          const awaitFrameWithTimeout = <T>(p: Promise<T>, ms = 4000): Promise<T | null> => {
+            let timer: any = null;
+            return Promise.race([
+              p.catch(() => null),
+              new Promise<null>((resolve) => {
+                timer = setTimeout(() => resolve(null), ms);
+              }),
+            ]).finally(() => {
+              if (timer) clearTimeout(timer);
+            });
+          };
           let decoded: any = null;
           if (prefetched) {
-            const pFrame = await prefetched.promise;
+            const pFrame = await awaitFrameWithTimeout(prefetched.promise, 4000);
             if (Math.abs(prefetched.targetTime - rawMediaTime) <= 1e-4) {
               decoded = pFrame;
             } else {
-              decoded = await mp4Src.getFrameAtTime(rawMediaTime);
+              if (pFrame && typeof pFrame.close === "function") {
+                try { pFrame.close(); } catch {}
+              }
+              decoded = await awaitFrameWithTimeout(mp4Src.getFrameAtTime(rawMediaTime), 4000);
             }
           } else {
-            decoded = await mp4Src.getFrameAtTime(rawMediaTime);
+            decoded = await awaitFrameWithTimeout(mp4Src.getFrameAtTime(rawMediaTime), 4000);
           }
           if (decoded) {
             const prev = liveDecodedMedia.get(clipKey);
